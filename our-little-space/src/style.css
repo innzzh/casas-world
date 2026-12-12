@@ -1325,3 +1325,85 @@ html.night .hero2{background:linear-gradient(150deg,#f4f5ff,#e4e6fb 55%,#f8e3ee)
 html.night .night-kicker{color:#6f74d8!important}
 html.night .orb{box-shadow:0 0 80px -6px #8d92ffaa,inset 0 -12px 30px #c3c7f2}
 html.night .round-btn.light,html.night .icon-circle,html.night .mobile-menu{background:#fff;color:var(--ink)}
+
+/* ── Rapikan tampilan HP ── */
+.note-text.clamp{white-space:normal}
+@media (max-width:600px){
+  .hero-cards>*{min-height:0!important}
+  .stats-card,.cta-card{min-height:0!important}
+  .stats-card{padding:18px 6px!important}
+  .feat-card{grid-template-columns:1fr!important;gap:12px;padding:12px}
+  .feat-note{min-height:0}
+  .feat-note .wish-meta{flex-wrap:nowrap;gap:8px;font-size:11px;white-space:nowrap}
+  .feat-note .note-text{font-size:19px!important;line-height:1.45!important}
+  .feat-note .note-text.clamp{-webkit-line-clamp:4}
+  .feat-side{display:grid!important;grid-template-columns:1fr auto;grid-template-areas:"head head" "like open" "foot foot";align-items:center;gap:10px 12px;height:auto!important;padding:2px 4px 4px}
+  .feat-head{grid-area:head}
+  .feat-like{grid-area:like;justify-self:start;padding:8px 14px}
+  .feat-like b{font-size:22px}
+  .feat-like small{white-space:nowrap}
+  .feat-side .text-link{grid-area:open;justify-self:end}
+  .feat-foot{grid-area:foot;margin-top:0!important}
+}
+
+/* ── Hero di HP: chip tidak saling tabrak ── */
+@media (max-width:600px){
+  .hero-art{height:430px!important;margin:8px -4px 0!important}
+  .orb{width:190px!important;height:190px!important;top:52%!important}
+  .orb-ring{inset:-14px}
+  .fc-live{top:0!important;left:0!important;right:0!important;margin:0 auto;width:max-content;padding:8px 14px!important}
+  .fc-live .fc-time b{font-size:13px}
+  .fc-wish{top:62px!important;left:0!important;padding:8px 12px!important}
+  .fc-wish b{font-size:19px}
+  .fc-polaroid{width:88px!important;left:2px!important;bottom:58px!important;top:auto!important;padding:6px 6px 8px}
+  .fc-polaroid small{font-size:14px}
+  .fc-event{bottom:4px!important;right:0!important;left:auto!important;top:auto!important;max-width:min(240px,64%)!important;padding:8px 12px!important}
+  .fc-music{display:inline-flex!important;top:62px!important;right:0!important;left:auto!important;padding:8px 12px!important;font-size:12px}
+  .penguin-bubble{top:28%!important;max-width:200px;font-size:13px}
+}
+@media (max-width:380px){.fc-music{display:none!important}}
+
+/* ── Popup baca wish di HP: kartu di tengah, bukan menempel di bawah ── */
+@media (max-width:600px){
+  .reader-backdrop{place-items:center!important;padding:16px!important}
+  .reader-card{width:100%!important;max-height:78dvh!important;border-radius:24px!important;padding:18px 18px 14px!important;animation:rdPop .32s cubic-bezier(.2,.9,.25,1.15)!important}
+  .reader-body .note-text{font-size:19px!important;line-height:1.55!important}
+  .reader-card .wish-foot{flex-wrap:wrap;gap:10px}
+  .reader-card .wish-foot small{flex:1 1 100%}
+  .reader-actions{width:100%;justify-content:space-between}
+  .share-button{flex:1;justify-content:center;padding:10px 14px}
+}
+
+/* ── Menu bagikan ── */
+.share-backdrop{position:fixed;inset:0;z-index:320;display:grid;place-items:center;padding:16px;background:#23264a66;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:rdFade .2s ease}
+.share-sheet{width:min(440px,100%);max-height:92dvh;overflow-y:auto;background:#f7f8fe;border-radius:28px;padding:18px 18px 16px;box-shadow:0 30px 80px #23264a55;display:flex;flex-direction:column;gap:12px;animation:rdPop .32s cubic-bezier(.2,.9,.25,1.15);color:var(--ink)}
+.share-head{display:flex;justify-content:space-between;align-items:flex-start}
+.share-head h3{margin:2px 0 0;font-family:'Cormorant Garamond',serif;font-weight:500;font-size:26px}
+.share-head .reader-x{background:#e9ebf8}
+.share-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;border-radius:18px;background:#e9ebf8}
+.share-tabs button{border:0;border-radius:14px;padding:9px 4px;background:transparent;font:inherit;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;transition:background .2s,color .2s,box-shadow .2s}
+.share-tabs b{font-size:14px}.share-tabs small{font-size:11px;font-weight:700;opacity:.8}
+.share-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 6px 14px -8px #23264a55}
+.share-preview{display:grid;place-items:center;height:min(46dvh,400px);border-radius:20px;background:repeating-conic-gradient(#eceefa 0 25%,#f5f6fd 0 50%) 0 0/18px 18px;padding:12px}
+.share-preview img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 14px 30px -14px #23264a77;animation:rdPop .3s ease}
+.share-loading{width:28px;height:28px;border-radius:50%;border:3px solid #d5d8f3;border-top-color:var(--peri);animation:spin .8s linear infinite}
+.share-hint{margin:-2px 0 0;text-align:center;font-size:13px;color:var(--muted);font-weight:600}
+.share-main{display:grid;grid-template-columns:1.6fr 1fr;gap:8px}
+.share-main .button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:16px}
+.share-main .button.ghost{background:#fff;border:1px solid #dde0f2;color:var(--ink)}
+.share-main .button:disabled{opacity:.55}
+.share-socials{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding-top:4px;border-top:1px solid #e3e5f4}
+.share-socials button{border:0;background:none;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 2px;color:var(--ink)}
+.share-socials span{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:19px;transition:transform .2s}
+.share-socials button:hover span{transform:translateY(-3px)}
+.share-socials small{font-size:11.5px;font-weight:700;color:var(--muted)}
+.share-preview{position:relative;overflow:hidden}
+.share-preview img{position:absolute;inset:12px;margin:auto;width:auto;height:auto;max-width:calc(100% - 24px);max-height:calc(100% - 24px)}
+@media (max-width:600px){.share-preview{height:min(40dvh,340px)}}
+
+/* ── Hapus wish (admin) ── */
+.wish-del{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:99px;padding:4px 10px;background:#ffffffb3;color:#c2476f;font:inherit;font-size:11px;font-weight:800;letter-spacing:.06em;cursor:pointer;transition:background .2s,transform .2s}
+.wish-del:hover{background:#ffe1ea;transform:translateY(-1px)}
+.wish-del.solid{width:38px;height:38px;padding:0;justify-content:center;background:#ffffffb3}
+.manage-scroll{max-height:340px;overflow-y:auto;margin-right:-6px;padding-right:6px}
+.manage-scroll .manage-row b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

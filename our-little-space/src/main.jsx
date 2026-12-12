@@ -6,7 +6,7 @@ import {
   Home, Heart, Images, Video, CalendarDays, BookHeart, Music2, Search,
   Send, Camera, Plus, LogIn, LogOut, Trash2, Pencil, Play, Pause,
   Sparkles, Clock3, Menu, X, ChevronRight, Shuffle, Star, UploadCloud, Link2, ExternalLink,
-  Trophy, Hourglass, Lock, Unlock, Mail, ArrowRight, ArrowLeft, PlayCircle, Lightbulb, Bug, Palette, RotateCcw, Check, Mic, Users, Dices, MessageCircle, RefreshCw, CalendarPlus, Globe, Zap, Megaphone, Brain, Feather, Crown, Headphones, Gamepad2, Leaf, Flame, Eye, CircleHelp, Smile, Moon, Ghost, Share2
+  Trophy, Hourglass, Lock, Unlock, Mail, ArrowRight, ArrowLeft, PlayCircle, Lightbulb, Bug, Palette, RotateCcw, Check, Mic, Users, Dices, MessageCircle, RefreshCw, CalendarPlus, Globe, Zap, Megaphone, Brain, Feather, Crown, Headphones, Gamepad2, Leaf, Flame, Eye, CircleHelp, Smile, Moon, Ghost, Share2, Download
 } from "lucide-react";
 import awardsData from "./data/awards-1000jam.json";
 import "./style.css";
@@ -114,13 +114,13 @@ function WishSpotlight({wishes,onOpen}){
   </section>;
 }
 
-function WishCard({w,number,onLike,expanded,onToggle}){
+function WishCard({w,number,onLike,expanded,onToggle,onDelete}){
   const h=tilt(w.id); const rot=((h%5)-2)*0.9; const color=NOTE_COLORS[Math.abs(h)%NOTE_COLORS.length];
   const long=isLetter(w.body); const size=w.body.length<120?"note-lg":w.body.length<300?"note-md":"note-sm";
   const like=e=>{burst(e.clientX,e.clientY);onLike(w.id);};
   return <article id={`wish-${w.id}`} className={`wish-note note-${color} ${size}${expanded?" expanded":""}`} style={{"--rot":`${rot}deg`}}>
     <span className="tape"/>
-    <div className="wish-meta"><span>WISH / {number}</span><span>ANONIM ♡</span></div>
+    <div className="wish-meta"><span>WISH / {number}</span>{onDelete?<button type="button" className="wish-del" onClick={()=>onDelete(w.id)} aria-label="Hapus wish"><Trash2 size={14}/> Hapus</button>:<span>ANONIM ♡</span>}</div>
     <p className={long?"note-text clamp":"note-text"}>{w.body}</p>
     {long&&<button type="button" className="note-more" onClick={()=>onToggle(w.id)}>Baca selengkapnya →</button>}
     <div className="wish-foot"><small>{dateLabel(w.created_at)}</small><button className="like-button" onClick={like}><Heart size={15}/> {w.likes||0}</button></div>
@@ -263,35 +263,104 @@ function HugButton(){
 }
 
 const NOTE_HEX={yellow:["#fff4dc","#5a4313","#e79a3c"],pink:["#ffe6ef","#7a2d4c","#e2709b"],lilac:["#ebeaff","#383c86","#6f74d8"],mint:["#e2f5ec","#235a43","#3fa57a"],peach:["#ffeadb","#7a3f1c","#ec8a4f"],sky:["#e4f1fd","#1f4a72","#4f95d6"]};
-async function makeWishImage(w,number){
+const SHARE_FORMATS=[
+  {id:"story",label:"Story",size:"9:16",w:1080,h:1920,hint:"Instagram, WhatsApp & TikTok Story"},
+  {id:"post",label:"Post",size:"4:5",w:1080,h:1350,hint:"Feed Instagram & Facebook"},
+  {id:"square",label:"Square",size:"1:1",w:1080,h:1080,hint:"X, Discord & chat"}
+];
+const SITE_URL=()=>{try{return window.location.origin+window.location.pathname;}catch{return "";}};
+async function makeWishImage(w,number,fmt="post"){
+  const F=SHARE_FORMATS.find(f=>f.id===fmt)||SHARE_FORMATS[1];
   const color=NOTE_COLORS[Math.abs(tilt(w.id))%NOTE_COLORS.length]; const [bg,ink,acc]=NOTE_HEX[color];
-  const W=1080,H=1350,c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d");
+  const W=F.w,H=F.h,c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d");
   try{await document.fonts?.ready;}catch{}
-  const grd=g.createLinearGradient(0,0,0,H); grd.addColorStop(0,"#2b2f63"); grd.addColorStop(1,"#1b1e3d"); g.fillStyle=grd; g.fillRect(0,0,W,H);
-  for(let k=0;k<70;k++){const x=(k*137)%W,y=(k*263)%H,r=1.5+(k%4);g.globalAlpha=.25+(k%5)*.1;g.fillStyle="#fff";g.beginPath();g.arc(x,y,r,0,7);g.fill();} g.globalAlpha=1;
+  const serif="'Cormorant Garamond', Georgia, serif", sans="Manrope, system-ui, sans-serif";
   const rr=(x,y,w2,h2,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w2,y,x+w2,y+h2,r);g.arcTo(x+w2,y+h2,x,y+h2,r);g.arcTo(x,y+h2,x,y,r);g.arcTo(x,y,x+w2,y,r);g.closePath();};
-  const cx=90,cy=150,cw=W-180,ch=H-330;
-  g.save(); g.shadowColor="#0008"; g.shadowBlur=60; g.shadowOffsetY=24; rr(cx,cy,cw,ch,48); g.fillStyle=bg; g.fill(); g.restore();
-  g.fillStyle=acc; g.font="800 30px Manrope, system-ui, sans-serif"; g.fillText(`WISH / ${number||"—"}`,cx+64,cy+92);
-  g.textAlign="right"; g.fillText("ANONIM ♡",cx+cw-64,cy+92); g.textAlign="left";
-  const text=w.body.replace(/\s+\n/g,"\n").trim(); const maxW=cw-128, top=cy+150, bottom=cy+ch-70;
-  const wrap=size=>{g.font=`500 ${size}px 'Cormorant Garamond', Georgia, serif`; const out=[]; text.split("\n").forEach(par=>{let line="";par.split(" ").forEach(word=>{const t=line?line+" "+word:word; if(g.measureText(t).width>maxW&&line){out.push(line);line=word;}else line=t;}); out.push(line);}); return out;};
-  let size=64,lines=wrap(size); while(size>36&&lines.length*size*1.4>bottom-top){size-=4;lines=wrap(size);}
-  const lh=size*1.4, maxLines=Math.floor((bottom-top)/lh); if(lines.length>maxLines){lines=lines.slice(0,maxLines);lines[maxLines-1]=lines[maxLines-1].replace(/\s*\S*$/,"")+"…";}
-  g.fillStyle=ink; g.font=`${text.length<120?"italic ":""}500 ${size}px 'Cormorant Garamond', Georgia, serif`; lines.forEach((l,k)=>g.fillText(l,cx+64,top+size+k*lh));
+  const snow=(n,col,alpha)=>{for(let k=0;k<n;k++){const x=(k*137+31)%W,y=(k*263+17)%H,r=1.5+(k%4)*1.2;g.globalAlpha=alpha*(.35+(k%5)*.13);g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill();}g.globalAlpha=1;};
   const logo=await new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=LOGO;});
-  const fy=H-110; if(logo){g.save();g.beginPath();g.arc(160,fy,46,0,7);g.clip();g.drawImage(logo,114,fy-46,92,92);g.restore();}
-  g.fillStyle="#fff"; g.font="600 52px 'Cormorant Garamond', Georgia, serif"; g.fillText("Casa's World",228,fy+8);
-  g.fillStyle="#bec2dc"; g.font="600 26px Manrope, system-ui, sans-serif"; g.fillText(dateLabel(w.created_at),230,fy+46);
+  const drawLogo=(cx,cy,rad,ring)=>{ if(!logo) return; g.save(); if(ring){g.fillStyle=ring;g.beginPath();g.arc(cx,cy,rad+8,0,7);g.fill();} g.beginPath();g.arc(cx,cy,rad,0,7);g.clip();g.fillStyle="#fff";g.fillRect(cx-rad,cy-rad,rad*2,rad*2);g.drawImage(logo,cx-rad,cy-rad,rad*2,rad*2);g.restore(); };
+  // latar
+  const light = fmt==="square";
+  if(light){ const grd=g.createLinearGradient(0,0,W,H); grd.addColorStop(0,"#eef0fa"); grd.addColorStop(.6,"#e6e8fb"); grd.addColorStop(1,"#fbe4ee"); g.fillStyle=grd; g.fillRect(0,0,W,H);
+    g.globalAlpha=.55; g.fillStyle=acc; g.beginPath(); g.arc(W*.92,H*.08,220,0,7); g.fill(); g.globalAlpha=.35; g.fillStyle="#6f74d8"; g.beginPath(); g.arc(W*.05,H*.95,260,0,7); g.fill(); g.globalAlpha=1;
+  } else { const grd=g.createLinearGradient(0,0,0,H); grd.addColorStop(0,"#34397a"); grd.addColorStop(.55,"#23264a"); grd.addColorStop(1,"#171a36"); g.fillStyle=grd; g.fillRect(0,0,W,H);
+    const glow=g.createRadialGradient(W*.8,H*.1,0,W*.8,H*.1,W*.7); glow.addColorStop(0,acc+"55"); glow.addColorStop(1,"#0000"); g.fillStyle=glow; g.fillRect(0,0,W,H);
+    snow(fmt==="story"?110:70,"#fff",1); }
+  // tata letak
+  let cx,cy,cw,ch,pad=64;
+  if(fmt==="story"){ cx=80; cw=W-160; cy=470; ch=1060; }
+  else if(fmt==="post"){ cx=90; cw=W-180; cy=150; ch=H-330; }
+  else { cx=110; cw=W-220; cy=110; ch=H-300; pad=58; }
+  if(fmt==="story"){
+    drawLogo(W/2,250,86,"#ffffff33");
+    g.textAlign="center"; g.fillStyle="#fff"; g.font=`600 64px ${serif}`; g.fillText("Casa's World",W/2,410);
+    g.fillStyle="#c3c7e6"; g.font=`700 26px ${sans}`; g.fillText("A WISH FROM THE WALL ♡",W/2,445+6); g.textAlign="left";
+  }
+  // kartu
+  g.save(); g.shadowColor=light?"#23264a40":"#0009"; g.shadowBlur=60; g.shadowOffsetY=24; rr(cx,cy,cw,ch,48); g.fillStyle=bg; g.fill(); g.restore();
+  g.fillStyle=acc; g.globalAlpha=.9; rr(cx+pad,cy+48,90,10,5); g.fill(); g.globalAlpha=1;
+  g.fillStyle=acc; g.font=`800 28px ${sans}`; g.fillText(`WISH / ${number||"—"}`,cx+pad,cy+112);
+  g.textAlign="right"; g.fillText("ANONIM ♡",cx+cw-pad,cy+112); g.textAlign="left";
+  // kutip dekoratif
+  const text=w.body.replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim(); const maxW=cw-pad*2, top=cy+150, bottom=cy+ch-(fmt==="story"?120:100);
+  const short=text.length<140;
+  const fontOf=size=>`${short?"italic ":""}500 ${size}px ${serif}`;
+  const wrap=size=>{g.font=fontOf(size); const out=[]; text.split("\n").forEach(par=>{let line="";par.split(" ").forEach(word=>{const t=line?line+" "+word:word; if(g.measureText(t).width>maxW&&line){out.push(line);line=word;}else line=t;}); out.push(line);}); return out;};
+  let size=fmt==="story"?(short?84:66):(short?76:62), lines=wrap(size);
+  while(size>34&&lines.length*size*1.4>bottom-top){size-=3;lines=wrap(size);}
+  const lh=size*1.4, maxLines=Math.floor((bottom-top)/lh); if(lines.length>maxLines){lines=lines.slice(0,maxLines);lines[maxLines-1]=lines[maxLines-1].replace(/\s*\S*$/,"")+"…";}
+  const blockH=lines.length*lh, startY=short?top+Math.max(0,(bottom-top-blockH)/2):top;
+  g.fillStyle=ink; g.font=fontOf(size); lines.forEach((l,k)=>g.fillText(l,cx+pad,startY+size+k*lh));
+  g.fillStyle=ink; g.globalAlpha=.6; g.font=`600 24px ${sans}`; g.fillText(dateLabel(w.created_at),cx+pad,cy+ch-48); g.globalAlpha=1;
+  // kaki
+  const host=(()=>{try{return window.location.host||"";}catch{return "";}})();
+  if(fmt==="story"){
+    g.textAlign="center"; g.fillStyle="#fff"; g.font=`700 30px ${sans}`; g.fillText("Tulis wish-mu juga 🐧",W/2,H-230);
+    rr(W/2-260,H-200,520,78,39); g.fillStyle="#ffffff1f"; g.fill(); g.strokeStyle="#ffffff55"; g.lineWidth=2; g.stroke();
+    g.fillStyle="#fff"; g.font=`700 28px ${sans}`; g.fillText(host||"Casa's World",W/2,H-150); g.textAlign="left";
+  } else {
+    const fy=H-(fmt==="post"?110:96), dark=!light;
+    drawLogo(cx+44,fy,44,dark?null:"#fff");
+    g.fillStyle=dark?"#fff":"#23264a"; g.font=`600 50px ${serif}`; g.fillText("Casa's World",cx+108,fy+6);
+    g.fillStyle=dark?"#bec2dc":"#646a8f"; g.font=`600 24px ${sans}`; g.fillText(host||"a wish from the wall",cx+110,fy+42);
+  }
   return await new Promise(r=>c.toBlob(r,"image/png"));
 }
-async function shareWish(w,number,notify){
-  try{
-    const blob=await makeWishImage(w,number); const file=new File([blob],`casa-wish-${number||"x"}.png`,{type:"image/png"});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Casa's World"}); return; }
-    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-    notify?.("Kartu wish tersimpan ✨");
-  }catch(e){ if(e?.name!=="AbortError") notify?.("Kartu belum bisa dibuat."); }
+function ShareSheet({w,number,onClose,notify}){
+  const [fmt,setFmt]=useState("story"); const [preview,setPreview]=useState(""); const [busy,setBusy]=useState(false); const blobRef=useRef(null);
+  useEffect(()=>{ let alive=true, url=""; setPreview(""); makeWishImage(w,number,fmt).then(b=>{ if(!alive) return; blobRef.current=b; url=URL.createObjectURL(b); setPreview(url); }); return()=>{alive=false; if(url) URL.revokeObjectURL(url);}; },[w,number,fmt]);
+  useEffect(()=>{const k=e=>{if(e.key==="Escape"){e.stopPropagation();onClose();}}; window.addEventListener("keydown",k,true); return()=>window.removeEventListener("keydown",k,true);},[onClose]);
+  const link=`${SITE_URL()}#wish-${w.id}`;
+  const quote=excerpt(w.body,180);
+  const msg=`“${quote}”\n\n— wish anonim di Casa's World ♡`;
+  const fileName=`casa-wish-${number||"x"}-${fmt}.png`;
+  const shareImage=async()=>{ if(!blobRef.current) return; setBusy(true);
+    try{ const file=new File([blobRef.current],fileName,{type:"image/png"});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Casa's World",text:"wish anonim di Casa's World ♡"}); }
+      else { download(); notify?.("Perangkat ini belum bisa share gambar langsung, jadi gambarnya diunduh ✨"); }
+    }catch(e){ if(e?.name!=="AbortError") notify?.("Belum bisa dibagikan."); } setBusy(false); };
+  const download=()=>{ if(!blobRef.current) return; const a=document.createElement("a"); a.href=URL.createObjectURL(blobRef.current); a.download=fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); };
+  const open=u=>window.open(u,"_blank","noopener,noreferrer");
+  const copy=async()=>{ try{ await navigator.clipboard.writeText(`${msg}\n${link}`); notify?.("Teks & link disalin ♡"); }catch{ notify?.("Belum bisa menyalin."); } };
+  const socials=[
+    {id:"wa",label:"WhatsApp",bg:"#25D366",go:()=>open(`https://wa.me/?text=${encodeURIComponent(`${msg}\n${link}`)}`)},
+    {id:"x",label:"X",bg:"#111",go:()=>open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(msg)}&url=${encodeURIComponent(link)}`)},
+    {id:"tg",label:"Telegram",bg:"#2AABEE",go:()=>open(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(msg)}`)},
+    {id:"fb",label:"Facebook",bg:"#1877F2",go:()=>open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`)},
+    {id:"copy",label:"Salin",bg:"#6f74d8",go:copy}
+  ];
+  const ico={wa:"W",x:"𝕏",tg:"✈",fb:"f"};
+  const F=SHARE_FORMATS.find(f=>f.id===fmt);
+  return <div className="share-backdrop" onClick={e=>{e.stopPropagation();onClose();}}>
+    <div className="share-sheet" onClick={e=>e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Bagikan wish">
+      <div className="share-head"><div><span className="eyebrow">Bagikan wish</span><h3>Pilih ukuran</h3></div><button type="button" className="reader-x" onClick={onClose} aria-label="Tutup"><X size={18}/></button></div>
+      <div className="share-tabs">{SHARE_FORMATS.map(f=><button type="button" key={f.id} className={fmt===f.id?"on":""} onClick={()=>setFmt(f.id)}><b>{f.label}</b><small>{f.size}</small></button>)}</div>
+      <div className={`share-preview fmt-${fmt}`}>{preview?<img src={preview} alt={`Pratinjau ${F.label}`}/>:<span className="share-loading"/>}</div>
+      <p className="share-hint">Cocok untuk {F.hint}</p>
+      <div className="share-main"><button type="button" className="button primary" disabled={!preview||busy} onClick={shareImage}><Share2 size={16}/> Bagikan gambar</button><button type="button" className="button ghost" disabled={!preview} onClick={download}><Download size={16}/> Simpan</button></div>
+      <div className="share-socials">{socials.map(s=><button type="button" key={s.id} onClick={s.go}><span style={{background:s.bg}}>{s.id==="copy"?<Link2 size={18}/>:ico[s.id]}</span><small>{s.label}</small></button>)}</div>
+    </div>
+  </div>;
 }
 
 function HeroArt({wishCount,memory,nextEvent,onGo,onMusic,start,night}){
@@ -311,16 +380,20 @@ function HeroArt({wishCount,memory,nextEvent,onGo,onMusic,start,night}){
     <button type="button" className="float-chip fc-music" onClick={onMusic}><Music2 size={15}/> Play our songs</button>
   </div>;
 }
-function WishReader({w,number,onLike,onClose,notify}){
-  useEffect(()=>{ if(!w) return; const k=e=>{if(e.key==="Escape")onClose();}; window.addEventListener("keydown",k); const o=document.body.style.overflow; document.body.style.overflow="hidden"; return()=>{window.removeEventListener("keydown",k);document.body.style.overflow=o;}; },[w,onClose]);
+function WishReader({w,number,onLike,onClose,notify,onDelete}){
+  const [sharing,setSharing]=useState(false);
+  useEffect(()=>{setSharing(false);},[w?.id]);
+  const closeShare=useCallback(()=>setSharing(false),[]);
+  useEffect(()=>{ if(!w) return; const k=e=>{if(e.key==="Escape"&&!document.querySelector(".share-sheet"))onClose();}; window.addEventListener("keydown",k); const o=document.body.style.overflow; document.body.style.overflow="hidden"; return()=>{window.removeEventListener("keydown",k);document.body.style.overflow=o;}; },[w,onClose]);
   if(!w) return null;
   const color=NOTE_COLORS[Math.abs(tilt(w.id))%NOTE_COLORS.length];
   return <div className="reader-backdrop" onClick={onClose}>
     <article className={`reader-card wish-note note-${color}`} onClick={e=>e.stopPropagation()} role="dialog" aria-modal="true">
       <div className="wish-meta"><span>WISH / {number||"—"}</span><button type="button" className="reader-x" onClick={onClose} aria-label="Tutup"><X size={18}/></button></div>
       <div className="reader-body"><p className="note-text">{w.body}</p></div>
-      <div className="wish-foot"><small>{dateLabel(w.created_at)} · anonim ♡</small><span className="reader-actions"><button type="button" className="share-button" onClick={()=>shareWish(w,number,notify)}><Share2 size={15}/> Bagikan</button><button className="like-button" onClick={e=>{burst(e.clientX,e.clientY);onLike(w.id);}}><Heart size={15}/> {w.likes||0}</button></span></div>
+      <div className="wish-foot"><small>{dateLabel(w.created_at)} · anonim ♡</small><span className="reader-actions">{onDelete&&<button type="button" className="wish-del solid" onClick={async()=>{if(await onDelete(w.id))onClose();}} aria-label="Hapus wish"><Trash2 size={15}/></button>}<button type="button" className="share-button" onClick={()=>setSharing(true)}><Share2 size={15}/> Bagikan</button><button className="like-button" onClick={e=>{burst(e.clientX,e.clientY);onLike(w.id);}}><Heart size={15}/> {w.likes||0}</button></span></div>
     </article>
+    {sharing&&<ShareSheet w={w} number={number} onClose={closeShare} notify={notify}/>}
   </div>;
 }
 
@@ -702,7 +775,7 @@ function App(){
       loadCapsules();
     }
     setCapsuleText(""); setJustSealed(true); setTimeout(()=>setJustSealed(false),2600);
-    notify("Surat tersegel. Sampai ketemu di hari surat dibuka ♡");
+    notify("Suratmu tersimpan. Nanti dibuka bareng-bareng ♡");
   }
   async function loadWishes(){
     const {data,error}=await supabase.from("wishes").select("id,body,created_at,likes").eq("approved",true).order("created_at",{ascending:false}).limit(100);
@@ -815,14 +888,16 @@ function App(){
     else {notify("Berhasil disimpan!");refreshAll();resetF(table==="timeline"?"timeline":"event");}
   }
   async function deleteRecord(table,id){
-    if(DEMO){const drop=list=>list.filter(x=>x.id!==id);({memories:setMemories,videos:setVideos,timeline:setTimeline,events:setEvents,wishes:setWishes,suggestions:setSuggestions}[table])(drop);notify("Konten dihapus. (demo)");return;}
-    if(!confirm("Hapus konten ini?")) return;
+    if(DEMO){const drop=list=>list.filter(x=>x.id!==id);({memories:setMemories,videos:setVideos,timeline:setTimeline,events:setEvents,wishes:setWishes,suggestions:setSuggestions}[table])(drop);notify("Konten dihapus. (demo)");return true;}
+    if(!confirm(table==="wishes"?"Hapus wish ini? Tidak bisa dikembalikan.":"Hapus konten ini?")) return false;
     const {error}=await supabase.from(table).delete().eq("id",id);
-    if(error) notify("Tidak dapat menghapus konten.");
-    else {notify("Konten dihapus.");refreshAll();}
+    if(error){notify("Tidak dapat menghapus: "+error.message);return false;}
+    notify(table==="wishes"?"Wish dihapus.":"Konten dihapus."); if(table==="wishes") setWishes(ws=>ws.filter(x=>x.id!==id)); refreshAll(); return true;
   }
 
   const wishNumbers=useMemo(()=>{const m={};[...wishes].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)).forEach((w,i)=>{m[w.id]=String(i+1).padStart(3,"0");});return m;},[wishes]);
+  const deepLinked=useRef(false);
+  useEffect(()=>{ if(deepLinked.current||!wishes.length) return; const h=(window.location.hash||"").match(/^#wish-(.+)$/); if(!h) return; const found=wishes.find(x=>String(x.id)===decodeURIComponent(h[1])); if(found){deepLinked.current=true; setReadingId(found.id);} },[wishes]);
   const sortedWishes=useMemo(()=>{
     const list=[...wishes];
     if(wishSort==="love") return list.sort((a,b)=>(b.likes||0)-(a.likes||0)||new Date(b.created_at)-new Date(a.created_at));
@@ -850,7 +925,7 @@ function App(){
   function randomize(){if(!memories.length){notify("Belum ada memory untuk diacak.");return;}setRandomMemory({...memories[Math.floor(Math.random()*memories.length)],_k:Date.now()});}
 
   return <div className="app">
-    <WishReader w={readingId?wishes.find(x=>x.id===readingId):null} number={readingId?wishNumbers[readingId]:null} onLike={likeWish} onClose={closeReader} notify={notify}/>
+    <WishReader w={readingId?wishes.find(x=>x.id===readingId):null} number={readingId?wishNumbers[readingId]:null} onLike={likeWish} onClose={closeReader} notify={notify} onDelete={isAdmin?id=>deleteRecord("wishes",id):null}/>
     <div className="bg-blobs"><i></i><i></i><i></i></div>
     {DEMO&&<div className="demo-banner"><Sparkles size={14}/> Mode pratinjau · data contoh, perubahan hilang saat halaman dimuat ulang{page!=="admin"&&<button onClick={()=>go("admin")}>Coba dashboard admin</button>}</div>}
     <header className={scrolled?"header-wrap scrolled":"header-wrap"}><div className="header">
@@ -967,7 +1042,7 @@ function App(){
         <WishSpotlight wishes={wishes} onOpen={showWish}/>
         <form className="wish-form note-form" onSubmit={submitWish}><span className="tape"/><label htmlFor="wish-input">Tulis wish-mu ♡</label><textarea id="wish-input" value={wishText} onChange={e=>setWishText(e.target.value)} maxLength={3000} placeholder="Semoga Casa's World selalu jadi tempat yang menyenangkan..." required/><div className="form-bottom"><small>Anonim · {wishText.length}/3000</small><button className="button primary"><Send size={15}/> Tempel di dinding</button></div></form>
         {wishes.length>0&&<div className="wish-toolbar"><span>{wishes.length} wish tertempel</span><div className="chips">{[["new","Terbaru"],["love","Paling disayang"],["random","Acak"]].map(([k,l])=><button key={k} type="button" className={wishSort===k?"chip on":"chip"} onClick={()=>{setWishSort(k);if(k==="random")setShuffleSeed(Date.now());}}>{k==="random"&&<Shuffle size={13}/>}{l}</button>)}</div></div>}
-        <div className="wish-board" key={wishSort+shuffleSeed}>{sortedWishes.map(w=><WishCard key={w.id} w={w} number={wishNumbers[w.id]} onLike={likeWish} expanded={!!expandedWishes[w.id]} onToggle={toggleWish}/>)}</div>
+        <div className="wish-board" key={wishSort+shuffleSeed}>{sortedWishes.map(w=><WishCard key={w.id} w={w} number={wishNumbers[w.id]} onLike={likeWish} expanded={!!expandedWishes[w.id]} onToggle={toggleWish} onDelete={isAdmin?id=>deleteRecord("wishes",id):null}/>)}</div>
         {!wishes.length&&<Empty text="Belum ada wish. Jadilah yang pertama meninggalkan harapan. ♡"/>}
       </section>}
 
@@ -1047,13 +1122,13 @@ function App(){
             <div className="capsule-info">
               <span className="stat-label">{isOpenView?"Surat sudah dibuka":"Surat dibuka dalam"}</span>
               {!isOpenView&&<CapsuleCountdown target={anniversary}/>}
-              <p className="stat-note"><b>{sealedCount}</b> surat tersegel{opened.length?` · ${opened.length} sudah dibuka`:""}</p>
+              <p className="stat-note"><b>{sealedCount}</b> surat tersimpan{opened.length?` · ${opened.length} sudah dibuka`:""}</p>
             </div>
           </div>
-          <form className="wish-form note-form capsule-form" onSubmit={sealCapsule}><span className="tape"/><label htmlFor="capsule-input">Dear future us…</label><textarea id="capsule-input" value={capsuleText} onChange={e=>setCapsuleText(e.target.value)} maxLength={5000} placeholder="Hai, kita yang setahun lebih tua…" required/><div className="form-bottom"><small>Anonim · {capsuleText.length}/5000 · tidak bisa diubah setelah disegel</small><button className="button primary"><Lock size={15}/> Segel surat</button></div></form>
-          {DEMO&&<div className="demo-peek"><button type="button" className="chip" onClick={()=>setDemoPeek(v=>!v)}>{demoPeek?"Kembali ke tampilan tersegel":"Pratinjau: lihat saat surat dibuka"}</button></div>}
-          {opened.length>0&&<><h2 className="subheading capsule-sub">Surat-surat kita</h2><div className="wish-board">{opened.map((c,i)=><article key={c.id} className={`wish-note note-${NOTE_COLORS[i%NOTE_COLORS.length]}`} style={{"--rot":`${((i%5)-2)*0.8}deg`}}><span className="tape"/><div className="wish-meta"><span>LETTER / {String(i+1).padStart(3,"0")}</span><span>disegel {dateLabel(c.created_at)}</span></div><p className="note-text">{c.body}</p></article>)}</div></>}
-          {DEMO&&demoPeek&&!opened.length&&<Empty text="Belum ada pesan. Coba segel satu surat dulu, lalu lihat lagi tampilan ini."/>}
+          <form className="wish-form note-form capsule-form" onSubmit={sealCapsule}><span className="tape"/><label htmlFor="capsule-input">Dear future us…</label><textarea id="capsule-input" value={capsuleText} onChange={e=>setCapsuleText(e.target.value)} maxLength={5000} placeholder="Tulis apa aja yang pengen kamu sampaikan nanti…" required/><div className="form-bottom"><small>Anonim · {capsuleText.length}/5000 · tidak bisa diubah setelah dikirim</small><button className="button primary"><Send size={15}/> Kirim surat</button></div></form>
+          {DEMO&&<div className="demo-peek"><button type="button" className="chip" onClick={()=>setDemoPeek(v=>!v)}>{demoPeek?"Kembali ke tampilan awal":"Pratinjau: lihat saat surat dibuka"}</button></div>}
+          {opened.length>0&&<><h2 className="subheading capsule-sub">Surat-surat kita</h2><div className="wish-board">{opened.map((c,i)=><article key={c.id} className={`wish-note note-${NOTE_COLORS[i%NOTE_COLORS.length]}`} style={{"--rot":`${((i%5)-2)*0.8}deg`}}><span className="tape"/><div className="wish-meta"><span>LETTER / {String(i+1).padStart(3,"0")}</span><span>ditulis {dateLabel(c.created_at)}</span></div><p className="note-text">{c.body}</p></article>)}</div></>}
+          {DEMO&&demoPeek&&!opened.length&&<Empty text="Belum ada pesan. Coba kirim satu surat dulu, lalu lihat lagi tampilan ini."/>}
         </section>;
       })()}
 
@@ -1089,6 +1164,7 @@ function App(){
             <button className="button primary">Simpan daftar game</button>
           </form>
           <div className="panel manage-panel suggest-admin"><h3><Lightbulb size={18}/> Saran masuk <span className="count">{suggestions.length}</span></h3>{suggestions.length?suggestions.map(x=><div className="manage-row" key={x.id}><span className={`cat-tag cat-${x.category}`}>{(SUGGEST_CATS.find(c=>c[0]===x.category)||SUGGEST_CATS[3])[1]}</span><b className="suggest-body">{x.body}</b><small className="suggest-date">{dateLabel(x.created_at)}</small><button onClick={()=>deleteRecord("suggestions",x.id)} aria-label="Hapus saran"><Trash2 size={15}/></button></div>):<p className="subtle">Belum ada saran masuk.</p>}</div>
+          <div className="panel manage-panel"><h3><Heart size={18}/> Kelola wish <span className="count">{wishes.length}</span></h3><div className="manage-scroll">{[...wishes].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(x=><div className="manage-row" key={"w"+x.id}><span>#{wishNumbers[x.id]}</span><b title={x.body}>{excerpt(x.body,70)}</b><button onClick={()=>deleteRecord("wishes",x.id)} aria-label="Hapus wish"><Trash2 size={15}/></button></div>)}</div></div>
           <div className="panel manage-panel"><h3>Kelola konten</h3>{[...memories.map(x=>({...x,_table:"memories",_type:"Memory"})),...videos.map(x=>({...x,_table:"videos",_type:"Video"})),...timeline.filter(x=>x.id!=="origin").map(x=>({...x,_table:"timeline",_type:"Timeline"})),...events.map(x=>({...x,_table:"events",_type:"Event"}))].map(x=><div className="manage-row" key={x._table+x.id}><span>{x._type}</span><b>{x.title}</b><button onClick={()=>deleteRecord(x._table,x.id)} aria-label="Hapus"><Trash2 size={15}/></button></div>)}</div>
         </div>}
       </section>}
