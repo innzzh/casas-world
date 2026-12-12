@@ -407,7 +407,8 @@ function App(){
   }
   async function loadWishes(){
     const {data,error}=await supabase.from("wishes").select("id,body,created_at,likes").eq("approved",true).order("created_at",{ascending:false}).limit(100);
-    if(!error) setWishes(data||[]);
+    if(error){console.error("Supabase:",error);return;}
+    setWishes(data||[]);
   }
   async function loadMemories(){
     const {data,error}=await supabase.from("memories").select("*").order("created_at",{ascending:false});
@@ -432,7 +433,7 @@ function App(){
     if(DEMO){setWishes(w=>[{id:demoId(),body:wishText.trim(),likes:0,created_at:new Date().toISOString()},...w]);setWishText("");notify("Wish kamu sudah dikirim secara anonim ♡");return;}
     if(!supabase){notify("Website belum terhubung ke Supabase. Isi konfigurasi terlebih dahulu.");return;}
     const {error}=await supabase.from("wishes").insert({body:wishText.trim()});
-    if(error){notify("Wish gagal dikirim. Periksa koneksi database.");return;}
+    if(error){console.error("Supabase:",error);notify(`Wish gagal dikirim: ${error.message||"periksa koneksi database"}`);return;}
     setWishText(""); notify("Wish kamu sudah dikirim secara anonim ♡"); loadWishes();
   }
   async function likeWish(id){
