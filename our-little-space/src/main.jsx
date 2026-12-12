@@ -1,0 +1,2049 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { createClient } from "@supabase/supabase-js";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Lenis from "lenis";
+import "lenis/dist/lenis.css";
+import { motion, MotionConfig, AnimatePresence } from "motion/react";
+import {
+  Home, Heart, Images, Video, CalendarDays, BookHeart, Music2, Search,
+  Send, Camera, Plus, LogIn, LogOut, Trash2, Pencil, Play, Pause,
+  Sparkles, Clock3, Menu, X, ChevronRight, Shuffle, Star, UploadCloud, Link2, ExternalLink,
+  Trophy, Hourglass, Lock, Unlock, Mail, ArrowRight, ArrowLeft, PlayCircle, Lightbulb, Bug, Palette, RotateCcw, Check, Mic, Users, Dices, MessageCircle, RefreshCw, CalendarPlus, Globe, Zap, Megaphone, Brain, Feather, Crown, Headphones, Gamepad2, Leaf, Flame, Eye, CircleHelp, Smile, Moon, Ghost, Share2, Download, Cake, Sun, SunMoon, Sticker
+} from "lucide-react";
+import awardsData from "./data/awards-1000jam.json";
+import "./style.css";
+
+const env = import.meta.env;
+const supabase = env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY
+  ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY) : null;
+const SERVER_START = env.VITE_SERVER_START || "2026-02-14";
+const MUSIC_URL = env.VITE_MUSIC_URL || "";
+const SPOTIFY_DEFAULT = env.VITE_SPOTIFY_URL || [
+  "Playlist 1 | https://open.spotify.com/playlist/1xinKcp0upG60CbXB5z5ca",
+  "Playlist 2 | https://open.spotify.com/playlist/6iYg6qBOhIR2IowsJPo9RN"
+].join("\n");
+// Satu link per baris; boleh diberi nama: "Nama playlist | link".
+function parsePlaylists(text){
+  return String(text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).map((line,i)=>{
+    const [maybeLabel,maybeUrl]=line.includes("|")?line.split("|").map(t=>t.trim()):["",line];
+    const src=spotifyEmbed(maybeUrl);
+    return src?{label:maybeLabel||`Playlist ${i+1}`,src}:null;
+  }).filter(Boolean).slice(0,6);
+}
+// Ubah link Spotify (playlist/album/lagu/podcast) menjadi link pemutar embed.
+function spotifyEmbed(raw){
+  const m=String(raw||"").trim().match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(playlist|album|track|episode|show|artist)\/([A-Za-z0-9]{10,})/i)
+    || String(raw||"").trim().match(/^spotify:(playlist|album|track|episode|show|artist):([A-Za-z0-9]{10,})$/i);
+  return m ? `https://open.spotify.com/embed/${m[1].toLowerCase()}/${m[2]}?utm_source=generator` : "";
+}
+const LOGO = `${env.BASE_URL}casa-penguin.svg`;
+const STORY_LOGO = `${env.BASE_URL}cerita-logo-casa.jpg`;
+const DEFAULT_LOGO_STORY = "Before the wishes, the photos, and the late-night calls, there was one small space that brought strangers together. This is where we met, and where we keep coming home.";
+const DEFAULT_SPACE_HANDLE = "@micasaessucase";
+// Mode demo: hanya aktif jika VITE_DEMO=true DAN Supabase belum dihubungkan.
+// Dipakai untuk pratinjau; data hanya tersimpan sementara di browser dan hilang saat halaman dimuat ulang.
+const DEMO = env.VITE_DEMO === "true" && !supabase;
+const daysAgo = n => new Date(Date.now()-n*86400000).toISOString();
+const daysAhead = n => { const d=new Date(Date.now()+n*86400000); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const demoId = () => `demo-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+
+// ── Animasi: GSAP + ScrollTrigger, Lenis, Motion ──
+gsap.registerPlugin(ScrollTrigger);
+const prefersReduced=()=>{try{return window.matchMedia("(prefers-reduced-motion: reduce)").matches;}catch{return false;}};
+let LENIS=null;
+const missionHit=id=>{try{window.dispatchEvent(new CustomEvent("casa-mission",{detail:id}));}catch{}};
+function SplitWords({text}){
+  const parts=String(text).split(/(\s+)/);
+  return <><span className="sr-only">{text}</span><span aria-hidden="true">{parts.map((w,i)=>/^\s+$/.test(w)?w:<span key={i} className="sw"><span className="sw-in">{w}</span></span>)}</span></>;
+}
+const cardIn=(i=0,hover=true)=>({initial:{opacity:0,y:38,scale:.97},whileInView:{opacity:1,y:0,scale:1},viewport:{once:true,margin:"-40px"},transition:{type:"spring",stiffness:110,damping:18,mass:.9,delay:Math.min(i,8)*.06},...(hover?{whileHover:{y:-7,transition:{type:"spring",stiffness:320,damping:20}},whileTap:{scale:.985}}:{})});
+const REVEAL_SEL=".page-title p,.hero2-body p,.hero2-kicker,.hero2-actions,.hero-cards > *,.bday-banner,.bday-party,.bday-top > *,.bday-month,.note-box,.bday-req,.admin-form,.manage-panel,.cal-wrap,.hang-card,.wish-form,.marquee,.searchbar,.capsule-hero,.suggest-card,.journey-summary > *,.timeline-item,.video-card,.event-card,.random-card,.spotlight";
+function useSmoothScroll(){
+  useEffect(()=>{
+    if(prefersReduced()) return;
+    const lenis=new Lenis({lerp:.09,smoothWheel:true,wheelMultiplier:1});
+    LENIS=lenis;
+    lenis.on("scroll",ScrollTrigger.update);
+    const tick=t=>lenis.raf(t*1000); gsap.ticker.add(tick); gsap.ticker.lagSmoothing(0);
+    const sync=()=>{ document.body.style.overflow==="hidden"?lenis.stop():lenis.start(); };
+    const mo=new MutationObserver(sync); mo.observe(document.body,{attributes:true,attributeFilter:["style"]});
+    return()=>{ gsap.ticker.remove(tick); mo.disconnect(); lenis.destroy(); LENIS=null; };
+  },[]);
+}
+function useScrollReveal(root,page){
+  useEffect(()=>{
+    if(prefersReduced()||!root.current) return;
+    const ctx=gsap.context(()=>{
+      root.current.querySelectorAll("h1, h2").forEach(h=>{ const w=h.querySelectorAll(".sw-in"); if(!w.length) return;
+        gsap.fromTo(w,{yPercent:118,opacity:0,rotate:5},{yPercent:0,opacity:1,rotate:0,duration:1,ease:"expo.out",stagger:.075,scrollTrigger:{trigger:h,start:"top 90%",once:true}}); });
+      const els=gsap.utils.toArray(root.current.querySelectorAll(REVEAL_SEL));
+      if(els.length){ gsap.set(els,{opacity:0,y:40}); ScrollTrigger.batch(els,{start:"top 92%",once:true,onEnter:b=>gsap.to(b,{opacity:1,y:0,duration:1,ease:"power3.out",stagger:.09,overwrite:true,clearProps:"transform,opacity"})}); }
+    },root);
+    const r=requestAnimationFrame(()=>ScrollTrigger.refresh());
+    const t=setTimeout(()=>ScrollTrigger.refresh(),1200);
+    return()=>{ cancelAnimationFrame(r); clearTimeout(t); ctx.revert(); };
+  },[page]);
+}
+
+const demoShot=(a,b,w,h,e)=>"data:image/svg+xml;utf8,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='100%' height='100%' fill='url(#g)'/><circle cx='${w*.78}' cy='${h*.22}' r='${Math.min(w,h)*.12}' fill='#ffffff55'/><text x='50%' y='54%' font-size='${Math.min(w,h)*.22}' text-anchor='middle'>${e}</text></svg>`);
+const ADMIN_TABS=[["home","Ringkasan",Home],["foto","Foto",Camera],["video","Video",Video],["agenda","Agenda",CalendarDays],["ultah","Ultah",Cake],["wish","Wish & Saran",Heart],["setting","Pengaturan",Music2]];
+const seedMemories = [
+  ...(env.VITE_DEMO==="true"?[
+    {id:"sample-1",title:"Contoh",image_url:"",photos:[demoShot("#e3e6fb","#aeb2f2",700,700,"🐧")],taken_at:"2026-02-14",created_at:"2026-02-14"},
+    {id:"sample-2",title:"Contoh",image_url:"",photos:[demoShot("#ffd9a0","#e2709b",600,800,"🎤"),demoShot("#b9bdf5","#6f74d8",800,600,"🎮"),demoShot("#c9f0dd","#7fc9a6",600,600,"🍜")],taken_at:"2026-03-31",created_at:"2026-03-31"},
+    {id:"sample-3",title:"Contoh",image_url:"",photos:[demoShot("#fde2ec","#f39abb",600,900,"🐧"),demoShot("#e4f1fd","#9fcbf2",800,560,"🌙"),demoShot("#fff4dc","#f2a13a",600,760,"🎂"),demoShot("#ebeaff","#8d92ff",700,700,"✨")],taken_at:"2026-02-21",created_at:"2026-02-21"}
+  ]:[])
+];
+const TOP_NAV=["home","wishes","memories","videos","journey","hangout"];
+const navItems = [
+  ["home","Home",Home], ["wishes","Wish Wall",Heart], ["memories","Memory Lane",Images],
+  ["videos","Video Archive",Video], ["journey","Our Journey",CalendarDays], ["awards","Awards",Trophy], ["hangout","Hangout",Gamepad2], ["birthdays","Birthdays",Cake], ["stickers","Stickers",Sticker], ["sky","Night Sky",Star], ["capsule","Future Letters",Mail], ["saran","Suggestions",Lightbulb]
+];
+
+function burst(x,y){
+  const d=document.createElement("span"); d.className="like-float"; d.textContent="♥";
+  d.style.left=`${x}px`; d.style.top=`${y}px`;
+  document.body.appendChild(d); setTimeout(()=>d.remove(),700);
+}
+// Jam berjalan: hari, jam, menit, detik sejak tanggal server, diperbarui tiap detik.
+function useNow(){
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t);},[]);
+  return now;
+}
+function Digits({value,pad=2}){
+  const text=String(value).padStart(pad,"0");
+  return <span className="digits">{[...text].map((ch,i)=><span className="digit" key={`${text.length-i}-${ch}`}>{ch}</span>)}</span>;
+}
+function HomeStats({start,anniversary}){
+  const now=useNow();
+  const diff=Math.max(0,now-start.getTime());
+  const d=Math.floor(diff/86400000), h=Math.floor(diff/3600000)%24, m=Math.floor(diff/60000)%60, sec=Math.floor(diff/1000)%60;
+  const prev=new Date(anniversary); prev.setFullYear(prev.getFullYear()-1);
+  const from=Math.max(prev.getTime(),start.getTime());
+  const pct=Math.min(100,Math.max(0,((now-from)/(anniversary.getTime()-from))*100));
+  const left=Math.max(0,Math.ceil((anniversary.getTime()-now)/86400000));
+  const nth=anniversary.getFullYear()-start.getFullYear();
+  return <section className="stats">
+    <div className="stat-live">
+      <div className="stat-label"><span className="live-dot"/>Sudah bersama selama</div>
+      <div className="clock">{[["hari",d,1],["jam",h,2],["menit",m,2],["detik",sec,2]].map(([label,val,pad])=><div className="clock-unit" key={label}><Digits value={val} pad={pad}/><small>{label}</small></div>)}</div>
+      <p className="stat-note">Sejak {dateLabel(start.toISOString())}, dan masih terus berjalan.</p>
+    </div>
+    <div className="stat-anniv">
+      <div className="stat-label">Anniversary ke-{nth}</div>
+      <div className="anniv-big"><CountUp value={left}/><span>hari lagi</span></div>
+      <div className="progress" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{width:`${pct}%`}}/></div>
+      <p className="stat-note">{dateLabel(anniversary.toISOString())} · {Math.round(pct)}% perjalanan tahun ini</p>
+    </div>
+  </section>;
+}
+
+// ── Wish Wall: sticky note, surat, dan sorotan ──
+const NOTE_COLORS=["yellow","pink","lilac","mint","peach","sky"];
+const isLetter = text => text.length>240 || text.split("\n").length>4;
+const excerpt = (text,n=170) => { const t=text.replace(/\s+/g," ").trim(); return t.length>n ? t.slice(0,t.lastIndexOf(" ",n)>60?t.lastIndexOf(" ",n):n)+"…" : t; };
+const tilt = id => { let h=0; for(const c of String(id)) h=(h*31+c.charCodeAt(0))|0; return h; };
+
+function WishSpotlight({wishes,onOpen}){
+  const pool=useMemo(()=>wishes.filter(w=>w.body.length>40),[wishes]);
+  const [idx,setIdx]=useState(0); const [paused,setPaused]=useState(false);
+  useEffect(()=>{ if(paused||pool.length<2) return; const t=setInterval(()=>setIdx(i=>(i+1)%pool.length),7000); return()=>clearInterval(t); },[paused,pool.length]);
+  if(!pool.length) return null;
+  const w=pool[idx%pool.length]; const step=d=>setIdx(i=>(i+d+pool.length)%pool.length);
+  return <section className="spotlight" onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)}>
+    <div className="spot-label"><Sparkles size={14}/> Wish yang lagi lewat</div>
+    <blockquote key={w.id} className="spot-quote">“{excerpt(w.body,190)}”</blockquote>
+    <div className="spot-foot">
+      <button type="button" className="spot-nav" onClick={()=>step(-1)} aria-label="Wish sebelumnya">‹</button>
+      <span className="spot-dots">{pool.slice(0,Math.min(pool.length,7)).map((_,i)=><i key={i} className={i===idx%Math.min(pool.length,7)?"on":""}/>)}</span>
+      <button type="button" className="spot-nav" onClick={()=>step(1)} aria-label="Wish berikutnya">›</button>
+      <button type="button" className="spot-open" onClick={()=>onOpen(w)}>Lihat di dinding ↓</button>
+    </div>
+  </section>;
+}
+
+function WishCard({w,number,onLike,expanded,onToggle,onDelete,commentCount=0,reacts=[]}){
+  const h=tilt(w.id); const rot=((h%5)-2)*0.9; const color=NOTE_COLORS[Math.abs(h)%NOTE_COLORS.length];
+  const long=isLetter(w.body); const size=w.body.length<120?"note-lg":w.body.length<300?"note-md":"note-sm";
+  const like=e=>{burst(e.clientX,e.clientY);onLike(w.id);};
+  return <motion.article {...cardIn(Math.abs(h)%4)} id={`wish-${w.id}`} className={`wish-note note-${color} ${size}${expanded?" expanded":""}`} style={{"--rot":`${rot}deg`}}>
+    <span className="tape"/>
+    <div className="wish-meta"><span>WISH / {number}</span>{onDelete?<button type="button" className="wish-del" onClick={()=>onDelete(w.id)} aria-label="Hapus wish"><Trash2 size={14}/> Hapus</button>:<span>ANONIM ♡</span>}</div>
+    <p className={long?"note-text clamp":"note-text"}>{w.body}</p>
+    {long&&<button type="button" className="note-more" onClick={()=>onToggle(w.id)}>Baca selengkapnya →</button>}
+    {reacts.length>0&&<div className="card-reacts"><StickerReacts list={reacts} max={4} size={26}/></div>}<div className="wish-foot"><small>{dateLabel(w.created_at)}</small><span className="foot-actions"><button type="button" className="comment-button" onClick={()=>onToggle(w.id)} aria-label={`${commentCount} balasan, buka untuk membalas`}><MessageCircle size={15}/> {commentCount}</button><button className="like-button" onClick={like}><Heart size={15}/> {w.likes||0}</button></span></div>
+  </motion.article>;
+}
+
+
+// ── Casa Awards (Time To Casa · 1000 Hours) ──
+const AWARD_ICONS=[Globe,Zap,Megaphone,Brain,Feather,Crown,Headphones,Gamepad2,Leaf,Flame,Smile,Moon,Ghost,CircleHelp,Eye];
+const CONFETTI=[[8,0,"#f3a9c4",20],[18,.12,"#8f94e6",-30],[30,.05,"#ffc56b",45],[42,.2,"#7fd3a8",-10],[55,.08,"#f3a9c4",60],[66,.18,"#8f94e6",15],[78,.02,"#ffc56b",-50],[90,.14,"#7fd3a8",30],[24,.3,"#ffc56b",-20],[72,.28,"#f3a9c4",40]];
+const AWARD_BARS=["#9dc3e6","#f15f3c","#f7afa6","#0b66aa","#3ba275","#f8be3c","#9dc3e6","#f15f3c","#f7afa6","#3ba275","#0b66aa","#0097b2","#5a7fbf","#f15f3c","#f8be3c"];
+function AwardCard({award,index,revealed,onToggle}){
+  const Icon=AWARD_ICONS[index%AWARD_ICONS.length];
+  const color=NOTE_COLORS[index%NOTE_COLORS.length];
+  return <button type="button" className={`award note-${color}${revealed?" flipped":""}`} onClick={()=>onToggle(index)} aria-pressed={revealed} aria-label={revealed?`${award.title}: ${award.winner||award.note}`:`Buka pemenang ${award.title}`}>
+    <span className="award-inner">
+      <span className="award-face award-front">
+        <span className="award-top"><span className="award-icon"><Icon size={18}/></span><span className="award-no">#{String(index+1).padStart(2,"0")}</span></span>
+        <span className="award-title">{award.title}?</span>
+        <span className="award-hint"><Mail size={15}/> Ketuk untuk buka</span>
+      </span>
+      <span className="award-face award-back">
+        <span className="confetti" aria-hidden="true">{CONFETTI.map((c,k)=><i key={k} style={{left:`${c[0]}%`,animationDelay:`${c[1]}s`,background:c[2],"--r":`${c[3]}deg`}}/>)}</span>
+        <span className="medal" aria-hidden="true">
+          <svg viewBox="0 0 80 92" className="rosette"><path d="M27 50 17 88l12-7 8 10 5-38Z" fill="var(--rib2)"/><path d="M53 50 63 88l-12-7-8 10-5-38Z" fill="var(--rib2)"/>{Array.from({length:14},(_,k)=>{const a=k/14*Math.PI*2;return <circle key={k} cx={40+Math.cos(a)*27} cy={36+Math.sin(a)*27} r="8" fill="var(--rib)"/>;})}<circle cx="40" cy="36" r="28" fill="var(--rib)"/><circle cx="40" cy="36" r="21" fill="#fff"/></svg>
+          <img src={LOGO} alt=""/>
+        </span>
+        <span className="award-cheer">selamat untuk</span>
+        {award.winner ? <span className="award-winner">{award.winner}</span> : <span className="award-note">{award.note}</span>}
+        <span className="award-cat">{award.title}</span>
+      </span>
+    </span>
+  </button>;
+}
+function AwardsPage(){
+  const list=awardsData.awards;
+  const [shown,setShown]=useState({});
+  const opened=Object.values(shown).filter(Boolean).length; const allShown=opened===list.length;
+  const toggle=i=>setShown(x=>({...x,[i]:!x[i]}));
+  const surprise=()=>{const closed=list.map((_,i)=>i).filter(i=>!shown[i]); if(!closed.length) return; const k=closed[Math.floor(Math.random()*closed.length)]; setShown(x=>({...x,[k]:true})); setTimeout(()=>document.getElementById(`award-${k}`)?.scrollIntoView({behavior:"smooth",block:"center"}),50);};
+  return <section className="page">
+    <PageTitle eyebrow={awardsData.event} title="Awards" subtitle="Gelar resmi hasil survei warga di acara 1000 jam. Ketuk kartu untuk membuka pemenangnya."/>
+    <div className="awards-bar">
+      <div className="awards-progress"><span>{opened}/{list.length} terbuka</span><span className="progress"><i style={{width:`${opened/list.length*100}%`}}/></span></div>
+      <div className="chips"><button type="button" className="chip" onClick={surprise} disabled={allShown}><Shuffle size={13}/> Buka acak</button><button type="button" className="chip on" onClick={()=>setShown(allShown?{}:Object.fromEntries(list.map((_,i)=>[i,true])))}>{allShown?"Tutup semua":"Buka semua"}</button></div>
+    </div>
+    <div className="awards-grid">{list.map((a,i)=><div id={`award-${i}`} key={a.title} className="award-slot"><AwardCard award={a} index={i} revealed={!!shown[i]} onToggle={toggle}/></div>)}</div>
+    {allShown&&awardsData.closing&&<div className="awards-closing"><Trophy size={22}/><p>{awardsData.closing}</p><small>Selamat untuk semua warga ♡</small></div>}
+  </section>;
+}
+
+// ── Beranda: pemandangan, wish pilihan, statistik ──
+
+// ── Fitur seru: malam, pinguin, easter egg, mood, peluk, kartu share ──
+const FORCE_THEME = (()=>{try{return new URLSearchParams(window.location.search).get("theme");}catch{return null;}})();
+const isNightHour = d => { if(FORCE_THEME==="night") return true; if(FORCE_THEME==="day") return false; const h=d.getHours(); return h>=19 || h<5; };
+function useNight(){
+  const [pref,setPref]=useState(()=>{ if(FORCE_THEME==="night"||FORCE_THEME==="day") return FORCE_THEME; try{return localStorage.getItem("casa-theme")||"auto";}catch{return "auto";} });
+  const [auto,setAuto]=useState(()=>{const h=new Date().getHours();return h>=19||h<5;});
+  useEffect(()=>{const t=setInterval(()=>{const h=new Date().getHours();setAuto(h>=19||h<5);},60000);return()=>clearInterval(t);},[]);
+  useEffect(()=>{try{localStorage.setItem("casa-theme",pref);}catch{}},[pref]);
+  const night=pref==="night"?true:pref==="day"?false:auto;
+  useEffect(()=>{document.documentElement.classList.add("theme-anim");document.documentElement.classList.toggle("night",night);const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",night?"#1b1e3d":"#eef0fa");const t=setTimeout(()=>document.documentElement.classList.remove("theme-anim"),700);return()=>clearTimeout(t);},[night]);
+  return {night,pref,setPref};
+}
+const PENGUIN_LINES_DAY=["udah makan belum? 🍚","ayo voice 🐧","mabar ga nih?","minum air dulu sana 💧","kamu hebat hari ini ✨","kangen kalian semua ♡","just trust me you'll be fine.","jangan lupa senyum hehe","hari ini main apa?","semangat yaa 🔥"];
+const PENGUIN_LINES_NIGHT=["jangan begadang terus ya 🌙","yang masih di voice, halo 👋","good night, Casa ♡","tidur woi wkwk","besok mabar lagi ya","mimpi indah 💤","makasih udah mampir malam ini"];
+function PenguinOrb({night,bday=[]}){
+  const [line,setLine]=useState(""); const [shake,setShake]=useState(0); const idx=useRef(0);
+  const poke=()=>{
+    const lines=bday.length?[`HBD ${bday[0]}! 🎂`,"ayo tiup lilinnya 🕯️","ada kado pesan di halaman Birthdays 💌",`${bday[0]} hari ini raja/ratu Casa 👑`,"🎉🎉🎉","jangan lupa rayain yaa"]:night?PENGUIN_LINES_NIGHT:PENGUIN_LINES_DAY;
+    idx.current=(idx.current+1+Math.floor(Math.random()*(lines.length-1)))%lines.length;
+    setLine(lines[idx.current]); setShake(s=>s+1);
+    clearTimeout(poke.t); poke.t=setTimeout(()=>setLine(""),3200);
+  };
+  return <>
+    {shake>0&&<span className="flurry" key={shake} aria-hidden="true">{Array.from({length:22},(_,k)=><i key={k} style={{left:`${8+(k*41)%84}%`,"--dx":`${((k*53)%60)-30}px`,animationDelay:`${(k%7)*0.05}s`,width:4+(k%3)*2,height:4+(k%3)*2}}/>)}</span>}
+    <button type="button" className={`orb${shake?" poked":""}`} key={`o${shake}`} onClick={poke} aria-label="Sapa Casa"><span className="orb-ring"/><span className="orb-mono" aria-hidden="true"><b>C</b><i>♡</i><small>since 2026</small></span>{bday.length>0&&<span className="party-hat" aria-hidden="true"><i/></span>}</button>
+    {line&&<span className="penguin-bubble" key={`b${shake}`} role="status">{line}</span>}
+  </>;
+}
+function penguinParade(){
+  if(document.querySelector(".parade")) return;
+  const wrap=document.createElement("div"); wrap.className="parade"; wrap.setAttribute("aria-hidden","true");
+  let html=""; for(let k=0;k<5;k++) html+=`<img src="${LOGO}" style="animation-delay:${k*0.35}s;bottom:${12+(k%2)*10}px"/>`;
+  for(let k=0;k<40;k++) html+=`<i style="left:${(k*29)%100}%;animation-delay:${-(k%10)*0.4}s;animation-duration:${3+(k%4)}s"></i>`;
+  wrap.innerHTML=html+`<b>kamu nemu rahasia Casa 🐧</b>`; document.body.appendChild(wrap);
+  setTimeout(()=>wrap.classList.add("out"),6200); setTimeout(()=>wrap.remove(),7000);
+}
+function useEasterEgg(){
+  useEffect(()=>{
+    let buf="";
+    const k=e=>{const t=e.target; if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable)) return; if(e.key.length!==1) return; buf=(buf+e.key.toLowerCase()).slice(-4); if(buf==="casa"){buf="";penguinParade();}};
+    window.addEventListener("keydown",k); return()=>window.removeEventListener("keydown",k);
+  },[]);
+  const clicks=useRef([]);
+  return ()=>{const now=Date.now(); clicks.current=[...clicks.current.filter(t=>now-t<2500),now]; if(clicks.current.length>=5){clicks.current=[];penguinParade();return true;} return false;};
+}
+
+const MOODS=[["happy","😆","seneng"],["sleepy","😴","ngantuk"],["sad","🥲","galau"],["fire","🔥","semangat"],["hungry","🍜","laper"]];
+const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;};
+const midnightISO=()=>{const d=new Date();d.setHours(0,0,0,0);return d.toISOString();};
+function MoodToday(){
+  const [counts,setCounts]=useState(()=>DEMO?{happy:4,sleepy:7,sad:2,fire:3,hungry:5}:{});
+  const [mine,setMine]=useState(()=>{try{return localStorage.getItem(`casa-mood-${todayKey()}`)||"";}catch{return "";}});
+  const load=useCallback(async()=>{ if(!supabase) return; const {data}=await supabase.from("moods").select("mood").gte("created_at",midnightISO()); if(data){const c={};data.forEach(r=>{c[r.mood]=(c[r.mood]||0)+1;});setCounts(c);} },[]);
+  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("casa-moods").on("postgres_changes",{event:"INSERT",schema:"public",table:"moods"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  const pick=async(m,e)=>{
+    if(mine) return; missionHit("mood"); burst(e.clientX,e.clientY);
+    setMine(m); setCounts(c=>({...c,[m]:(c[m]||0)+1}));
+    try{localStorage.setItem(`casa-mood-${todayKey()}`,m);}catch{}
+    if(supabase){const {error}=await supabase.from("moods").insert({mood:m}); if(error){setMine("");setCounts(c=>({...c,[m]:Math.max(0,(c[m]||1)-1)}));try{localStorage.removeItem(`casa-mood-${todayKey()}`);}catch{}}}
+  };
+  const total=Object.values(counts).reduce((a,b)=>a+b,0);
+  const top=MOODS.reduce((a,m)=>(counts[m[0]]||0)>(counts[a[0]]||0)?m:a,MOODS[0]);
+  return <motion.div {...cardIn(0,false)} className="fun-card glass mood-card">
+    <span className="eyebrow">Mood hari ini</span>
+    <h3>{total?<>Kebanyakan lagi <em>{top[2]}</em> {top[1]}</>:"Gimana harimu?"}</h3>
+    <div className="mood-row">{MOODS.map(([k,emo,label])=>{const n=counts[k]||0;const pct=total?Math.round(n/total*100):0;return <button type="button" key={k} className={`mood-btn${mine===k?" on":""}${mine&&mine!==k?" dim":""}`} onClick={e=>pick(k,e)} disabled={!!mine} aria-label={`${label}, ${n} orang`}>
+      <span className="mood-emo">{emo}</span><span className="mood-bar"><i style={{height:`${mine?Math.max(6,pct):0}%`}}/></span><small>{mine?`${pct}%`:label}</small>
+    </button>;})}</div>
+    <p className="fun-note">{mine?`Makasih! ${total} orang udah cerita hari ini, semuanya anonim.`:"Pilih satu, anonim. Bisa diisi sekali sehari."}</p>
+  </motion.div>;
+}
+function HugButton(){
+  const [total,setTotal]=useState(DEMO?2481:null); const [pop,setPop]=useState(0); const pending=useRef(0); const timer=useRef();
+  useEffect(()=>{ if(!supabase) return;
+    supabase.from("hugs").select("total").eq("id",1).maybeSingle().then(({data})=>{if(data)setTotal(Number(data.total));});
+    const ch=supabase.channel("casa-hugs").on("postgres_changes",{event:"UPDATE",schema:"public",table:"hugs"},p=>{if(p.new?.total!=null)setTotal(t=>Math.max(t||0,Number(p.new.total)+pending.current));}).subscribe();
+    return()=>{supabase.removeChannel(ch);};
+  },[]);
+  const hug=e=>{ missionHit("hug");
+    burst(e.clientX,e.clientY); setPop(p=>p+1); setTotal(t=>(t||0)+1);
+    if(!supabase) return; pending.current+=1; clearTimeout(timer.current);
+    timer.current=setTimeout(async()=>{const n=Math.min(pending.current,20); pending.current-=n; const {data,error}=await supabase.rpc("add_hugs",{n}); if(!error&&data!=null) setTotal(t=>Math.max(t||0,Number(data)+pending.current));},700);
+  };
+  return <motion.div {...cardIn(1,false)} className="fun-card glass hug-card">
+    <span className="eyebrow">Peluk bareng</span>
+    <button type="button" className="hug-btn" onClick={hug} aria-label="Kirim pelukan untuk Casa"><span className="hug-ring" key={pop}/><Heart size={30} fill="currentColor"/></button>
+    <h3><b>{total==null?"—":Number(total).toLocaleString("id-ID")}</b> pelukan untuk Casa ♡</h3>
+    <p className="fun-note">Pencet sebanyak yang kamu mau. Angkanya naik bareng semua orang.</p>
+  </motion.div>;
+}
+
+const NOTE_HEX={yellow:["#fff4dc","#5a4313","#e79a3c"],pink:["#ffe6ef","#7a2d4c","#e2709b"],lilac:["#ebeaff","#383c86","#6f74d8"],mint:["#e2f5ec","#235a43","#3fa57a"],peach:["#ffeadb","#7a3f1c","#ec8a4f"],sky:["#e4f1fd","#1f4a72","#4f95d6"]};
+const SHARE_FORMATS=[
+  {id:"story",label:"Story",size:"9:16",w:1080,h:1920,hint:"Instagram, WhatsApp & TikTok Story"},
+  {id:"post",label:"Post",size:"4:5",w:1080,h:1350,hint:"Feed Instagram & Facebook"},
+  {id:"square",label:"Square",size:"1:1",w:1080,h:1080,hint:"X, Discord & chat"}
+];
+const SITE_URL=()=>{try{return window.location.origin+window.location.pathname;}catch{return "";}};
+async function makeWishImage(w,number,fmt="post"){
+  const F=SHARE_FORMATS.find(f=>f.id===fmt)||SHARE_FORMATS[1];
+  const color=NOTE_COLORS[Math.abs(tilt(w.id))%NOTE_COLORS.length]; const [bg,ink,acc]=NOTE_HEX[color];
+  const W=F.w,H=F.h,c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d");
+  try{await document.fonts?.ready;}catch{}
+  const serif="'Cormorant Garamond', Georgia, serif", sans="Manrope, system-ui, sans-serif";
+  const rr=(x,y,w2,h2,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w2,y,x+w2,y+h2,r);g.arcTo(x+w2,y+h2,x,y+h2,r);g.arcTo(x,y+h2,x,y,r);g.arcTo(x,y,x+w2,y,r);g.closePath();};
+  const snow=(n,col,alpha)=>{for(let k=0;k<n;k++){const x=(k*137+31)%W,y=(k*263+17)%H,r=1.5+(k%4)*1.2;g.globalAlpha=alpha*(.35+(k%5)*.13);g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill();}g.globalAlpha=1;};
+  const logo=await new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=LOGO;});
+  const drawLogo=(cx,cy,rad,ring)=>{ if(!logo) return; g.save(); if(ring){g.fillStyle=ring;g.beginPath();g.arc(cx,cy,rad+8,0,7);g.fill();} g.beginPath();g.arc(cx,cy,rad,0,7);g.clip();g.fillStyle="#fff";g.fillRect(cx-rad,cy-rad,rad*2,rad*2);g.drawImage(logo,cx-rad,cy-rad,rad*2,rad*2);g.restore(); };
+  // latar
+  const light = fmt==="square";
+  if(light){ const grd=g.createLinearGradient(0,0,W,H); grd.addColorStop(0,"#eef0fa"); grd.addColorStop(.6,"#e6e8fb"); grd.addColorStop(1,"#fbe4ee"); g.fillStyle=grd; g.fillRect(0,0,W,H);
+    g.globalAlpha=.55; g.fillStyle=acc; g.beginPath(); g.arc(W*.92,H*.08,220,0,7); g.fill(); g.globalAlpha=.35; g.fillStyle="#6f74d8"; g.beginPath(); g.arc(W*.05,H*.95,260,0,7); g.fill(); g.globalAlpha=1;
+  } else { const grd=g.createLinearGradient(0,0,0,H); grd.addColorStop(0,"#34397a"); grd.addColorStop(.55,"#23264a"); grd.addColorStop(1,"#171a36"); g.fillStyle=grd; g.fillRect(0,0,W,H);
+    const glow=g.createRadialGradient(W*.8,H*.1,0,W*.8,H*.1,W*.7); glow.addColorStop(0,acc+"55"); glow.addColorStop(1,"#0000"); g.fillStyle=glow; g.fillRect(0,0,W,H);
+    snow(fmt==="story"?110:70,"#fff",1); }
+  // tata letak
+  let cx,cy,cw,ch,pad=64;
+  if(fmt==="story"){ cx=80; cw=W-160; cy=470; ch=1060; }
+  else if(fmt==="post"){ cx=90; cw=W-180; cy=150; ch=H-330; }
+  else { cx=110; cw=W-220; cy=110; ch=H-300; pad=58; }
+  if(fmt==="story"){
+    drawLogo(W/2,250,86,"#ffffff33");
+    g.textAlign="center"; g.fillStyle="#fff"; g.font=`600 64px ${serif}`; g.fillText("Casa's World",W/2,410);
+    g.fillStyle="#c3c7e6"; g.font=`700 26px ${sans}`; g.fillText("A WISH FROM THE WALL ♡",W/2,445+6); g.textAlign="left";
+  }
+  // kartu
+  g.save(); g.shadowColor=light?"#23264a40":"#0009"; g.shadowBlur=60; g.shadowOffsetY=24; rr(cx,cy,cw,ch,48); g.fillStyle=bg; g.fill(); g.restore();
+  g.fillStyle=acc; g.globalAlpha=.9; rr(cx+pad,cy+48,90,10,5); g.fill(); g.globalAlpha=1;
+  g.fillStyle=acc; g.font=`800 28px ${sans}`; g.fillText(`WISH / ${number||"—"}`,cx+pad,cy+112);
+  g.textAlign="right"; g.fillText("ANONIM ♡",cx+cw-pad,cy+112); g.textAlign="left";
+  // kutip dekoratif
+  const text=w.body.replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim(); const maxW=cw-pad*2, top=cy+150, bottom=cy+ch-(fmt==="story"?120:100);
+  const short=text.length<140;
+  const fontOf=size=>`${short?"italic ":""}500 ${size}px ${serif}`;
+  const wrap=size=>{g.font=fontOf(size); const out=[]; text.split("\n").forEach(par=>{let line="";par.split(" ").forEach(word=>{const t=line?line+" "+word:word; if(g.measureText(t).width>maxW&&line){out.push(line);line=word;}else line=t;}); out.push(line);}); return out;};
+  let size=fmt==="story"?(short?84:66):(short?76:62), lines=wrap(size);
+  while(size>34&&lines.length*size*1.4>bottom-top){size-=3;lines=wrap(size);}
+  const lh=size*1.4, maxLines=Math.floor((bottom-top)/lh); if(lines.length>maxLines){lines=lines.slice(0,maxLines);lines[maxLines-1]=lines[maxLines-1].replace(/\s*\S*$/,"")+"…";}
+  const blockH=lines.length*lh, startY=short?top+Math.max(0,(bottom-top-blockH)/2):top;
+  g.fillStyle=ink; g.font=fontOf(size); lines.forEach((l,k)=>g.fillText(l,cx+pad,startY+size+k*lh));
+  g.fillStyle=ink; g.globalAlpha=.6; g.font=`600 24px ${sans}`; g.fillText(dateLabel(w.created_at),cx+pad,cy+ch-48); g.globalAlpha=1;
+  // kaki
+  const host=(()=>{try{return window.location.host||"";}catch{return "";}})();
+  if(fmt==="story"){
+    g.textAlign="center"; g.fillStyle="#fff"; g.font=`700 30px ${sans}`; g.fillText("Tulis wish-mu juga 🐧",W/2,H-230);
+    rr(W/2-260,H-200,520,78,39); g.fillStyle="#ffffff1f"; g.fill(); g.strokeStyle="#ffffff55"; g.lineWidth=2; g.stroke();
+    g.fillStyle="#fff"; g.font=`700 28px ${sans}`; g.fillText(host||"Casa's World",W/2,H-150); g.textAlign="left";
+  } else {
+    const fy=H-(fmt==="post"?110:96), dark=!light;
+    drawLogo(cx+44,fy,44,dark?null:"#fff");
+    g.fillStyle=dark?"#fff":"#23264a"; g.font=`600 50px ${serif}`; g.fillText("Casa's World",cx+108,fy+6);
+    g.fillStyle=dark?"#bec2dc":"#646a8f"; g.font=`600 24px ${sans}`; g.fillText(host||"a wish from the wall",cx+110,fy+42);
+  }
+  return await new Promise(r=>c.toBlob(r,"image/png"));
+}
+function ShareSheet({w,number,onClose,notify}){
+  const [fmt,setFmt]=useState("story"); const [preview,setPreview]=useState(""); const [busy,setBusy]=useState(false); const blobRef=useRef(null);
+  useEffect(()=>{ let alive=true, url=""; setPreview(""); makeWishImage(w,number,fmt).then(b=>{ if(!alive) return; blobRef.current=b; url=URL.createObjectURL(b); setPreview(url); }); return()=>{alive=false; if(url) URL.revokeObjectURL(url);}; },[w,number,fmt]);
+  useEffect(()=>{const k=e=>{if(e.key==="Escape"){e.stopPropagation();onClose();}}; window.addEventListener("keydown",k,true); return()=>window.removeEventListener("keydown",k,true);},[onClose]);
+  const link=`${SITE_URL()}#wish-${w.id}`;
+  const quote=excerpt(w.body,180);
+  const msg=`“${quote}”\n\n— wish anonim di Casa's World ♡`;
+  const fileName=`casa-wish-${number||"x"}-${fmt}.png`;
+  const shareImage=async()=>{ if(!blobRef.current) return; setBusy(true);
+    try{ const file=new File([blobRef.current],fileName,{type:"image/png"});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Casa's World",text:"wish anonim di Casa's World ♡"}); }
+      else { download(); notify?.("Perangkat ini belum bisa share gambar langsung, jadi gambarnya diunduh ✨"); }
+    }catch(e){ if(e?.name!=="AbortError") notify?.("Belum bisa dibagikan."); } setBusy(false); };
+  const download=()=>{ if(!blobRef.current) return; const a=document.createElement("a"); a.href=URL.createObjectURL(blobRef.current); a.download=fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); };
+  const open=u=>window.open(u,"_blank","noopener,noreferrer");
+  const copy=async()=>{ try{ await navigator.clipboard.writeText(`${msg}\n${link}`); notify?.("Teks & link disalin ♡"); }catch{ notify?.("Belum bisa menyalin."); } };
+  const socials=[
+    {id:"wa",label:"WhatsApp",bg:"#25D366",go:()=>open(`https://wa.me/?text=${encodeURIComponent(`${msg}\n${link}`)}`)},
+    {id:"x",label:"X",bg:"#111",go:()=>open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(msg)}&url=${encodeURIComponent(link)}`)},
+    {id:"tg",label:"Telegram",bg:"#2AABEE",go:()=>open(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(msg)}`)},
+    {id:"fb",label:"Facebook",bg:"#1877F2",go:()=>open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`)},
+    {id:"copy",label:"Salin",bg:"#6f74d8",go:copy}
+  ];
+  const ico={wa:"W",x:"𝕏",tg:"✈",fb:"f"};
+  const F=SHARE_FORMATS.find(f=>f.id===fmt);
+  return <div className="share-backdrop" onClick={e=>{e.stopPropagation();onClose();}}>
+    <div className="share-sheet" data-lenis-prevent onClick={e=>e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Bagikan wish">
+      <div className="share-head"><div><span className="eyebrow">Bagikan wish</span><h3>Pilih ukuran</h3></div><button type="button" className="reader-x" onClick={onClose} aria-label="Tutup"><X size={18}/></button></div>
+      <div className="share-tabs">{SHARE_FORMATS.map(f=><button type="button" key={f.id} className={fmt===f.id?"on":""} onClick={()=>setFmt(f.id)}><b>{f.label}</b><small>{f.size}</small></button>)}</div>
+      <div className={`share-preview fmt-${fmt}`}>{preview?<img src={preview} alt={`Pratinjau ${F.label}`}/>:<span className="share-loading"/>}</div>
+      <p className="share-hint">Cocok untuk {F.hint}</p>
+      <div className="share-main"><button type="button" className="button primary" disabled={!preview||busy} onClick={shareImage}><Share2 size={16}/> Bagikan gambar</button><button type="button" className="button ghost" disabled={!preview} onClick={download}><Download size={16}/> Simpan</button></div>
+      <div className="share-socials">{socials.map(s=><button type="button" key={s.id} onClick={s.go}><span style={{background:s.bg}}>{s.id==="copy"?<Link2 size={18}/>:ico[s.id]}</span><small>{s.label}</small></button>)}</div>
+    </div>
+  </div>;
+}
+
+const GAME_ICON=[[/mobile ?legends|mlbb/i,"⚔️"],[/honor of kings|hok/i,"👑"],[/pubg/i,"🪂"],[/roblox/i,"🧱"],[/among us/i,"🚀"],[/ludo/i,"🎲"],[/valorant/i,"🎯"],[/mafia/i,"🕵️"],[/stumble/i,"🏃"],[/undercover/i,"🤫"],[/hide/i,"🙈"],[/minecraft/i,"⛏️"],[/genshin/i,"🌸"],[/free ?fire/i,"🔥"],[/uno/i,"🃏"],[/karaoke|sing/i,"🎤"]];
+const gameIcon=n=>(GAME_ICON.find(([r])=>r.test(n))||[0,"🎮"])[1];
+const GAME_IMG=[[/mobile ?legends|mlbb/i,"mobile-legends"],[/honor of kings|hok/i,"honor-of-kings"],[/pubg/i,"pubg"],[/roblox/i,"roblox"],[/among us/i,"among-us"],[/ludo/i,"ludo"],[/valorant/i,"valorant"],[/mafia/i,"mafia"],[/stumble/i,"stumble-guys"],[/undercover/i,"undercover"],[/hide/i,"hide-n-seek"],[/letter ?league/i,"letter-league"]];
+const gameImg=n=>{ const m=GAME_IMG.find(([r])=>r.test(n)); return m?`${env.BASE_URL}games/${m[1]}.webp`:null; };
+const GAME_TINT=["#ebeaff","#ffe6ef","#fff4dc","#e2f5ec","#e4f1fd","#ffeadb"];
+function HeroArt({games=[],onGo,start,bday=[],night}){
+  const now=useNow(); const diff=Math.max(0,now-start.getTime());
+  const d=Math.floor(diff/86400000), h=Math.floor(diff/3600000)%24, m=Math.floor(diff/60000)%60, sec=Math.floor(diff/1000)%60;
+  const pad=n=>String(n).padStart(2,"0");
+  const list=(games.length?games:DEFAULT_GAMES).slice(0,12); const n=list.length;
+  const [pick,setPick]=useState(null);
+  const ulRef=useRef(null), liRefs=useRef([]), hov=useRef(false), sp=useRef({on:false,v:0,done:null});
+  const [spinning,setSpinning]=useState(false); const [hop,setHop]=useState(null);
+  const choose=(g,e)=>{ setPick(g); missionHit("spin"); if(e) burst(e.clientX,e.clientY); };
+  useEffect(()=>{ // muter pelan; berhenti kalau nggak kelihatan / tab ditutup / mouse di atas logo
+    const ul=ulRef.current; if(!ul) return;
+    const rm=window.matchMedia("(prefers-reduced-motion: reduce)");
+    let W=ul.clientWidth,H=ul.clientHeight,raf=0,last=performance.now(),T=0,base=-Math.PI/2,vis=true;
+    sp.current.done=()=>{ let best=0,bd=9; for(let i=0;i<n;i++){ const a=((base+i/n*Math.PI*2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2); const d=Math.min(a,Math.PI*2-a); if(d<bd){bd=d;best=i;} } return best; };
+    const ro=new ResizeObserver(()=>{W=ul.clientWidth;H=ul.clientHeight;draw();}); ro.observe(ul);
+    const io=new IntersectionObserver(([e])=>{vis=e.isIntersecting;}); io.observe(ul);
+    function draw(){ const mob=window.innerWidth<861, rx=W*.44, ry=H*.43;
+      liRefs.current.forEach((el,i)=>{ if(!el) return; if(mob){ el.style.transform=""; el.style.zIndex=""; return; } const a=base+i/n*Math.PI*2, sn=Math.sin(a), k=.86+.14*(sn+1)/2;
+        el.style.transform=`translate3d(${(W/2+Math.cos(a)*rx).toFixed(1)}px,${(H/2+sn*ry).toFixed(1)}px,0) translate(-50%,-50%) scale(${k.toFixed(3)})`; el.style.zIndex=String(Math.round((sn+1)*10)); }); }
+    function loop(t){ const dt=Math.min(.05,(t-last)/1000); last=t;
+      const S=sp.current;
+      if(S.on){ S.v*=Math.pow(.3,dt); base+=S.v*dt; draw(); if(S.v<.1){ S.on=false; const i=S.done(); setPick(list[i]); setSpinning(false); missionHit("spin"); const r=ul.getBoundingClientRect(); burst(r.right-60,r.top+r.height/2); } }
+      else if(vis&&!document.hidden&&!rm.matches&&window.innerWidth>=861){ T+=dt; if(!hov.current) base+=(.07+.05*Math.sin(T*.4))*dt; draw(); }
+      raf=requestAnimationFrame(loop); }
+    draw(); raf=requestAnimationFrame(loop);
+    return()=>{ cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
+  },[n]);
+  const spin=()=>{ if(spinning) return; setPick(null); setSpinning(true);
+    if(window.innerWidth>=861){ sp.current.on=true; sp.current.v=7+Math.random()*3; return; }
+    let k=Math.floor(Math.random()*n); const total=16+Math.floor(Math.random()*n); let c=0;
+    const step=()=>{ setHop(list[k%n]); k++; c++; if(c>total){ const g=list[(k-1)%n]; setHop(null); setPick(g); setSpinning(false); missionHit("spin"); return; } setTimeout(step,60+c*c*.9); }; step(); };
+  const shown=hop||pick; const shownImg=shown&&gameImg(shown);
+  return <section className="hv1">
+    <span className="hv1-ring" aria-hidden="true"/><span className="hv1-ring r2" aria-hidden="true"/>
+    {["s1","s2","s3","s4","s5","s6"].map(k=><span key={k} className={`hv1-spark ${k}`} aria-hidden="true">✦</span>)}
+    <div className="hv1-kicker">{bday.length?<button type="button" className="hero2-kicker bday-kicker" onClick={()=>onGo("birthdays")}>🎂 Happy birthday, {bday.join(" & ")}!</button>:night?<span className="hero2-kicker night-kicker">Good night, Casa 🌙</span>:<span className="hero2-kicker">Wishes <i/> Memories <i/> Journey</span>}</div>
+    <button type="button" className="hv1-live" onClick={()=>onGo("journey")} aria-label={`Sudah bersama ${d} hari ${h} jam ${m} menit`}><span className="live-dot"/><b>{d}</b><i>d</i> <b>{pad(h)}</b><i>h</i> <b>{pad(m)}</b><i>m</i> <b>{pad(sec)}</b><i>s</i><small>together</small></button>
+    <ul className="hv1-games" ref={ulRef} onMouseOver={()=>{hov.current=true;}} onMouseOut={()=>{hov.current=false;}} aria-label="Games we play together">{list.map((g,i)=>{const t=Math.abs(tilt(g)); const img=gameImg(g);
+      return <li key={g} ref={el=>liRefs.current[i]=el} style={{"--rot":`${((t%9)-4)*2.2}deg`,"--fl":`${(3.6+(t%5)*.5).toFixed(1)}s`,"--dl":`${-(i*.6)}s`}}>
+        <button type="button" className={`hv1-tile${pick===g&&!spinning?" is-pick":""}${hop===g?" is-hop":""}`} onClick={e=>{ if(!spinning) choose(g,e); }} aria-pressed={pick===g} aria-label={`Pilih ${g} buat malam ini`}>
+          <span className="hv1-art">{img?<img src={img} alt="" width="72" height="72" loading="lazy" decoding="async"/>:<b>{gameIcon(g)}</b>}</span><span className="hv1-name">{g}</span></button></li>;})}</ul>
+    <div className="hv1-center">
+      <div className="hv1-now" aria-live="polite">
+        <span className={`hv1-chip${pick&&!spinning?" is-pick":""}`}>{shown?<>{shownImg?<img src={shownImg} alt=""/>:<b>{gameIcon(shown)}</b>}<span>{spinning?<>{shown}…</>:<>Tonight: <strong>{shown}</strong>?</>}</span></>:<><Gamepad2 size={16}/><span>game night, every night</span></>}</span>
+        <button type="button" className={`hv1-spin${spinning?" is-spinning":""}`} onClick={spin} disabled={spinning}><Dices size={16}/><span>{spinning?"Spinning…":pick?"Spin again":"Spin"}</span></button>
+      </div>
+      <h1><SplitWords text="Casa's"/> <em><SplitWords text="World"/></em></h1>
+      <p>A little corner of the internet for our wishes, late-night voice calls, game nights, and every moment we share.</p>
+      <div className="hv1-actions">
+        <button className="cta-pill big" onClick={()=>onGo("memories")}>Explore memories <span className="cta-arrow"><ArrowRight size={17}/></span></button>
+        <button className="play-link" onClick={()=>onGo("videos")}><span className="play-dot"><Play size={15} fill="currentColor"/></span>Watch moments</button>
+      </div>
+    </div>
+    <span className={`hv1-pointer${spinning||pick?" on":""}`} aria-hidden="true">◀</span>
+    <span className="hv1-label"><i/>{pick?<>tonight we play {pick}? ♡</>:<>games we play together ♡</>}<i/></span>
+  </section>;
+}
+// ── Memory: banyak foto + tanggal ──
+const memPhotos = m => { const arr=Array.isArray(m?.photos)?m.photos.filter(Boolean):[]; return arr.length?arr:(m?.image_url?[m.image_url]:[]); };
+const memDate = m => m?.taken_at || m?.created_at;
+const todayISO = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+async function shrinkImage(file,max=1600,q=.82,force=false){
+  try{
+    if(!file.type.startsWith("image/")||file.type==="image/gif") return file;
+    if(!force&&file.size<600e3) return file;
+    const bmp=await createImageBitmap(file); const k=Math.min(1,max/Math.max(bmp.width,bmp.height));
+    const c=document.createElement("canvas"); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k);
+    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",q)); if(!blob||(!force&&blob.size>=file.size)) return file;
+    return new File([blob],file.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"});
+  }catch{ return file; }
+}
+const thumbOf = src => /\/memories\/.+\.jpg$/i.test(src||"") && !/\.t\.jpg$/i.test(src) ? src.replace(/\.jpg$/i,".t.jpg") : src;
+function MemPick({file,first,onRemove}){
+  const [url,setUrl]=useState(""); useEffect(()=>{const u=URL.createObjectURL(file);setUrl(u);return()=>URL.revokeObjectURL(u);},[file]);
+  return <span className="mem-pick">{url&&<img src={url} alt=""/>}{first&&<em>Sampul</em>}<button type="button" onClick={onRemove} aria-label="Hapus foto ini"><X size={12}/></button></span>;
+}
+const MEM_STICKERS=["🐧","💗","⭐","🌸","🎀","✨","🍓","🫧","💌","🌙"];
+const MEM_DOODLES=["♡","✿","☆","~","♪",""];
+function MemoryLane({photos,onOpen,reacts={}}){
+  const [seed,setSeed]=useState(0);
+  const order=useMemo(()=>{ if(!seed) return photos.map((p,i)=>i); const arr=photos.map((p,i)=>i); let r=seed; for(let i=arr.length-1;i>0;i--){ r=(r*9301+49297)%233280; const j=Math.floor(r/233280*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; },[photos,seed]);
+  const hang=photos.slice(0,5);
+  return <>
+    <div className="ml-head">
+      <span className="ml-float f1" aria-hidden="true">🐧</span><span className="ml-float f2" aria-hidden="true">💗</span><span className="ml-float f3" aria-hidden="true">⭐</span><span className="ml-float f4" aria-hidden="true">📸</span><span className="ml-float f5" aria-hidden="true">🎀</span>
+      <span className="eyebrow">OUR SHARED MOMENTS</span>
+      <h1><SplitWords text="Memory Lane"/></h1>
+      <p className="ml-sub">potongan kecil kita, disimpan biar nggak lupa ♡</p>
+    </div>
+    {hang.length>0&&<div className="ml-string" aria-label="Foto terbaru">
+      <svg className="ml-wire" viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10 Q500 90 1000 10" fill="none"/></svg>
+      <div className="ml-hang">{hang.map((ph,i)=>{const n=hang.length; const x=n===1?.5:i/(n-1); const y=Math.round(4*80*x*(1-x)*.82); return <motion.button type="button" key={ph.key} className="ml-pin" style={{"--y":`${y}px`,"--sw":`${(i%2?1:-1)*(2+i%3)}deg`,"--dl":`${i*.4}s`}} initial={{opacity:0,y:-40}} animate={{opacity:1,y:0}} transition={{type:"spring",stiffness:120,damping:12,delay:.15+i*.12}} whileHover={{scale:1.08,rotate:0}} onClick={()=>onOpen(photos.indexOf(ph))} aria-label={`Buka foto terbaru ${i+1}`}><span className="ml-clip" aria-hidden="true"/><span className="ml-mini"><img src={thumbOf(ph.src)} onError={e=>{e.currentTarget.src=ph.src;}} alt=""/></span>{i===0&&<span className="ml-new">baru!</span>}</motion.button>;})}</div>
+    </div>}
+    {photos.length?<div className="ml-board">
+      <div className="ml-board-top"><span className="ml-tag">📌 dinding kenangan · {photos.length} foto</span><button type="button" className="ml-shuffle" onClick={()=>setSeed(Date.now()%233280||1)}><Shuffle size={15}/> Acak susunan</button></div>
+      <div className="gallery polaroids">{order.map((idx,i)=>{const ph=photos[idx]; const h=Math.abs(tilt(ph.key)); const rot=((h%9)-4)*0.8; const deco=["tape","pin","tape2","none","tape","corner"][h%6]; const doodle=MEM_DOODLES[h%MEM_DOODLES.length]; const sticker=h%3===0?MEM_STICKERS[h%MEM_STICKERS.length]:null; return <motion.button layout type="button" key={ph.key} initial={{opacity:0,y:50,rotate:rot*3,scale:.92}} whileInView={{opacity:1,y:0,rotate:rot,scale:1}} viewport={{once:true,margin:"-30px"}} transition={{type:"spring",stiffness:90,damping:15,delay:(i%4)*.07}} whileHover={{rotate:0,y:-8,scale:1.04,zIndex:3,transition:{type:"spring",stiffness:300,damping:18}}} whileTap={{scale:.98}} className={`gal-item pola deco-${deco}`} style={{"--tape":["#f3a9c4cc","#aeb2f2cc","#ffd36bcc","#8fd6b3cc","#9fcbf2cc"][h%5]}} onClick={()=>onOpen(idx)} aria-label={`Buka foto ${i+1}`}><span className="pola-photo"><img src={thumbOf(ph.src)} alt="" loading={i<8?"eager":"lazy"} decoding="async" onError={e=>{const im=e.currentTarget; if(im.src!==ph.src) im.src=ph.src;}}/></span><span className="pola-foot" aria-hidden="true">{doodle}</span><span className="pola-deco" aria-hidden="true"/>{sticker&&<span className={`pola-sticker s${h%4}`} aria-hidden="true">{sticker}</span>}{(reacts[`photo:${ph.key}`]||[]).length>0&&<span className="pola-reacts"><StickerReacts list={reacts[`photo:${ph.key}`]} max={3} size={30}/></span>}</motion.button>;})}</div>
+      <img className="ml-peek" src={LOGO} alt="" aria-hidden="true"/>
+    </div>:<div className="ml-empty"><span aria-hidden="true">📷🐧</span><b>Belum ada foto</b><p>Nanti foto-foto kita bakal ditempel di sini ♡</p></div>}
+  </>;
+}
+// ── Koleksi stiker pinguin ──
+const STICKERS=[
+  {id:"tidur",name:"Pinguin Tidur",acc:"💤",bg:"#e4f1fd",r:"c",pg:0},
+  {id:"ngopi",name:"Pinguin Ngopi",acc:"☕",bg:"#fff4dc",r:"c",pg:0},
+  {id:"musik",name:"Pinguin Dengerin Lagu",acc:"🎧",bg:"#e2f5ec",r:"c",pg:0},
+  {id:"bunga",name:"Pinguin Bawa Bunga",acc:"🌸",bg:"#ffe6ef",r:"c",pg:0},
+  {id:"laper",name:"Pinguin Laper",acc:"🍜",bg:"#ffeadb",r:"c",pg:0},
+  {id:"foto",name:"Pinguin Fotografer",acc:"📸",bg:"#e4f1fd",r:"c",pg:0},
+  {id:"mabar",name:"Pinguin Mabar",acc:"🎮",bg:"#ebeaff",r:"c",pg:1},
+  {id:"surat",name:"Pinguin Tukang Pos",acc:"💌",bg:"#ffe6ef",r:"c",pg:1},
+  {id:"karaoke",name:"Pinguin Karaoke",acc:"🎤",bg:"#ebeaff",r:"r",pg:1},
+  {id:"begadang",name:"Pinguin Begadang",acc:"🌙",bg:"#d9dcf7",r:"r",pg:1},
+  {id:"semangat",name:"Pinguin Semangat",acc:"🔥",bg:"#ffeadb",r:"r",pg:1},
+  {id:"salju",name:"Pinguin Main Salju",acc:"❄️",bg:"#e4f1fd",r:"r",pg:1},
+  {id:"ultah",name:"Pinguin Ultah",acc:"🎂",bg:"#fff4dc",r:"r",pg:2},
+  {id:"bintang",name:"Pinguin Bintang",acc:"⭐",bg:"#fff4dc",r:"e",pg:2},
+  {id:"raja",name:"Raja Pinguin",acc:"👑",bg:"#ffe9b8",r:"e",pg:2},
+  {id:"casa",name:"Pinguin Casa Asli",acc:"",bg:"#ffe9b8",r:"l",pg:2}
+];
+const BOOK_PAGES=[["Pinguin Santai","☁️"],["Pinguin Main","🎮"],["Pinguin Bintang","⭐"],["Edisi Spesial","🎁"]];
+const RARITY={c:["Biasa",62],r:["Langka",28],e:["Epik",8],l:["Legendaris",2],s:["Edisi Spesial",0]};
+const VOICE_START=new Date("2026-02-17T19:51:16+08:00");
+const ymdLocal=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+function specialsToday(birthdays=[],d=new Date()){
+  const out=[]; const y=d.getFullYear(); const key=ymdLocal(d);
+  if(d.getMonth()===0&&d.getDate()===1) out.push({id:`sp-ny-${y}`,name:`Pinguin Tahun Baru ${y}`,acc:"🎆",bg:"#ebeaff",r:"s",note:`1 Januari ${y}`});
+  if(d.getMonth()===1&&d.getDate()===14) out.push({id:`sp-anniv-${y}`,name:`Pinguin Hari Jadi Casa ${y}`,acc:"💝",bg:"#ffe6ef",r:"s",note:`14 Februari ${y}`});
+  birthdays.filter(b=>nextBday(b,d).days===0).forEach(b=>out.push({id:`sp-hbd-${b.id}-${y}`,name:`Pinguin Ultah ${b.name}`,acc:"🥳",bg:"#fff4dc",r:"s",note:`${b.day} ${BULAN[b.month-1]} ${y}`}));
+  const hrs=(d-VOICE_START)/36e5; for(let n=2500;n<=hrs+30;n+=2500){ const md=new Date(VOICE_START.getTime()+n*36e5); if(ymdLocal(md)===key) out.push({id:`sp-jam-${n}`,name:`Pinguin ${n.toLocaleString("id-ID")} Jam`,acc:"🎙️",bg:"#e2f5ec",r:"s",note:`${md.getDate()} ${BULAN[md.getMonth()]} ${md.getFullYear()}`}); }
+  return out;
+}
+const STK_KEY="casa-stickers"; const STK_DAY="casa-sticker-day"; const STK_SP="casa-sticker-specials"; const MIS_KEY="casa-missions";
+const loadJSON=(k,f)=>{try{return JSON.parse(localStorage.getItem(k)||"null")??f;}catch{return f;}};
+const saveJSON=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
+const loadAlbum=()=>loadJSON(STK_KEY,{});
+const stickerDef=id=>{ const base=STICKERS.find(x=>x.id===id); if(base) return base; const sp=loadJSON(STK_SP,{}); return sp[id]||null; };
+const rollSticker=()=>{ let r=Math.random()*100, tier="c"; for(const [k,[,w]] of Object.entries(RARITY)){ if(!w) continue; if(r<w){tier=k;break;} r-=w; } const pool=STICKERS.filter(x=>x.r===tier); return pool[Math.floor(Math.random()*pool.length)]; };
+const MISSIONS={hug:["Kirim 1 pelukan buat Casa","🤗"],read:["Baca 1 wish sampai habis","📖"],photo:["Buka 1 foto di Memory Lane","📸"],spin:["Pilih game malam ini di halaman depan","🎮"],mood:["Isi mood hari ini","😆"],reply:["Balas 1 wish","✍️"],pet:["Kasih makan atau elus pinguin","🐟"],star:["Nyalakan 1 bintang","✨"],react:["Tempel 1 stiker","🏷️"]};
+const pickMissions=day=>{ const ids=Object.keys(MISSIONS); let h=0; for(const c of day) h=(h*31+c.charCodeAt(0))|0; const out=[]; let k=Math.abs(h); while(out.length<3){ const id=ids[k%ids.length]; if(!out.includes(id)) out.push(id); k=Math.floor(k/7)+13*out.length+5; } return out; };
+function StickerArt({s,locked=false,size=96}){
+  if(!s) return null;
+  return <span className={`stk stk-${s.r}${locked?" locked":""}`} style={{"--bg":s.bg,width:size,height:size,fontSize:size/5.3}}>
+    {s.id==="casa"?<img src={LOGO} alt=""/>:<><span className="stk-peng">🐧</span><span className="stk-acc">{s.acc}</span></>}
+    {s.r==="s"&&!locked&&<span className="stk-ribbon">spesial</span>}
+    {locked&&<span className="stk-q">?</span>}
+  </span>;
+}
+function useStickers(page,birthdays){
+  const [album,setAlbumRaw]=useState(loadAlbum); const [drop,setDrop]=useState(null);
+  const setAlbum=fn=>setAlbumRaw(a=>{ const n=typeof fn==="function"?fn(a):fn; saveJSON(STK_KEY,n); return n; });
+  const grant=useCallback(st=>{ const isNew=!(loadAlbum()[st.id]); if(st.r==="s"){ const sp=loadJSON(STK_SP,{}); sp[st.id]=st; saveJSON(STK_SP,sp); } setAlbum(a=>({...a,[st.id]:(a[st.id]||0)+1})); setDrop({...st,isNew,k:Date.now()}); },[]);
+  const tryDrop=useCallback(chance=>{ const today=new Date().toDateString(); let d={day:today,n:0}; const x=loadJSON(STK_DAY,null); if(x&&x.day===today) d=x; if(d.n>=3) return; if(Math.random()>chance) return; d.n+=1; saveJSON(STK_DAY,d); setTimeout(()=>grant(rollSticker()),1400); },[grant]);
+  // misi harian
+  const today=new Date().toDateString();
+  const [mis,setMis]=useState(()=>{ const m=loadJSON(MIS_KEY,null); return m&&m.day===today?m:{day:today,list:pickMissions(today),done:[],bonus:false}; });
+  useEffect(()=>{ saveJSON(MIS_KEY,mis); },[mis]);
+  useEffect(()=>{ const on=e=>{ setMis(m=>{ const cur=m.day===new Date().toDateString()?m:{day:new Date().toDateString(),list:pickMissions(new Date().toDateString()),done:[],bonus:false}; if(!cur.list.includes(e.detail)||cur.done.includes(e.detail)) return cur; const done=[...cur.done,e.detail]; const all=done.length===cur.list.length; if(all&&!cur.bonus) setTimeout(()=>grant(rollSticker()),900); return {...cur,done,bonus:cur.bonus||all}; }); }; window.addEventListener("casa-mission",on); return()=>window.removeEventListener("casa-mission",on); },[grant]);
+  // edisi spesial: sekali per stiker
+  useEffect(()=>{ const t=setTimeout(()=>{ const got=loadAlbum(); const sp=specialsToday(birthdays).find(x=>!got[x.id]); if(sp) grant(sp); },2600); return()=>clearTimeout(t); },[birthdays.map(b=>b.id).join(",")]);
+  const first=useRef(true);
+  useEffect(()=>{ if(first.current){ first.current=false; const d=loadJSON(STK_DAY,null); tryDrop(d&&d.day===new Date().toDateString()?0.25:1); return; } if(page!=="stickers") tryDrop(0.12); },[page]);
+  const spend=id=>setAlbum(a=>{ const n={...a}; n[id]=Math.max(0,(n[id]||0)-1); if(!n[id]) delete n[id]; return n; });
+  const add=st=>{ if(st.r==="s"){ const sp=loadJSON(STK_SP,{}); sp[st.id]=st; saveJSON(STK_SP,sp); } setAlbum(a=>({...a,[st.id]:(a[st.id]||0)+1})); };
+  return {album,drop,closeDrop:()=>setDrop(null),missions:mis,spend,add,grant};
+}
+const EGG={c:["#fffdf6","#e9e3d6"],r:["#e9e7ff","#aeb2f2"],e:["#ffe6ef","#f3a9c4"],l:["#ffe9b8","#f2c14e"],s:["#e2f5ec","#8fd6b3"]};
+function StickerDrop({drop,onClose,onAlbum}){
+  const [taps,setTaps]=useState(0); const [open,setOpen]=useState(false);
+  useEffect(()=>{ setTaps(0); setOpen(false); },[drop?.k]);
+  if(!drop) return null;
+  const crack=()=>{ if(open) return; playPop(); const n=taps+1; setTaps(n); if(n>=3){ setOpen(true); celebrate(drop.r==="l"?1.3:drop.r==="e"||drop.r==="s"?.9:.4); } };
+  const [c1,c2]=EGG[drop.r]||EGG.c;
+  return <div className="stk-drop" role="dialog" aria-live="polite" aria-label="Stiker baru">
+    <motion.div className="stk-drop-card" initial={{y:120,opacity:0,rotate:-8}} animate={{y:0,opacity:1,rotate:0}} transition={{type:"spring",stiffness:160,damping:14}}>
+      <button type="button" className="stk-drop-x" onClick={onClose} aria-label="Tutup"><X size={16}/></button>
+      <div className="stk-drop-art">{!open?<motion.button type="button" className={`egg crack-${taps}`} style={{"--e1":c1,"--e2":c2}} onClick={crack} aria-label="Ketuk telur" animate={{rotate:[0,-8,8,-5,5,0]}} transition={{duration:.6,repeat:Infinity,repeatDelay:1.2}} key={taps}><span className="egg-shell"/><span className="egg-crack"/>{drop.r==="l"&&<span className="egg-shine"/>}</motion.button>
+      :<motion.div initial={{scale:0,rotate:-30}} animate={{scale:1,rotate:-6}} transition={{type:"spring",stiffness:220,damping:10}}><StickerArt s={drop} size={110}/></motion.div>}</div>
+      <div className="stk-drop-text">{!open?<><small>Ada telur pinguin! 🥚</small><b>Ketuk {3-taps}× lagi buat netasin</b>{drop.r!=="c"&&<span className="stk-rar r-e">kelihatannya bukan telur biasa…</span>}</>:<><small>{drop.isNew?"Stiker baru! ✨":"Dapet lagi!"}</small><b>{drop.name}</b><span className={`stk-rar r-${drop.r}`}>{RARITY[drop.r][0]}</span></>}</div>
+      {open&&<button type="button" className="button primary" onClick={()=>{onClose();onAlbum();}}><Sticker size={15}/> Lihat album</button>}
+    </motion.div>
+  </div>;
+}
+function StickerPicker({album,onPick,onClose,title}){
+  const owned=Object.keys(album).map(stickerDef).filter(Boolean);
+  return <div className="stk-picker" onClick={e=>e.stopPropagation()}>
+    <div className="stk-picker-head"><b>{title||"Pilih stiker"}</b><button type="button" onClick={onClose} aria-label="Tutup"><X size={15}/></button></div>
+    {owned.length?<div className="stk-picker-grid" data-lenis-prevent>{owned.map(s=><button type="button" key={s.id} onClick={()=>onPick(s)} title={s.name}><StickerArt s={s} size={54}/></button>)}</div>:<p className="subtle">Kamu belum punya stiker. Main-main dulu di website, nanti telur pinguin muncul 🥚</p>}
+  </div>;
+}
+function useStickerReacts(notify){
+  const [rows,setRows]=useState(DEMO?[{target:"photo:sample-1-0",sticker_id:"tidur",total:3},{target:"photo:sample-1-0",sticker_id:"casa",total:1}]:[]);
+  const load=useCallback(async()=>{ if(!supabase) return; const {data}=await supabase.from("sticker_reacts").select("*"); if(data) setRows(data); },[]);
+  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("casa-stk-reacts").on("postgres_changes",{event:"*",schema:"public",table:"sticker_reacts"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  const byTarget=useMemo(()=>{ const m={}; rows.forEach(r=>{(m[r.target]=m[r.target]||[]).push(r);}); Object.values(m).forEach(a=>a.sort((x,y)=>y.total-x.total)); return m; },[rows]);
+  const react=async(target,s)=>{
+    setRows(rs=>{ const i=rs.findIndex(r=>r.target===target&&r.sticker_id===s.id); if(i<0) return [...rs,{target,sticker_id:s.id,total:1}]; const n=[...rs]; n[i]={...n[i],total:Number(n[i].total)+1}; return n; });
+    missionHit("react");
+    if(!supabase) return true;
+    const {error}=await supabase.rpc("add_sticker",{t:target,s:s.id}); if(error){ notify(/add_sticker/.test(error.message)?"Fitur stiker belum aktif. Admin perlu menjalankan add_fun2.sql.":"Stiker belum ketempel: "+error.message); load(); return false; } return true;
+  };
+  return {byTarget,react};
+}
+function StickerReacts({list=[],max=4,size=26}){
+  if(!list.length) return null;
+  return <span className="stk-reacts">{list.slice(0,max).map(r=>{const s=stickerDef(r.sticker_id)||{id:r.sticker_id,acc:"🐧",bg:"#eef0fa",r:"c"};return <span key={r.sticker_id} className="stk-react" title={s.name||""}><StickerArt s={s} size={size}/>{r.total>1&&<em>{r.total}</em>}</span>;})}</span>;
+}
+function StickerBook({album,missions}){
+  const [peek,setPeek]=useState(null); const [spread,setSpread]=useState(0); const [dir,setDir]=useState(1);
+  const specials=Object.keys(album).map(stickerDef).filter(s=>s&&s.r==="s");
+  const pages=BOOK_PAGES.map(([t,ic],i)=>({t,ic,items:i<3?STICKERS.filter(s=>s.pg===i):specials,special:i===3}));
+  const isMobile=typeof window!=="undefined"&&window.innerWidth<760;
+  const per=isMobile?1:2; const maxSpread=Math.ceil(pages.length/per)-1;
+  const show=pages.slice(spread*per,spread*per+per);
+  const got=STICKERS.filter(s=>album[s.id]).length;
+  const flip=d=>{ setDir(d); setSpread(x=>Math.max(0,Math.min(maxSpread,x+d))); };
+  return <>
+    <PageTitle eyebrow="STICKER BOOK" title="Buku Stiker Pinguin" subtitle="Tetasin telur pinguin dan kumpulin semuanya."/>
+    <div className="stk-top">
+      <div className="stk-progress glass"><div><b>{got}<small>/{STICKERS.length}</small></b><span>stiker terkumpul</span></div><span className="stk-bar"><i style={{width:`${got/STICKERS.length*100}%`}}/></span><small>{got===STICKERS.length?"Lengkap! Kamu kolektor sejati 👑":`+ ${specials.length} edisi spesial`}</small></div>
+      <div className="mission glass"><div className="mission-head"><b>Misi hari ini</b><small>{missions.done.length}/{missions.list.length}{missions.bonus?" · bonus udah diambil 🎁":" · selesaikan semua buat telur bonus"}</small></div>
+        <ul>{missions.list.map(id=>{const [t,ic]=MISSIONS[id]||["Misi","✨"];const ok=missions.done.includes(id);return <li key={id} className={ok?"ok":""}><span>{ok?"✅":ic}</span>{t}</li>;})}</ul></div>
+    </div>
+    <div className="book">
+      <button type="button" className="book-nav prev" onClick={()=>flip(-1)} disabled={spread===0} aria-label="Halaman sebelumnya"><ArrowLeft size={18}/></button>
+      <div className="book-spread" style={{"--per":per}}>
+        <AnimatePresence mode="wait" custom={dir} initial={false}>
+          <motion.div key={spread} className="book-pages" custom={dir} initial={{rotateY:dir>0?70:-70,opacity:0}} animate={{rotateY:0,opacity:1}} exit={{rotateY:dir>0?-70:70,opacity:0}} transition={{duration:.45,ease:[.2,.8,.2,1]}}>
+            {show.map((pg,pi)=><div className={`book-page${pg.special?" special":""}`} key={pg.t}>
+              <span className="book-tape" aria-hidden="true"/>
+              <h3><span>{pg.ic}</span> {pg.t}</h3>
+              {pg.special&&!pg.items.length?<div className="book-empty"><span>🎁</span><p>Stiker spesial cuma muncul di hari-hari tertentu: hari jadi Casa, ulang tahun anak Casa, milestone jam voice, dan tahun baru. Jangan sampai kelewat!</p></div>:
+              <div className="book-grid">{pg.items.map(s=>{const n=album[s.id]||0;return <button type="button" key={s.id} className={`book-slot${n?"":" empty"}`} onClick={()=>n&&setPeek(s)} aria-label={n?`${s.name}, punya ${n}`:"Belum ditemukan"}>
+                <StickerArt s={s} locked={!n} size={isMobile?72:80}/><b>{n?s.name:"???"}</b>{s.note&&n?<small>{s.note}</small>:null}{n>1&&<em>×{n}</em>}</button>;})}</div>}
+              <span className="book-num">{spread*per+pi+1}</span>
+            </div>)}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      <button type="button" className="book-nav next" onClick={()=>flip(1)} disabled={spread>=maxSpread} aria-label="Halaman berikutnya"><ArrowRight size={18}/></button>
+    </div>
+    {peek&&<div className="reader-backdrop" onClick={()=>setPeek(null)}><motion.div className="stk-peek" onClick={e=>e.stopPropagation()} initial={{scale:.6,opacity:0}} animate={{scale:1,opacity:1}} transition={{type:"spring",stiffness:200,damping:15}}>
+      <StickerArt s={peek} size={170}/><b>{peek.name}</b><span className={`stk-rar r-${peek.r}`}>{RARITY[peek.r][0]}</span><small>Kamu punya {album[peek.id]||0} stiker ini</small>
+      <button type="button" className="button primary" onClick={()=>setPeek(null)}>Tutup</button>
+    </motion.div></div>}
+    <p className="stk-note">Buku stiker disimpan di HP atau laptop ini. Kalau ganti perangkat atau hapus data browser, koleksinya mulai dari awal.</p>
+  </>;
+}
+
+// ── Pinguin peliharaan bareng ──
+const PET_DECAY={food:3,joy:2.5,clean:2};
+const petNow=(p,now=Date.now())=>{ if(!p) return null; const h=Math.max(0,(now-new Date(p.updated_at).getTime())/36e5); return {food:Math.max(0,p.food-h*PET_DECAY.food),joy:Math.max(0,p.joy-h*PET_DECAY.joy),clean:Math.max(0,(p.clean??70)-h*PET_DECAY.clean),xp:p.xp,last_action:p.last_action,last_at:p.last_at}; };
+const petLevel=xp=>Math.min(6,1+Math.floor(Math.sqrt((xp||0)/8)));
+const PET_ITEMS=[[2,"🌸","Bunga"],[3,"🎀","Pita"],[4,"🕶️","Kacamata"],[5,"🎩","Topi"],[6,"👑","Mahkota"]];
+const PET_ACTIONS=[
+  {id:"feed",label:"Kasih ikan",ico:"🐟",fx:["🐟","🐟","🐠"],done:"nyam nyam, enak banget!"},
+  {id:"pet",label:"Elus",ico:"🤲",fx:["💗","💕","💗"],done:"hehe, enak dielus ♡"},
+  {id:"play",label:"Main bola",ico:"⚽",fx:["⚽"],done:"lagi lagi! seru!"},
+  {id:"bath",label:"Mandiin",ico:"🛁",fx:["🫧","🫧","🫧","🫧","🫧"],done:"wangi! makasih udah dimandiin"},
+  {id:"dance",label:"Joget",ico:"💃",fx:["🎵","🎶","✨"],done:"liat aku joget!",lv:3},
+  {id:"sleep",label:"Tidurin",ico:"🌙",fx:["💤","💤"],done:"zzz… met bobo",night:true}
+];
+const PET_LAST={feed:"ngasih ikan",pet:"ngelus",play:"ngajak main bola",bath:"mandiin",dance:"ngajak joget",sleep:"nidurin"};
+const POKE_LINES=["hihi geli 🤭","eh kaget!","apa sih colek-colek 😳","peluk dong 🥺","aku lagi mikirin kalian","kamu udah minum air belum?","yuk voice 🎙️","hari ini seru nggak?"];
+function PetPenguin({state="idle",mood="biasa"}){
+  const ref=useRef(null); const [eye,setEye]=useState({x:0,y:0});
+  useEffect(()=>{ const mv=e=>{ const el=ref.current; if(!el) return; const r=el.getBoundingClientRect(); const cx=r.left+r.width/2, cy=r.top+r.height*.35; const dx=(e.clientX-cx), dy=(e.clientY-cy); const d=Math.max(1,Math.hypot(dx,dy)); setEye({x:dx/d*Math.min(3.2,d/40),y:dy/d*Math.min(2.6,d/40)}); }; window.addEventListener("pointermove",mv); return()=>window.removeEventListener("pointermove",mv); },[]);
+  const closed=state==="sleep"; const happy=!closed&&(state==="pet"||state==="dance"||mood==="senang"); const sad=!closed&&(mood==="sedih"||mood==="laper");
+  return <svg ref={ref} className={`peng st-${state} md-${mood}`} viewBox="0 0 200 220" aria-hidden="true">
+    <ellipse className="peng-shadow" cx="100" cy="206" rx="52" ry="8"/>
+    <g className="peng-feet"><ellipse className="foot l" cx="80" cy="198" rx="16" ry="7"/><ellipse className="foot r" cx="120" cy="198" rx="16" ry="7"/></g>
+    <g className="peng-body">
+      <path className="wing l" d="M52 112 C30 130 30 165 46 178 C56 168 60 140 60 118 Z"/>
+      <path className="wing r" d="M148 112 C170 130 170 165 154 178 C144 168 140 140 140 118 Z"/>
+      <ellipse className="torso" cx="100" cy="140" rx="54" ry="62"/>
+      <ellipse className="belly" cx="100" cy="150" rx="38" ry="46"/>
+      {mood==="kotor"&&<g className="dirt"><circle cx="82" cy="158" r="6"/><circle cx="116" cy="172" r="4.5"/><circle cx="108" cy="140" r="3.5"/></g>}
+      <g className="peng-head">
+        <circle className="head" cx="100" cy="84" r="46"/>
+        <ellipse className="face" cx="86" cy="90" rx="19" ry="21"/><ellipse className="face" cx="114" cy="90" rx="19" ry="21"/><ellipse className="face" cx="100" cy="100" rx="24" ry="14"/>
+        {closed?<g className="eyes-closed"><path d="M80 88 Q87 93 94 88"/><path d="M106 88 Q113 93 120 88"/></g>
+        :happy?<g className="eyes-happy"><path d="M80 90 Q87 82 94 90"/><path d="M106 90 Q113 82 120 90"/></g>
+        :<g className="eyes" style={{transform:`translate(${eye.x}px,${eye.y}px)`}}><circle className="pupil" cx="87" cy="87" r="6"/><circle className="pupil" cx="113" cy="87" r="6"/><circle className="shine" cx="89" cy="85" r="2"/><circle className="shine" cx="115" cy="85" r="2"/><rect className="lid" x="78" y="78" width="20" height="18" rx="9"/><rect className="lid" x="104" y="78" width="20" height="18" rx="9"/></g>}
+        {sad&&<path className="brow" d="M78 76 L94 80 M122 76 L106 80"/>}
+        <ellipse className="cheek" cx="74" cy="101" rx="7" ry="4.5"/><ellipse className="cheek" cx="126" cy="101" rx="7" ry="4.5"/>
+        <g className="beak"><path className="beak-top" d="M91 98 Q100 92 109 98 Q100 104 91 98 Z"/><path className="beak-low" d="M93 100 Q100 110 107 100 Z"/></g>
+        {mood==="sedih"&&!closed&&<path className="tear" d="M80 96 Q78 102 80 105 Q83 102 80 96 Z"/>}
+      </g>
+      <path className="scarf" d="M60 122 Q100 138 140 122 L140 133 Q100 149 60 133 Z"/>
+      <path className="scarf" d="M120 132 L134 132 L132 160 L120 156 Z"/>
+    </g>
+    {closed&&<text className="zzz" x="150" y="50">z</text>}
+  </svg>;
+}
+function CasaPet({notify}){
+  const [pet,setPet]=useState(DEMO?{food:46,joy:72,clean:38,xp:130,updated_at:new Date().toISOString(),last_action:"feed",last_at:new Date(Date.now()-6e5).toISOString()}:null);
+  const [fx,setFx]=useState(null); const [say,setSay]=useState(""); const [poke,setPoke]=useState(0); const [pose,setPoseRaw]=useState("idle"); const poseT=useRef();
+  const setPose=(p,ms)=>{ clearTimeout(poseT.current); setPoseRaw(p); poseT.current=setTimeout(()=>setPoseRaw("idle"),ms); }; const [busy,setBusy]=useState(false); const now=useNow();
+  const load=useCallback(async()=>{ if(!supabase) return; const {data}=await supabase.from("casa_pet").select("*").eq("id",1).maybeSingle(); if(data) setPet(data); },[]);
+  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("casa-pet").on("postgres_changes",{event:"*",schema:"public",table:"casa_pet"},p=>{ if(p.new) setPet(p.new); }).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  const st=petNow(pet,now)||{food:0,joy:0,clean:0,xp:0}; const lv=petLevel(st.xp); const items=PET_ITEMS.filter(([l])=>lv>=l);
+  const isNight=(()=>{const h=new Date(now).getHours();return h>=21||h<5;})();
+  const low=[["food",st.food,"laper"],["clean",st.clean,"kotor"],["joy",st.joy,"sedih"]].sort((a,b)=>a[1]-b[1])[0];
+  const mood=low[1]<25?low[2]:st.food>70&&st.joy>70&&st.clean>60?"senang":"biasa";
+  const face={senang:"😆",biasa:"🙂",laper:"🥺",sedih:"😢",kotor:"😖"}[mood];
+  const hourKey=Math.floor(now/36e5);
+  const want=["feed","play","bath","pet","dance"][hourKey%5];
+  const wantAct=PET_ACTIONS.find(a=>a.id===want);
+  const wantOk=!wantAct.lv||lv>=wantAct.lv;
+  const idleLine={senang:"aku lagi seneng banget hari ini ♡",biasa:"main sama aku dong",laper:"perutku bunyi… ada ikan nggak? 🐟",sedih:"aku kesepian 🥺",kotor:"aku bau… mandiin dong 🫧"}[mood];
+  useEffect(()=>{ if(!say) return; const t=setTimeout(()=>setSay(""),3200); return()=>clearTimeout(t); },[say]);
+  const doPoke=()=>{ setPoke(p=>p+1); setPose("pet",700); setSay(POKE_LINES[Math.floor(Math.random()*POKE_LINES.length)]); playPop(); };
+  const act=async a=>{
+    if(busy) return; if(a.lv&&lv<a.lv){notify(`${a.label} kebuka di level ${a.lv} ✨`);return;} if(a.night&&!isNight){notify("Belum ngantuk, ini masih siang 😆 Tidurin bisa mulai jam 9 malam.");return;}
+    try{const k=`casa-pet-${a.id}`;const last=Number(localStorage.getItem(k)||0); if(Date.now()-last<15000){notify("Pinguinnya masih asyik, tunggu sebentar ya ♡");return;} localStorage.setItem(k,String(Date.now()));}catch{}
+    const bonus=a.id===want; setFx({id:a.id,k:Date.now(),bonus}); setPose(a.id,a.id==="sleep"?6500:2400); setSay(bonus?"iya ini yang aku mau! makasih 🥹":a.done); missionHit("pet"); playPop(); if(bonus) celebrate(.4);
+    if(DEMO||!supabase){ setPet(p=>{const c=petNow(p);const n={...c};if(a.id==="feed")n.food=Math.min(100,c.food+12);if(a.id==="pet")n.joy=Math.min(100,c.joy+8);if(a.id==="play"){n.joy=Math.min(100,c.joy+14);n.food=Math.max(0,c.food-4);n.clean=Math.max(0,c.clean-6);}if(a.id==="bath"){n.clean=Math.min(100,c.clean+25);n.joy=Math.max(0,c.joy-2);}if(a.id==="dance")n.joy=Math.min(100,c.joy+18);if(a.id==="sleep"){n.joy=Math.min(100,c.joy+5);}return {...n,xp:c.xp+(bonus?3:1),updated_at:new Date().toISOString(),last_action:a.id,last_at:new Date().toISOString()};}); return; }
+    setBusy(true); const {data,error}=await supabase.rpc("pet_action",{a:a.id,bonus}); setBusy(false);
+    if(error){ notify(/pet_action/.test(error.message)?"Pinguin peliharaan belum aktif. Admin perlu menjalankan add_fun2.sql.":"Belum berhasil: "+error.message); return; }
+    if(data) setPet(data);
+  };
+  const nextItem=PET_ITEMS.find(([l])=>l>lv);
+  const fxAct=fx&&PET_ACTIONS.find(a=>a.id===fx.id);
+  const bodyAnim=fx?({feed:{y:[0,-14,0,-6,0],scale:[1,1.05,1]},pet:{rotate:[0,-8,8,-5,0],scale:[1,1.04,1]},play:{x:[0,-26,24,-12,0],y:[0,-22,0,-10,0],rotate:[0,-12,10,-4,0]},bath:{rotate:[0,-4,4,-4,4,0],y:[0,-3,0,-3,0]},dance:{rotate:[0,-14,14,-14,14,0],y:[0,-10,0,-10,0],scale:[1,1.06,1,1.06,1]},sleep:{rotate:[0,-10],y:[0,6]}}[fx.id]):(poke?{scale:[1,.88,1.1,1],rotate:[0,8,-6,0]}:{y:[0,-4,0],rotate:[0,-2,0,2,0]});
+  const bodyTr=fx?{duration:fx.id==="sleep"?.8:1.1}:poke?{duration:.45}:{duration:4,repeat:Infinity,ease:"easeInOut"};
+  return <div className={`pet-card glass mood-${mood}${pose==="sleep"?" sleeping":""}`}>
+    <div className="pet-stage">
+      {say&&<motion.span className="pet-say" key={say+String(fx?.k||poke)} initial={{opacity:0,y:8,scale:.8}} animate={{opacity:1,y:0,scale:1}}>{say}</motion.span>}
+      <motion.button type="button" className={`pet-body lv${lv}`} key={`${fx?.k||0}-${poke}`} animate={bodyAnim} transition={bodyTr} onClick={doPoke} aria-label="Colek pinguin">
+        <PetPenguin state={pose} mood={mood}/>
+        {items.map(([l,e])=><span key={l} className={`pet-item it-${l}`}>{e}</span>)}
+        {st.clean<30&&<span className="pet-dirt" aria-hidden="true">💨</span>}
+        <span className="pet-face">{pose==="sleep"?"😴":face}</span>
+      </motion.button>
+      <AnimatePresence>{fx&&fxAct&&fxAct.fx.map((e,i)=><motion.span key={fx.k+"-"+i} className={`pet-fx fx-${fx.id}`} style={{left:`${fx.id==="bath"?15+i*17:40+i*8}%`}} initial={{opacity:0,y:fx.id==="feed"?-70:10,x:fx.id==="feed"?-90+i*20:fx.id==="play"?-120:0,scale:.5}} animate={{opacity:[0,1,1,0],y:fx.id==="bath"?-90-i*10:fx.id==="feed"?0:-70,x:fx.id==="play"?[ -120,60,-30,120]:0,scale:fx.id==="play"?1.3:1.2,rotate:fx.id==="play"?720:0}} transition={{duration:fx.id==="play"?1.4:1.2,delay:i*.12}} onAnimationComplete={()=>{ if(i===fxAct.fx.length-1) setFx(null); }}>{e}</motion.span>)}</AnimatePresence>
+      <span className="pet-bowl" aria-hidden="true">🥣</span>
+    </div>
+    <div className="pet-info">
+      <span className="eyebrow">Pinguin peliharaan Casa</span>
+      <h3>Level {lv} {items.length>0&&<small>{items.map(i=>i[1]).join(" ")}</small>}</h3>
+      <p className="pet-line">“{idleLine}”</p>
+      <div className={`pet-want${wantOk?"":" off"}`}>💭 Lagi pengen: <b>{wantAct.ico} {wantAct.label}</b><small>{wantOk?"kalau dikasih, bonus XP ×3":"kebuka di level "+wantAct.lv}</small></div>
+      <div className="pet-bars">
+        <label><span>🐟 Kenyang</span><span className="pet-bar food"><i style={{width:`${st.food}%`}}/></span><b>{Math.round(st.food)}%</b></label>
+        <label><span>💗 Senang</span><span className="pet-bar joy"><i style={{width:`${st.joy}%`}}/></span><b>{Math.round(st.joy)}%</b></label>
+        <label><span>🫧 Bersih</span><span className="pet-bar clean"><i style={{width:`${st.clean}%`}}/></span><b>{Math.round(st.clean)}%</b></label>
+      </div>
+      <div className="pet-actions">{PET_ACTIONS.map(a=>{const locked=(a.lv&&lv<a.lv)||(a.night&&!isNight);return <motion.button type="button" key={a.id} className={`pet-act${a.id===want?" want":""}${locked?" locked":""}`} onClick={()=>act(a)} whileTap={{scale:.9}} whileHover={{y:-3}}><span>{a.ico}</span>{a.label}{a.lv&&lv<a.lv&&<small>Lv{a.lv}</small>}</motion.button>;})}</div>
+      <small className="pet-next">{st.last_action&&st.last_at?`Terakhir: seseorang ${PET_LAST[st.last_action]||"main bareng"} · ${timeAgo(st.last_at)}. `:""}{nextItem?`Aksesori berikutnya ${nextItem[1]} di level ${nextItem[0]}.`:"Level maksimal 👑"} Colek pinguinnya juga boleh.</small>
+    </div>
+  </div>;
+}
+// ── Langit bintang Casa ──
+const DEMO_STARS=[["semoga kita tetap kayak gini terus",.18,.32,null],["makasih udah jadi tempat pulang",.42,.18,"Bebek"],["voice jam 3 pagi tetap yang terbaik",.66,.4,null],["kangen semua anak Casa",.83,.22,null],["tahun depan ketemu langsung ya",.3,.62,"Keju"],["kalian lucu banget sumpah",.58,.7,null],["semangat buat yang lagi berjuang",.12,.78,null],["🐧🐧🐧",.9,.66,null]].map(([body,x,y,author],i)=>({id:`ds${i}`,body,x,y,author,created_at:new Date(Date.now()-i*86400e3).toISOString()}));
+function NightSky({notify,isAdmin,onDelete}){
+  const [stars,setStars]=useState(DEMO?DEMO_STARS:[]); const [open,setOpen]=useState(null); const [text,setText]=useState(""); const [busy,setBusy]=useState(false); const [fresh,setFresh]=useState(null);
+  const [named,setNamed]=useState(()=>{try{return localStorage.getItem("casa-comment-named")==="1";}catch{return false;}});
+  const [name,setName]=useState(()=>{try{return localStorage.getItem("casa-comment-name")||"";}catch{return "";}});
+  const load=useCallback(async()=>{ if(!supabase) return; const {data}=await supabase.from("stars").select("*").order("created_at",{ascending:false}).limit(400); if(data) setStars(data); },[]);
+  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("casa-stars").on("postgres_changes",{event:"*",schema:"public",table:"stars"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  const light=async e=>{ e.preventDefault(); const body=text.trim(); if(!body||busy) return; if(named&&!name.trim()){notify("Isi nama dulu, atau pilih anonim.");return;}
+    try{const last=Number(localStorage.getItem("casa-star")||0); if(Date.now()-last<30000){notify("Tunggu sebentar sebelum nyalain bintang lagi ✨");return;}}catch{}
+    const x=.06+Math.random()*.88, y=.08+Math.random()*.8; const author=named?name.trim().slice(0,40):null; setBusy(true);
+    if(DEMO||!supabase){ const st={id:`l${Date.now()}`,body,x,y,author,created_at:new Date().toISOString()}; setStars(s=>[st,...s]); setFresh(st.id); }
+    else { const {data,error}=await supabase.from("stars").insert({body,x,y,author}).select().single(); if(error){setBusy(false);notify(/stars/.test(error.message)?"Langit bintang belum aktif. Admin perlu menjalankan add_fun2.sql.":"Bintang belum nyala: "+error.message);return;} setFresh(data.id); load(); }
+    try{localStorage.setItem("casa-star",String(Date.now()));localStorage.setItem("casa-comment-named",named?"1":"0");localStorage.setItem("casa-comment-name",name);}catch{}
+    setBusy(false); setText(""); missionHit("star"); celebrate(.3); notify("Bintangmu udah nyala di langit Casa ✨"); };
+  const cur=stars.find(s=>s.id===open);
+  return <>
+    <PageTitle eyebrow="NIGHT SKY" title="Langit Bintang Casa" subtitle="Tiap bintang di sini dinyalain sama anak Casa. Ketuk buat baca pesannya."/>
+    <div className="sky" onClick={()=>setOpen(null)}>
+      <span className="sky-moon" aria-hidden="true">🌙</span>
+      <span className="sky-count">{stars.length.toLocaleString("id-ID")} bintang menyala</span>
+      {stars.map((st,i)=>{ const h=Math.abs(tilt(st.id)); const size=8+(h%5)*3; return <motion.button type="button" key={st.id} className={`star${open===st.id?" on":""}${fresh===st.id?" fresh":""}`} style={{left:`${st.x*100}%`,top:`${st.y*100}%`,"--s":`${size}px`,"--tw":`${2+(h%30)/10}s`,"--dl":`${-(h%40)/10}s`}} initial={{scale:0,opacity:0}} animate={{scale:1,opacity:1}} transition={{type:"spring",stiffness:180,damping:12,delay:fresh===st.id?0:Math.min(i,40)*.02}} onClick={e=>{e.stopPropagation();setOpen(o=>o===st.id?null:st.id);}} aria-label="Baca pesan bintang"><i/></motion.button>; })}
+      <AnimatePresence>{cur&&<div className="sky-msg-pos" key={cur.id} style={{left:`clamp(min(150px,40%), ${cur.x*100}%, calc(100% - min(150px,40%)))`,top:`${Math.max(.28,cur.y)*100}%`}}><motion.div className="sky-msg" initial={{opacity:0,y:10,scale:.9}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,scale:.9}} onClick={e=>e.stopPropagation()}>
+        <p>“{cur.body}”</p><small>{cur.author?`— ${cur.author}`:"— anonim"} · {timeAgo(cur.created_at)}</small>{isAdmin&&<button type="button" onClick={async()=>{ if(await onDelete(cur.id)){ setStars(s=>s.filter(x=>x.id!==cur.id)); setOpen(null);} }} aria-label="Hapus bintang"><Trash2 size={13}/></button>}
+      </motion.div></div>}</AnimatePresence>
+    </div>
+    <form className="sky-form glass" onSubmit={light}>
+      <div className="sky-form-head"><span aria-hidden="true">✨</span><div><b>Nyalain bintangmu</b><small>Satu kalimat pendek, buat Casa atau buat siapa aja.</small></div></div>
+      <textarea value={text} onChange={e=>setText(e.target.value)} maxLength={140} placeholder="Tulis sesuatu yang pengen kamu titipin ke langit…" aria-label="Pesan bintang" required/>
+      <div className="wc-who" role="radiogroup" aria-label="Kirim sebagai"><button type="button" role="radio" aria-checked={!named} className={!named?"on":""} onClick={()=>setNamed(false)}>🙈 Anonim</button><button type="button" role="radio" aria-checked={named} className={named?"on":""} onClick={()=>setNamed(true)}>✍️ Pakai nama</button>{named&&<input className="wc-name" value={name} onChange={e=>setName(e.target.value)} maxLength={40} placeholder="Nama kamu" aria-label="Nama kamu"/>}</div>
+      <div className="nb-foot"><small>{text.length}/140</small><button className="button primary" disabled={busy||!text.trim()}>✨ Nyalakan</button></div>
+    </form>
+  </>;
+}
+
+function LogoStory({story,credit}){
+  const handle=(credit&&credit.trim())||DEFAULT_SPACE_HANDLE;
+  const url=`https://x.com/${handle.replace(/^@/,"").trim()}`;
+  return <motion.div className="logo-story glass" {...cardIn(0,false)}>
+    <figure className="ls-photo"><span className="ls-tape" aria-hidden="true"/><img src={STORY_LOGO} alt="Mi Casa Es Su Casa"/><figcaption><a href={url} target="_blank" rel="noopener noreferrer">{handle}</a></figcaption></figure>
+    <div className="ls-text">
+      <span className="eyebrow">Where it all began</span>
+      <h3>Mi casa es su casa</h3>
+      <p>{story||DEFAULT_LOGO_STORY}</p>
+      <a className="ls-handle" href={url} target="_blank" rel="noopener noreferrer"><span className="ls-x" aria-hidden="true">𝕏</span>{handle}</a>
+    </div>
+  </motion.div>;
+}
+function GalleryViewer({photos,index,onClose,onIndex,reacts={},onReact,album={}}){
+  const [picking,setPicking]=useState(false); useEffect(()=>setPicking(false),[index]);
+  const touch=useRef(null); const open=index!=null&&index>=0&&photos[index];
+  useEffect(()=>{ if(open) missionHit("photo"); },[!!open]);
+  useEffect(()=>{ if(!open) return; const k=e=>{if(e.key==="Escape")onClose(); if(e.key==="ArrowRight")onIndex(i=>Math.min(photos.length-1,i+1)); if(e.key==="ArrowLeft")onIndex(i=>Math.max(0,i-1));}; window.addEventListener("keydown",k); const o=document.body.style.overflow; document.body.style.overflow="hidden"; return()=>{window.removeEventListener("keydown",k);document.body.style.overflow=o;}; },[open,photos.length,onClose,onIndex]);
+  if(!open) return null;
+  const go=d=>onIndex(i=>Math.max(0,Math.min(photos.length-1,i+d)));
+  return <div className="gal-view" onClick={onClose} role="dialog" aria-modal="true" aria-label="Foto">
+    <div className="gal-stage" onClick={e=>e.stopPropagation()} onTouchStart={e=>{touch.current=e.touches[0].clientX;}} onTouchEnd={e=>{if(touch.current==null)return;const dx=e.changedTouches[0].clientX-touch.current;if(Math.abs(dx)>40)go(dx<0?1:-1);touch.current=null;}}>
+      <span className="gal-frame" key={photos[index].key}><img src={photos[index].src} alt=""/></span>
+    </div>
+    <button type="button" className="gal-x" onClick={onClose} aria-label="Tutup"><X size={20}/></button>
+    {index>0&&<button type="button" className="gal-nav prev" onClick={e=>{e.stopPropagation();go(-1);}} aria-label="Foto sebelumnya"><ArrowLeft size={20}/></button>}
+    {index<photos.length-1&&<button type="button" className="gal-nav next" onClick={e=>{e.stopPropagation();go(1);}} aria-label="Foto berikutnya"><ArrowRight size={20}/></button>}
+    <span className="gal-count">{index+1} / {photos.length}</span>
+    <div className="gal-stk" onClick={e=>e.stopPropagation()}><StickerReacts list={reacts[`photo:${photos[index].key}`]||[]} max={6} size={34}/><button type="button" className="gal-stk-btn" onClick={()=>setPicking(v=>!v)}>🏷️ Tempel stiker</button>
+      {picking&&<div className="gal-picker"><StickerPicker album={album} title="Tempel stiker di foto ini" onClose={()=>setPicking(false)} onPick={async st=>{setPicking(false); await onReact(`photo:${photos[index].key}`,st);}}/></div>}</div>
+  </div>;
+}
+function MemoryViewer({m,onClose}){
+  const photos=memPhotos(m); const [i,setI]=useState(0); const touch=useRef(null);
+  useEffect(()=>{setI(0);},[m?.id]);
+  useEffect(()=>{ if(!m) return; const k=e=>{if(e.key==="Escape")onClose(); if(e.key==="ArrowRight")setI(x=>Math.min(photos.length-1,x+1)); if(e.key==="ArrowLeft")setI(x=>Math.max(0,x-1));}; window.addEventListener("keydown",k); const o=document.body.style.overflow; document.body.style.overflow="hidden"; return()=>{window.removeEventListener("keydown",k);document.body.style.overflow=o;}; },[m,onClose,photos.length]);
+  if(!m) return null;
+  const go=d=>setI(x=>Math.max(0,Math.min(photos.length-1,x+d)));
+  return <div className="reader-backdrop mem-backdrop" onClick={onClose}>
+    <div className="mem-viewer" onClick={e=>e.stopPropagation()} role="dialog" aria-modal="true">
+      <div className="mem-stage" onTouchStart={e=>{touch.current=e.touches[0].clientX;}} onTouchEnd={e=>{if(touch.current==null)return;const dx=e.changedTouches[0].clientX-touch.current;if(Math.abs(dx)>40)go(dx<0?1:-1);touch.current=null;}}>
+        <div className="mem-track" style={{transform:`translateX(-${i*100}%)`}}>{photos.map((src,k)=><div className="mem-slide" key={k}><img src={src} alt={`${m.title} ${k+1}`} loading={k===0?"eager":"lazy"}/></div>)}</div>
+        {photos.length>1&&<><button type="button" className="mem-nav prev" onClick={()=>go(-1)} disabled={i===0} aria-label="Foto sebelumnya"><ArrowLeft size={18}/></button><button type="button" className="mem-nav next" onClick={()=>go(1)} disabled={i===photos.length-1} aria-label="Foto berikutnya"><ArrowRight size={18}/></button><span className="mem-count">{i+1} / {photos.length}</span></>}
+        <button type="button" className="reader-x mem-x" onClick={onClose} aria-label="Tutup"><X size={18}/></button>
+      </div>
+      {photos.length>1&&<div className="mem-thumbs">{photos.map((src,k)=><button type="button" key={k} className={k===i?"on":""} onClick={()=>setI(k)}><img src={src} alt=""/></button>)}</div>}
+      <div className="mem-info" data-lenis-prevent><span className="tag">{m.category||"Memory"}</span><h3>{m.title}</h3>{m.description&&<p>{m.description}</p>}<small>{dateLabel(memDate(m))}{photos.length>1?` · ${photos.length} foto`:""}</small></div>
+    </div>
+  </div>;
+}
+
+// ── Komentar anonim di wish ──
+const DEMO_COMMENTS=["setuju bangett 🥹","aaa ini manis banget","peluk jauh dari sini ♡","semoga terus bareng yaa","wkwk relate parah"];
+function useWishComments(wishes,notify){
+  const [list,setList]=useState([]);
+  const load=useCallback(async()=>{ if(!supabase) return; const {data,error}=await supabase.from("wish_comments").select("*").order("created_at",{ascending:true}).limit(2000); if(!error&&data) setList(data); },[]);
+  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("casa-wish-comments").on("postgres_changes",{event:"*",schema:"public",table:"wish_comments"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  useEffect(()=>{ if(!DEMO||!wishes.length||list.length) return; const seed=[]; wishes.slice(0,8).forEach((w,i)=>{ for(let k=0;k<(i%3);k++) seed.push({id:`dc-${i}-${k}`,wish_id:w.id,body:DEMO_COMMENTS[(i+k)%DEMO_COMMENTS.length],created_at:new Date(Date.now()-(i*5+k)*3600e3).toISOString()}); }); setList(seed); },[wishes,list.length]);
+  const byWish=useMemo(()=>{const m={}; list.forEach(c=>{(m[c.wish_id]=m[c.wish_id]||[]).push(c);}); return m;},[list]);
+  const last=useRef(0);
+  const add=async(wishId,body,author)=>{
+    const text=body.trim(); if(!text) return false; const name=(author||"").trim().slice(0,40)||null;
+    if(Date.now()-last.current<15000){notify("Tunggu sebentar sebelum balas lagi ya ♡");return false;}
+    if(DEMO||!supabase){ setList(l=>[...l,{id:`local-${Date.now()}`,wish_id:wishId,body:text,author:name,created_at:new Date().toISOString()}]); last.current=Date.now(); return true; }
+    let {error}=await supabase.from("wish_comments").insert(name?{wish_id:wishId,body:text,author:name}:{wish_id:wishId,body:text});
+    if(error&&name&&/author/.test(error.message||"")){notify("Nama belum bisa dipakai, admin perlu menjalankan add_comments.sql versi baru. Balasan dikirim sebagai anonim.");({error}=await supabase.from("wish_comments").insert({wish_id:wishId,body:text}));}
+    if(error){notify(/wish_comments/.test(error.message)?"Fitur komentar belum aktif. Admin perlu menjalankan add_comments.sql.":"Komentar belum terkirim: "+error.message);return false;}
+    last.current=Date.now(); load(); return true;
+  };
+  const remove=async id=>{
+    if(!confirm("Hapus komentar ini?")) return;
+    if(DEMO||!supabase){ setList(l=>l.filter(c=>c.id!==id)); return; }
+    const {error}=await supabase.from("wish_comments").delete().eq("id",id);
+    if(error){notify("Komentar belum bisa dihapus: "+error.message);return;}
+    setList(l=>l.filter(c=>c.id!==id));
+  };
+  return {byWish,add,remove};
+}
+const timeAgo=iso=>{const s=(Date.now()-new Date(iso).getTime())/1000; if(s<60)return "baru saja"; if(s<3600)return `${Math.floor(s/60)} mnt lalu`; if(s<86400)return `${Math.floor(s/3600)} jam lalu`; if(s<86400*7)return `${Math.floor(s/86400)} hari lalu`; return dateLabel(iso);};
+function WishComments({wishId,comments,onAdd,onRemove,isAdmin}){
+  const [text,setText]=useState(""); const [busy,setBusy]=useState(false); const endRef=useRef(null); const first=useRef(true);
+  const [named,setNamed]=useState(()=>{try{return localStorage.getItem("casa-comment-named")==="1";}catch{return false;}});
+  const [name,setName]=useState(()=>{try{return localStorage.getItem("casa-comment-name")||"";}catch{return "";}});
+  useEffect(()=>{try{localStorage.setItem("casa-comment-named",named?"1":"0");localStorage.setItem("casa-comment-name",name);}catch{}},[named,name]);
+  useEffect(()=>{ if(first.current){first.current=false;return;} endRef.current?.scrollIntoView({behavior:"smooth",block:"nearest"}); },[comments.length]);
+  const canSend=text.trim()&&(!named||name.trim())&&!busy;
+  const submit=async e=>{e.preventDefault(); if(!canSend) return; setBusy(true); const ok=await onAdd(wishId,text,named?name:""); setBusy(false); if(ok){ setText(""); missionHit("reply"); }};
+  return <div className="wcomments">
+    <div className="wcomments-head"><MessageCircle size={15}/> {comments.length?`${comments.length} balasan`:"Belum ada balasan"}</div>
+    {comments.length>0&&<ul>{comments.map((c,k)=><li key={c.id} style={{"--d":`${Math.min(k,8)*40}ms`}}>{c.author?<span className="wc-ava named" aria-hidden="true">{c.author.trim().charAt(0).toUpperCase()}</span>:<span className="wc-ava" aria-hidden="true">{["🐧","🌙","✨","🍜","🎮","🌸"][Math.abs(tilt(c.id))%6]}</span>}<div><p>{c.body}</p><small>{c.author?<b>{c.author}</b>:"anonim"} · {timeAgo(c.created_at)}</small></div>{isAdmin&&<button type="button" onClick={()=>onRemove(c.id)} aria-label="Hapus komentar"><Trash2 size={13}/></button>}</li>)}<span ref={endRef}/></ul>}
+    <div className="wc-who" role="radiogroup" aria-label="Kirim sebagai">
+      <button type="button" role="radio" aria-checked={!named} className={!named?"on":""} onClick={()=>setNamed(false)}>🙈 Anonim</button>
+      <button type="button" role="radio" aria-checked={named} className={named?"on":""} onClick={()=>setNamed(true)}>✍️ Pakai nama</button>
+      {named&&<input className="wc-name" value={name} onChange={e=>setName(e.target.value)} maxLength={40} placeholder="Nama kamu" aria-label="Nama kamu"/>}
+    </div>
+    <form className="wc-form" onSubmit={submit}><input value={text} onChange={e=>setText(e.target.value)} maxLength={500} placeholder={named?(name.trim()?`Balas sebagai ${name.trim()}…`:"Isi nama dulu di atas…"):"Balas sebagai anonim…"} aria-label="Tulis balasan"/><button type="submit" disabled={!canSend} aria-label="Kirim balasan"><Send size={16}/></button></form>
+  </div>;
+}
+
+function WishReader({w,number,onLike,onClose,notify,onDelete,comments,onComment,onRemoveComment,isAdmin,reacts=[],onReact,album={}}){
+  const [sharing,setSharing]=useState(false); const [picking,setPicking]=useState(false);
+  useEffect(()=>{setSharing(false); setPicking(false); if(w) missionHit("read");},[w?.id]);
+  const closeShare=useCallback(()=>setSharing(false),[]);
+  useEffect(()=>{ if(!w) return; const k=e=>{if(e.key==="Escape"&&!document.querySelector(".share-sheet"))onClose();}; window.addEventListener("keydown",k); const o=document.body.style.overflow; document.body.style.overflow="hidden"; return()=>{window.removeEventListener("keydown",k);document.body.style.overflow=o;}; },[w,onClose]);
+  if(!w) return null;
+  const color=NOTE_COLORS[Math.abs(tilt(w.id))%NOTE_COLORS.length];
+  return <div className="reader-backdrop" onClick={onClose}>
+    <article className={`reader-card wish-note note-${color}`} onClick={e=>e.stopPropagation()} role="dialog" aria-modal="true">
+      <div className="wish-meta"><span>WISH / {number||"—"}</span><button type="button" className="reader-x" onClick={onClose} aria-label="Tutup"><X size={18}/></button></div>
+      <div className="reader-body" data-lenis-prevent><p className="note-text">{w.body}</p>{reacts.length>0&&<div className="reader-reacts"><StickerReacts list={reacts} max={8} size={34}/></div>}<WishComments key={w.id} wishId={w.id} comments={comments||[]} onAdd={onComment} onRemove={onRemoveComment} isAdmin={isAdmin}/></div>
+      <div className="wish-foot"><small>{dateLabel(w.created_at)} · anonim ♡</small><span className="reader-actions"><button type="button" className="stk-btn" onClick={()=>setPicking(v=>!v)} aria-label="Tempel stiker">🏷️</button>{onDelete&&<button type="button" className="wish-del solid" onClick={async()=>{if(await onDelete(w.id))onClose();}} aria-label="Hapus wish"><Trash2 size={15}/></button>}<button type="button" className="share-button" onClick={()=>setSharing(true)}><Share2 size={15}/> Bagikan</button><button className="like-button" onClick={e=>{burst(e.clientX,e.clientY);onLike(w.id);}}><Heart size={15}/> {w.likes||0}</button></span></div>
+    </article>
+    {picking&&<div className="picker-pop"><StickerPicker album={album} title="Tempel stiker di wish ini" onClose={()=>setPicking(false)} onPick={async st=>{ setPicking(false); const ok=await onReact(`wish:${w.id}`,st); if(ok) burst(window.innerWidth/2,window.innerHeight/2); }}/></div>}
+    {sharing&&<ShareSheet w={w} number={number} onClose={closeShare} notify={notify}/>}
+  </div>;
+}
+
+function FeaturedWish({wishes,onOpen,onLike,numbers,onRead}){
+  const pool=useMemo(()=>[...wishes].filter(w=>w.body.length>40).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,8),[wishes]);
+  const [i,setI]=useState(0); const [open,setOpen]=useState(false); const [paused,setPaused]=useState(false);
+  const k=pool.length?i%pool.length:0; const w=pool[k];
+  useEffect(()=>{ if(pool.length<2||paused||open) return; const t=setTimeout(()=>{setI(x=>(x+1)%pool.length);},9000); return()=>clearTimeout(t); },[i,pool.length,paused,open]);
+  if(!w) return <div className="feat-card glass"><div className="feat-side"><span className="feat-label">Featured wish</span><b className="feat-title">No wishes yet</b><button className="text-link" onClick={onOpen}>Write a wish <ArrowRight size={14}/></button></div></div>;
+  const step=d=>{setOpen(false);setI(x=>(x+d+pool.length)%pool.length);};
+  const color=NOTE_COLORS[Math.abs(tilt(w.id))%NOTE_COLORS.length];
+  return <div className="feat-card glass">
+    <article className={`feat-note wish-note note-${color}`} key={w.id}>
+      <div className="wish-meta"><span>WISH / {numbers[w.id]||"—"}</span><span>{dateLabel(w.created_at)}</span></div>
+      <p className="note-text clamp">{w.body}</p>
+      {w.body.length>160&&<button type="button" className="note-more" onClick={()=>onRead(w.id)}>Read all →</button>}
+    </article>
+    <div className="feat-side">
+      <div className="feat-head"><span className="feat-label">Featured</span><span className="feat-count">{String(k+1).padStart(2,"0")}<em>/{String(pool.length).padStart(2,"0")}</em></span></div>
+      <button type="button" className="feat-like" onClick={e=>{burst(e.clientX,e.clientY);onLike(w.id);}}><Heart size={18}/><b>{w.likes||0}</b><small>send a hug</small></button>
+      <button className="text-link" onClick={onOpen}>Open the Wall <ArrowRight size={14}/></button>
+      <div className="feat-foot"><span className="feat-progress"><i key={`${k}-${paused||open}`} className={paused||open?"paused":""}/></span>
+        <span className="feat-arrows"><button className="round-btn light" onClick={()=>step(-1)} aria-label="Sebelumnya"><ArrowLeft size={16}/></button><button className="round-btn" onClick={()=>step(1)} aria-label="Berikutnya"><ArrowRight size={16}/></button></span></div>
+    </div>
+  </div>;
+}
+function LiveStats({start,wishes,memories}){
+  const now=useNow(); const diff=Math.max(0,now-start.getTime());
+  const d=Math.floor(diff/86400000), h=Math.floor(diff/3600000)%24, m=Math.floor(diff/60000)%60, sec=Math.floor(diff/1000)%60;
+  return <div className="stats-card glass">
+    <div className="stat-item"><Clock3 size={22}/><b><CountUp value={d}/></b><small>Days together</small></div>
+    <div className="stat-item"><Heart size={22}/><b><CountUp value={wishes}/></b><small>Wishes pinned</small></div>
+    <div className="stat-item"><Images size={22}/><b><CountUp value={memories}/></b><small>Memories kept</small></div>
+  </div>;
+}
+
+// ── Hangout: pemutar game, topik ngobrol, event berikutnya ──
+const DEFAULT_GAMES=["Mobile Legends","Honor of Kings","PUBG","Roblox","Among Us","Ludo","Valorant","Mafia","Stumble Guys","Undercover","Hide n Seek","Letter League"];
+function NextEvent({events}){
+  const now=useNow();
+  const ev=useMemo(()=>events.filter(e=>new Date(`${e.event_date}T23:59:59`)>=new Date()).sort((a,b)=>a.event_date.localeCompare(b.event_date))[0],[events]);
+  if(!ev) return <div className="hang-card event-next glass"><div className="hang-head"><span className="hang-icon"><CalendarDays size={18}/></span><div><b>Next Event</b><small>Belum ada agenda</small></div></div><p className="subtle">Event baru akan muncul di sini dengan hitung mundurnya.</p></div>;
+  const timeMatch=(ev.schedule||"").match(/(\d{1,2})[.:](\d{2})/);
+  const start=new Date(`${ev.event_date}T${timeMatch?`${timeMatch[1].padStart(2,"0")}:${timeMatch[2]}`:"20:00"}:00`);
+  const diff=Math.max(0,start-now); const d=Math.floor(diff/86400000),h=Math.floor(diff/3600000)%24,m=Math.floor(diff/60000)%60,sec=Math.floor(diff/1000)%60;
+  const pad=n=>String(n).padStart(2,"0"); const fmt=x=>`${x.getFullYear()}${pad(x.getMonth()+1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
+  const end=new Date(start.getTime()+2*3600000);
+  const gcal=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(ev.title)}&dates=${fmt(start)}/${fmt(end)}&details=${encodeURIComponent((ev.description||"")+(ev.schedule?`\n${ev.schedule}`:""))}`;
+  return <div className="hang-card event-next glass">
+    <div className="hang-head"><span className="hang-icon"><CalendarDays size={18}/></span><div><b>Next Event</b><small>{dateLabel(ev.event_date)}{ev.schedule?` · ${ev.schedule}`:""}</small></div></div>
+    <h3>{ev.title}</h3>{ev.description&&<p className="subtle">{ev.description}</p>}
+    <div className="clock event-clock">{diff>0?[["hari",d,1],["jam",h,2],["menit",m,2],["detik",sec,2]].map(([l,v,pd])=><div className="clock-unit" key={l}><Digits value={v} pad={pd}/><small>{l}</small></div>):<b className="event-live">Sedang berlangsung ♡</b>}</div>
+    <a className="button ghost" href={gcal} target="_blank" rel="noopener noreferrer"><CalendarPlus size={15}/> Simpan ke Google Calendar</a>
+  </div>;
+}
+
+// ── Kalender kegiatan ──
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const HARI=["Sen","Sel","Rab","Kam","Jum","Sab","Min"];
+// ── Ulang tahun anak Casa ──
+const BULAN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const bdayIn=(b,year)=>{ let d=b.day; if(b.month===2&&d===29&&!(year%4===0&&(year%100!==0||year%400===0))) d=28; return new Date(year,b.month-1,d); };
+const nextBday=(b,from=new Date())=>{ const t=new Date(from.getFullYear(),from.getMonth(),from.getDate()); let d=bdayIn(b,t.getFullYear()); if(d<t) d=bdayIn(b,t.getFullYear()+1); return {date:d,days:Math.round((d-t)/86400000)}; };
+const DEMO_BDAYS=(()=>{const t=new Date();const m=t.getMonth()+1;return [
+  {id:"b1",name:"Contoh Pinguin",day:t.getDate(),month:m},
+  {id:"b2",name:"Contoh Bebek",day:Math.min(28,t.getDate()+5),month:m},
+  {id:"b3",name:"Contoh Keju",day:3,month:(m%12)+1},
+  {id:"b4",name:"Contoh Upi",day:17,month:((m+2)%12)+1},
+  {id:"b5",name:"Contoh Arabela",day:9,month:((m+5)%12)+1}];})();
+function celebrate(intense=1){
+  if(typeof document==="undefined") return;
+  const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const wrap=document.createElement("div"); wrap.className="party"; wrap.setAttribute("aria-hidden","true");
+  const colors=["#f2a13a","#e2709b","#6f74d8","#8fd6b3","#9fcbf2","#ffd36b"];
+  let html="";
+  const n=reduce?12:Math.round(70*intense);
+  for(let k=0;k<n;k++){ const c=colors[k%colors.length]; const left=Math.random()*100; const dx=(Math.random()*2-1)*120; const rot=Math.random()*720-360; const dur=2.2+Math.random()*1.8; const delay=Math.random()*0.5; const w=6+Math.random()*6, h=8+Math.random()*10;
+    html+=`<i style="left:${left}%;width:${w}px;height:${h}px;background:${c};--dx:${dx}px;--rot:${rot}deg;animation-duration:${dur}s;animation-delay:${delay}s;border-radius:${k%3?2:50}%"></i>`; }
+  const bal=reduce?0:Math.round(7*intense);
+  for(let k=0;k<bal;k++){ const c=colors[(k*2)%colors.length]; html+=`<b style="left:${5+k*(90/Math.max(1,bal-1))}%;--c:${c};animation-delay:${k*0.18}s;animation-duration:${4.5+(k%3)}s"></b>`; }
+  wrap.innerHTML=html; document.body.appendChild(wrap);
+  setTimeout(()=>wrap.remove(),7500);
+}
+function useBirthdayCheers(todayList){
+  const year=new Date().getFullYear(); const ids=todayList.map(b=>b.id).join(",");
+  const [cheers,setCheers]=useState({});
+  const load=useCallback(async()=>{ if(!supabase||!ids) return; const {data}=await supabase.from("birthday_cheers").select("birthday_id,total").eq("year",year).in("birthday_id",ids.split(",")); if(data){const m={};data.forEach(r=>m[r.birthday_id]=Number(r.total));setCheers(m);} },[ids,year]);
+  useEffect(()=>{ if(!supabase||!ids) return; load(); const ch=supabase.channel("casa-bday-cheers").on("postgres_changes",{event:"*",schema:"public",table:"birthday_cheers"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load,ids]);
+  useEffect(()=>{ if(DEMO&&ids&&!Object.keys(cheers).length){const m={};ids.split(",").forEach((id,i)=>m[id]=12+i*5);setCheers(m);} },[ids]);
+  const pending=useRef({}); const timer=useRef({});
+  const cheer=id=>{ setCheers(c=>({...c,[id]:(c[id]||0)+1})); if(!supabase) return;
+    pending.current[id]=(pending.current[id]||0)+1; clearTimeout(timer.current[id]);
+    timer.current[id]=setTimeout(async()=>{ const n=Math.min(pending.current[id],20); pending.current[id]-=n; await supabase.rpc("cheer_birthday",{target:id,n}); },700); };
+  return {cheers,cheer};
+}
+let _actx=null;
+const audioCtx=()=>{ try{ if(!_actx){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null; _actx=new AC(); } if(_actx.state==="suspended") _actx.resume(); return _actx; }catch{ return null; } };
+function playPop(){ const a=audioCtx(); if(!a) return; const t=a.currentTime; const o=a.createOscillator(), g=a.createGain(); o.type="triangle"; o.frequency.setValueAtTime(900,t); o.frequency.exponentialRampToValueAtTime(180,t+.12); g.gain.setValueAtTime(.25,t); g.gain.exponentialRampToValueAtTime(.001,t+.15); o.connect(g).connect(a.destination); o.start(t); o.stop(t+.16); }
+// "Happy Birthday to You" (domain publik)
+const HBD=[[67,.75],[67,.25],[69,1],[67,1],[72,1],[71,2],[67,.75],[67,.25],[69,1],[67,1],[74,1],[72,2],[67,.75],[67,.25],[79,1],[76,1],[72,1],[71,1],[69,2],[77,.75],[77,.25],[76,1],[72,1],[74,1],[72,2.5]];
+function playHappyBirthday(onEnd){
+  const a=audioCtx(); if(!a){onEnd?.();return ()=>{};} const beat=.42; let t=a.currentTime+.08; const nodes=[];
+  const master=a.createGain(); master.gain.value=.22; master.connect(a.destination);
+  HBD.forEach(([m,d])=>{ const f=440*Math.pow(2,(m-69)/12); const o=a.createOscillator(), o2=a.createOscillator(), g=a.createGain(); o.type="triangle"; o2.type="sine"; o.frequency.value=f; o2.frequency.value=f*2; const dur=d*beat;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.9,t+.02); g.gain.exponentialRampToValueAtTime(.25,t+Math.min(.25,dur*.6)); g.gain.exponentialRampToValueAtTime(.001,t+dur*.98);
+    const g2=a.createGain(); g2.gain.value=.15; o.connect(g); o2.connect(g2).connect(g); g.connect(master); o.start(t); o2.start(t); o.stop(t+dur); o2.stop(t+dur); nodes.push(o,o2); t+=dur; });
+  const id=setTimeout(()=>onEnd?.(),(t-a.currentTime)*1000);
+  return ()=>{ clearTimeout(id); try{ master.gain.setTargetAtTime(0,a.currentTime,.05); nodes.forEach(n=>{try{n.stop(a.currentTime+.1);}catch{}}); }catch{} onEnd?.(); };
+}
+function useMicBlow(onBlow){
+  const [state,setState]=useState("idle"); const ref=useRef({});
+  const stop=useCallback(()=>{ const r=ref.current; cancelAnimationFrame(r.raf); r.stream?.getTracks().forEach(t=>t.stop()); ref.current={}; setState("idle"); },[]);
+  useEffect(()=>stop,[stop]);
+  const start=async()=>{
+    if(state==="listening"){stop();return;}
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false}});
+      const a=audioCtx(); const src=a.createMediaStreamSource(stream); const an=a.createAnalyser(); an.fftSize=512; src.connect(an);
+      const buf=new Uint8Array(an.fftSize); let loud=0; ref.current={stream}; setState("listening");
+      const tick=()=>{ an.getByteTimeDomainData(buf); let sum=0; for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128; sum+=v*v;} const rms=Math.sqrt(sum/buf.length);
+        loud = rms>.18 ? loud+1 : Math.max(0,loud-1);
+        if(loud>8){ stop(); onBlow(); return; }
+        ref.current.raf=requestAnimationFrame(tick); };
+      tick();
+    }catch{ setState("denied"); setTimeout(()=>setState("idle"),3000); }
+  };
+  return {state,start};
+}
+const GIFTS=[
+  "Makasih udah jadi bagian dari Casa. Tanpa kamu, voice nggak bakal serame ini.",
+  "Semoga tahun ini lebih banyak hal baik yang datang tanpa harus dikejar.",
+  "Kamu nggak harus selalu kuat. Casa selalu ada buat kamu.",
+  "Semoga semua yang lagi kamu usahain pelan-pelan ketemu jalannya.",
+  "Tetap jadi kamu yang sekarang. Itu udah cukup banget.",
+  "Semoga hari ini kamu dikelilingi orang-orang yang sayang sama kamu.",
+  "Umur nambah, mabar tetap jalan. Selamat ulang tahun!",
+  "Semoga sehat terus, rezekinya lancar, dan tidurnya cukup.",
+  "Satu tahun lagi buat bikin cerita bareng. Kita tunggu yang seru-seru.",
+  "Jangan lupa istirahat. Kamu juga pantas dirayain, bukan cuma ngerayain orang lain.",
+  "Semoga hal-hal kecil hari ini bikin kamu senyum.",
+  "Kamu salah satu alasan Casa terasa kayak rumah.",
+  "Semoga tahun ini kamu lebih sayang sama diri sendiri.",
+  "Selamat bertambah umur. Semoga makin dewasa, tapi jangan berhenti receh."
+];
+function GiftBox({name,notes=[]}){
+  const [stage,setStage]=useState("closed"); const [cur,setCur]=useState(null); const order=useRef([]); const pos=useRef(0); const seenDef=useRef([]);
+  useEffect(()=>{ const ids=notes.map(n=>n.id); const fresh=ids.filter(id=>!order.current.includes(id)).sort(()=>Math.random()-.5); order.current=[...order.current,...fresh]; },[notes.map(n=>n.id).join(",")]);
+  const nextItem=()=>{ if(pos.current<order.current.length){ const id=order.current[pos.current]; pos.current+=1; const n=notes.find(x=>x.id===id); if(n) return {from:n.author||"anonim",body:n.body,idx:pos.current,real:true}; }
+    let pool=GIFTS.map((_,i)=>i).filter(i=>!seenDef.current.includes(i)); if(!pool.length){seenDef.current=[];pool=GIFTS.map((_,i)=>i);} const i=pool[Math.floor(Math.random()*pool.length)]; seenDef.current.push(i); return {from:"Casa 🐧",body:GIFTS[i],real:false}; };
+  const open=()=>{ if(stage==="opening") return; setStage("opening"); playPop(); setTimeout(()=>{ setCur({...nextItem(),k:Date.now()}); setStage("open"); celebrate(.4); },stage==="open"?450:900); };
+  const left=Math.max(0,order.current.length-pos.current);
+  return <div className={`gift gift-${stage}`}>
+    <button type="button" className="gift-box" onClick={open} aria-label="Buka kado pesan"><span className="gift-lid"><i/></span><span className="gift-body"><i/></span>{notes.length>0&&stage!=="open"&&<span className="gift-badge">{notes.length}</span>}</button>
+    <div className="gift-text" aria-live="polite">{stage==="open"&&cur?<><small className="gift-to">💌 dari {cur.from} buat {name}</small><p className="gift-msg" key={cur.k}>“{cur.body}”</p><button type="button" className="text-link" onClick={open}>{left>0?`Buka pesan berikutnya (${left} lagi)`:"Buka pesan lain"} <RefreshCw size={13}/></button></>:<><b>{stage==="opening"?"Lagi dibuka…":notes.length?`Ada ${notes.length} pesan buat ${name}`:"Ada kado pesan"}</b><small>{notes.length?"Dari anak-anak Casa. Ketuk kotaknya buat buka satu per satu.":"Ketuk kotaknya. Isinya pesan dari Casa."}</small></>}</div>
+  </div>;
+}
+function BirthdayCake({lit,onBlow}){
+  return <button type="button" className={`cake${lit?"":" out"}`} onClick={onBlow} aria-label={lit?"Tiup lilinnya":"Nyalakan lagi lilinnya"}>
+    <span className="candles">{[0,1,2].map(k=><span key={k} className="candle" style={{"--k":k}}><i className="flame"/><i className="smoke"/></span>)}</span>
+    <span className="tier top"><i/></span><span className="tier bottom"><i/></span><span className="plate"/>
+  </button>;
+}
+function BirthdayCelebration({list,big=false,onOpen,notes=[]}){
+  const today=list.filter(b=>nextBday(b).days===0);
+  const {cheers,cheer}=useBirthdayCheers(today);
+  const [lit,setLit]=useState(true); const [singing,setSinging]=useState(false); const stopSong=useRef(null);
+  const [sound,setSound]=useState(()=>{try{return localStorage.getItem("casa-bday-sound")!=="0";}catch{return true;}});
+  useEffect(()=>{try{localStorage.setItem("casa-bday-sound",sound?"1":"0");}catch{}},[sound]);
+  useEffect(()=>()=>stopSong.current?.(),[]);
+  useEffect(()=>{ if(!today.length) return; const key=`casa-bday-party-${todayKey()}`; try{ if(sessionStorage.getItem(key)) return; sessionStorage.setItem(key,"1"); }catch{} const t=setTimeout(()=>celebrate(.6),900); return()=>clearTimeout(t); },[today.length]);
+  const blowOut=()=>{ setLit(false); celebrate(1.3); today.forEach(b=>cheer(b.id)); if(sound){ stopSong.current?.(); setSinging(true); stopSong.current=playHappyBirthday(()=>setSinging(false)); } };
+  const mic=useMicBlow(()=>{ if(lit) blowOut(); });
+  if(!today.length) return null;
+  const names=today.map(b=>b.name).join(", ").replace(/, ([^,]*)$/," & $1");
+  const total=today.reduce((n,b)=>n+(cheers[b.id]||0),0);
+  const tapCake=()=>{ if(lit) blowOut(); else { stopSong.current?.(); setLit(true); } };
+  const party=()=>{ celebrate(.8); playPop(); today.forEach(b=>cheer(b.id)); };
+  const sing=()=>{ if(singing){ stopSong.current?.(); return; } setSinging(true); stopSong.current=playHappyBirthday(()=>setSinging(false)); };
+  return <div className={`bday-party glass${big?" big":""}${singing?" singing":""}`}>
+    <span className="bunting" aria-hidden="true">{Array.from({length:14},(_,k)=><i key={k} style={{"--k":k}}/>)}</span>
+    <div className="bp-stage">
+      <BirthdayCake lit={lit} onBlow={tapCake}/>
+      {singing&&<span className="notes" aria-hidden="true">{["♪","♫","♪","♬"].map((n,k)=><i key={k} style={{"--k":k}}>{n}</i>)}</span>}
+    </div>
+    <div className="bp-body">
+      <span className="eyebrow">Hari ini ulang tahun</span>
+      <h3>{names} <span className="hb-wave" aria-hidden="true">🎂</span></h3>
+      <p>{lit?(mic.state==="listening"?"Tiup ke mic HP kamu sekarang… 🌬️":"Ketuk kuenya atau tiup lewat mic buat matiin lilin 🕯️"):"Yeay! Lilinnya udah ditiup 🎉 Ketuk kuenya buat nyalain lagi."}</p>
+      <div className="bp-actions">
+        <button type="button" className="button primary" onClick={party}>🎉 Rayain</button>
+        {lit&&<button type="button" className={`chip-btn${mic.state==="listening"?" on":""}`} onClick={mic.start}>{mic.state==="listening"?"🎙️ Lagi dengerin… (stop)":mic.state==="denied"?"Mic nggak diizinkan":"🎤 Tiup pakai mic"}</button>}
+        <button type="button" className={`chip-btn${singing?" on":""}`} onClick={sing}>{singing?"⏹ Stop lagu":"🎵 Nyanyiin"}</button>
+        <button type="button" className="chip-btn icon" onClick={()=>setSound(v=>!v)} aria-label={sound?"Matikan suara":"Nyalakan suara"} title={sound?"Suara nyala":"Suara mati"}>{sound?"🔊":"🔇"}</button>
+      </div>
+      <small className="bp-count"><b key={total}>{total.toLocaleString("id-ID")}</b> kali dirayain hari ini</small>
+      {onOpen&&<button type="button" className="text-link" onClick={onOpen}>Buka kado & lihat semua ultah <ArrowRight size={14}/></button>}
+    </div>
+    {big&&<GiftBox name={today.map(b=>b.name).join(" & ")} notes={notes}/>}
+  </div>;
+}
+function BirthdayBanner({list,onOpen}){
+  const isToday=list.some(b=>nextBday(b).days===0);
+  if(isToday) return <BirthdayCelebration list={list} onOpen={onOpen}/>;
+  const soon=list.map(b=>({...b,...nextBday(b)})).filter(b=>b.days>0&&b.days<=7).sort((a,b)=>a.days-b.days);
+  if(!soon.length) return null;
+  const b=soon[0];
+  return <button type="button" className="bday-banner glass soon" onClick={onOpen}><span className="bday-cake" aria-hidden="true">🎈</span><div><span className="eyebrow">Sebentar lagi</span><h3>{b.name} ulang tahun {b.days===1?"besok":`${b.days} hari lagi`}</h3><p>{b.date.getDate()} {BULAN[b.date.getMonth()]}{soon.length>1?` · ${soon.length-1} lainnya minggu ini`:""}</p></div><ChevronRight size={18}/></button>;
+}
+const DEMO_NOTES=["Selamat ulang tahun! Makasih udah selalu bikin voice rame 🐧","HBD! Semoga tahun ini lebih banyak ketawanya","Happy birthday, jangan lupa traktir mabar wkwk","Semoga sehat terus dan semua rencananya lancar ♡"];
+function useBirthdayNotes(birthdays,notify){
+  const [counts,setCounts]=useState({}); const [notes,setNotes]=useState([]);
+  const todayIds=useMemo(()=>birthdays.filter(b=>nextBday(b).days===0).map(b=>b.id),[birthdays]);
+  const year=new Date().getFullYear();
+  const load=useCallback(async()=>{
+    if(DEMO){ return; }
+    if(!supabase) return;
+    const {data:c}=await supabase.rpc("birthday_note_counts"); if(c){const m={};c.forEach(r=>m[`${r.birthday_id}-${r.year}`]=Number(r.total));setCounts(m);}
+    if(todayIds.length){ const {data}=await supabase.from("birthday_notes").select("*").in("birthday_id",todayIds).eq("year",year).order("created_at"); if(data) setNotes(data); } else setNotes([]);
+  },[todayIds.join(","),year]);
+  useEffect(()=>{ load(); if(!supabase) return; const ch=supabase.channel("casa-bday-notes").on("postgres_changes",{event:"*",schema:"public",table:"birthday_notes"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  useEffect(()=>{ if(!DEMO||!todayIds.length||notes.length) return; const seed=DEMO_NOTES.map((body,i)=>({id:`dn${i}`,birthday_id:todayIds[0],year,body,author:i===1?"Contoh Bebek":null,created_at:new Date().toISOString()})); setNotes(seed); setCounts(c=>({...c,[`${todayIds[0]}-${year}`]:seed.length})); },[todayIds.join(",")]);
+  const add=async(b,body,author)=>{
+    const text=body.trim(); if(!text) return false; const name=(author||"").trim().slice(0,40)||null;
+    const y=nextBday(b).date.getFullYear(); const key=`${b.id}-${y}`;
+    try{const last=Number(localStorage.getItem("casa-bday-note")||0); if(Date.now()-last<20000){notify("Tunggu sebentar sebelum kirim lagi ya.");return false;}}catch{}
+    if(DEMO||!supabase){ setCounts(c=>({...c,[key]:(c[key]||0)+1})); if(nextBday(b).days===0) setNotes(n=>[...n,{id:`l${Date.now()}`,birthday_id:b.id,year:y,body:text,author:name,created_at:new Date().toISOString()}]); }
+    else { const {error}=await supabase.from("birthday_notes").insert({birthday_id:b.id,year:y,body:text,author:name}); if(error){notify(/birthday_notes/.test(error.message)?"Kotak pesan belum aktif. Admin perlu menjalankan add_birthdays.sql versi baru.":"Pesan belum terkirim: "+error.message);return false;} load(); }
+    try{localStorage.setItem("casa-bday-note",String(Date.now()));}catch{}
+    return true;
+  };
+  const countFor=b=>counts[`${b.id}-${nextBday(b).date.getFullYear()}`]||0;
+  return {notes,add,countFor};
+}
+function BirthdayNoteForm({list,onSend,countFor}){
+  const sorted=useMemo(()=>list.map(b=>({...b,...nextBday(b)})).sort((a,b)=>a.days-b.days),[list]);
+  const [to,setTo]=useState(""); const [text,setText]=useState(""); const [busy,setBusy]=useState(false); const [done,setDone]=useState("");
+  const [named,setNamed]=useState(()=>{try{return localStorage.getItem("casa-comment-named")==="1";}catch{return false;}});
+  const [name,setName]=useState(()=>{try{return localStorage.getItem("casa-comment-name")||"";}catch{return "";}});
+  useEffect(()=>{try{localStorage.setItem("casa-comment-named",named?"1":"0");localStorage.setItem("casa-comment-name",name);}catch{}},[named,name]);
+  useEffect(()=>{ if(!to&&sorted[0]) setTo(sorted[0].id); },[sorted.length]);
+  const target=sorted.find(b=>b.id===to);
+  const submit=async e=>{e.preventDefault(); if(!target||busy) return; setBusy(true); const ok=await onSend(target,text,named?name:""); setBusy(false); if(ok){ setText(""); setDone(target.days===0?`Terkirim! Pesanmu udah bisa dibuka ${target.name} sekarang 🎁`:`Terkirim! Pesanmu disimpan dan baru kebuka pas ulang tahun ${target.name} (${target.date.getDate()} ${BULAN[target.date.getMonth()]}).`); setTimeout(()=>setDone(""),6000);} };
+  if(!sorted.length) return null;
+  return <form className="note-box glass" onSubmit={submit}>
+    <div className="bday-req-head"><span className="bday-cake" aria-hidden="true">💌</span><div><h3>Titip pesan ulang tahun</h3><p>Pilih orangnya, tulis pesanmu. Pesannya dirahasiakan dan baru kebuka di hari ulang tahunnya, di dalam kado.</p></div></div>
+    <label className="nb-to"><span>Buat</span><select value={to} onChange={e=>setTo(e.target.value)} aria-label="Penerima pesan">{sorted.map(b=><option key={b.id} value={b.id}>{b.name} · {b.days===0?"hari ini 🎂":`${b.date.getDate()} ${BULAN[b.date.getMonth()].slice(0,3)} (${b.days} hari lagi)`}</option>)}</select></label>
+    {target&&<small className="nb-count">{countFor(target)?`💌 ${countFor(target)} pesan udah nunggu buat ${target.name}`:`Belum ada pesan buat ${target.name}. Jadi yang pertama, yuk.`}</small>}
+    <textarea value={text} onChange={e=>setText(e.target.value)} maxLength={400} placeholder={target?`Tulis pesan buat ${target.name}…`:"Tulis pesan…"} aria-label="Isi pesan" required/>
+    <div className="wc-who" role="radiogroup" aria-label="Kirim sebagai"><button type="button" role="radio" aria-checked={!named} className={!named?"on":""} onClick={()=>setNamed(false)}>🙈 Anonim</button><button type="button" role="radio" aria-checked={named} className={named?"on":""} onClick={()=>setNamed(true)}>✍️ Pakai nama</button>{named&&<input className="wc-name" value={name} onChange={e=>setName(e.target.value)} maxLength={40} placeholder="Nama kamu" aria-label="Nama kamu"/>}</div>
+    <div className="nb-foot"><small>{text.length}/400</small><button className="button primary" disabled={busy||!text.trim()||(named&&!name.trim())}><Send size={15}/> Titip pesan</button></div>
+    {done&&<p className="nb-done" role="status">{done}</p>}
+  </form>;
+}
+function BirthdayRequestForm({onSubmit}){
+  const [name,setName]=useState(""); const [day,setDay]=useState(""); const [month,setMonth]=useState(""); const [busy,setBusy]=useState(false); const [sent,setSent]=useState(false);
+  const submit=async e=>{e.preventDefault(); if(busy) return; setBusy(true); const ok=await onSubmit({name:name.trim(),day:Number(day),month:Number(month)}); setBusy(false); if(ok){setSent(true);setName("");setDay("");setMonth("");}};
+  if(sent) return <div className="bday-req glass sent"><span className="bday-cake" aria-hidden="true">💌</span><div><h3>Makasih, udah terkirim!</h3><p>Admin bakal cek dulu. Kalau sudah dicek, namamu muncul di daftar.</p><button type="button" className="text-link" onClick={()=>setSent(false)}>Kirim punya orang lain <ArrowRight size={14}/></button></div></div>;
+  return <form className="bday-req glass" onSubmit={submit}>
+    <div className="bday-req-head"><span className="bday-cake" aria-hidden="true">🎈</span><div><h3>Ultahmu belum ada?</h3><p>Kirim nama dan tanggal lahirmu di sini. Admin cek dulu sebelum masuk daftar.</p></div></div>
+    <div className="bday-req-fields">
+      <input value={name} onChange={e=>setName(e.target.value)} maxLength={40} placeholder="Nama panggilan di Casa" aria-label="Nama" required/>
+      <select value={day} onChange={e=>setDay(e.target.value)} required aria-label="Tanggal"><option value="">Tgl</option>{Array.from({length:31},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select>
+      <select value={month} onChange={e=>setMonth(e.target.value)} required aria-label="Bulan"><option value="">Bulan</option>{BULAN.map((b,i)=><option key={b} value={i+1}>{b}</option>)}</select>
+      <button className="button primary" disabled={busy||!name.trim()||!day||!month}><Send size={15}/> Kirim</button>
+    </div>
+    <small className="subtle">Cukup tanggal dan bulan, tahun lahir nggak perlu.</small>
+  </form>;
+}
+function BirthdayPage({list,onRequest,notesApi}){
+  const now=new Date(); const curMonth=now.getMonth()+1;
+  const withNext=list.map(b=>({...b,...nextBday(b)})).sort((a,b)=>a.days-b.days);
+  const today=withNext.filter(b=>b.days===0); const upcoming=withNext.filter(b=>b.days>0);
+  const next=upcoming[0];
+  const byMonth=Array.from({length:12},(_,i)=>list.filter(b=>b.month===i+1).sort((a,b)=>a.day-b.day));
+  const order=Array.from({length:12},(_,i)=>((curMonth-1+i)%12)+1);
+  return <>
+    <PageTitle eyebrow="CASA BIRTHDAYS" title="Birthdays 🎂" subtitle="Biar nggak ada yang kelewat dirayain."/>
+    {today.length>0&&<BirthdayCelebration list={list} big notes={notesApi.notes}/>}
+    <div className="bday-top">
+      {next&&<div className="bday-hero glass"><span className="eyebrow">Berikutnya</span><h2>{next.name}</h2><p className="bday-when"><b>{next.days===1?"Besok":`${next.days} hari lagi`}</b> · {next.date.getDate()} {BULAN[next.date.getMonth()]}</p>{upcoming.length>1&&<ul className="bday-next">{upcoming.slice(1,4).map(b=><li key={b.id}><span>{b.name}</span><small>{b.date.getDate()} {BULAN[b.date.getMonth()].slice(0,3)} · {b.days} hari</small></li>)}</ul>}</div>}
+      {!list.length&&<div className="bday-hero glass"><span className="bday-cake big" aria-hidden="true">🎈</span><h2>Belum ada data</h2><p>Tanggal ulang tahun anak Casa belum dimasukkan.</p></div>}
+    </div>
+    <div className="bday-months">{order.map(m=><div key={m} className={`bday-month glass${m===curMonth?" now":""}`}><div className="bm-head"><b>{BULAN[m-1]}</b>{m===curMonth&&<small>bulan ini</small>}</div>{byMonth[m-1].length?<ul>{byMonth[m-1].map(b=>{const d=nextBday(b).days;return <li key={b.id} className={d===0?"is-today":""}><span className="bm-day">{b.day}</span><span className="bm-name">{b.name}</span>{notesApi.countFor(b)>0&&<span className="bm-notes" title="pesan yang nunggu dibuka">💌{notesApi.countFor(b)}</span>}{d===0&&<span aria-label="hari ini">🎂</span>}</li>;})}</ul>:<p className="bm-empty">—</p>}</div>)}</div>
+    <BirthdayNoteForm list={list} onSend={notesApi.add} countFor={notesApi.countFor}/>
+    <BirthdayRequestForm onSubmit={onRequest}/>
+  </>;
+}
+function CalendarView({events,timeline,birthdays=[]}){
+  const today=new Date(); const todayKey=ymd(today);
+  const [month,setMonth]=useState(()=>new Date(today.getFullYear(),today.getMonth(),1));
+  const [picked,setPicked]=useState(todayKey);
+  const start=new Date(`${SERVER_START}T00:00:00`);
+  const itemsFor=useMemo(()=>{
+    const map={};
+    const add=(key,item)=>{(map[key]=map[key]||[]).push(item);};
+    events.forEach(e=>add(e.event_date,{kind:"event",title:e.title,sub:e.schedule||e.description}));
+    timeline.forEach(t=>add(t.event_date,{kind:"milestone",title:t.title,sub:t.description}));
+    for(let y=start.getFullYear()+1;y<=today.getFullYear()+2;y++) add(ymd(new Date(y,start.getMonth(),start.getDate())),{kind:"anniv",title:`Hari jadi ke-${y-start.getFullYear()}`,sub:"Hari jadi kita ♡"});
+    for(let y=today.getFullYear()-1;y<=today.getFullYear()+2;y++) birthdays.forEach(b=>add(ymd(bdayIn(b,y)),{kind:"bday",title:`Ulang tahun ${b.name} 🎂`,sub:"Ayo rayain bareng 🎉"}));
+    return map;
+  },[events,timeline,birthdays]);
+  const first=(month.getDay()+6)%7; const days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
+  const cells=[...Array(first).fill(null),...Array.from({length:days},(_,i)=>new Date(month.getFullYear(),month.getMonth(),i+1))];
+  while(cells.length%7) cells.push(null);
+  const shift=n=>setMonth(m=>new Date(m.getFullYear(),m.getMonth()+n,1));
+  const monthItems=Object.entries(itemsFor).filter(([k])=>k.startsWith(ymd(month).slice(0,7))).sort(([a],[b])=>a.localeCompare(b));
+  const pickedItems=itemsFor[picked]||[];
+  const label=month.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+  return <div className="cal-wrap">
+    <div className="cal">
+      <div className="cal-head">
+        <button type="button" className="cal-nav" onClick={()=>shift(-1)} aria-label="Bulan sebelumnya"><ChevronRight size={18} style={{transform:"rotate(180deg)"}}/></button>
+        <b key={label} className="cal-title">{label}</b>
+        <button type="button" className="cal-nav" onClick={()=>shift(1)} aria-label="Bulan berikutnya"><ChevronRight size={18}/></button>
+      </div>
+      <div className="cal-grid cal-dow">{HARI.map(h=><span key={h}>{h}</span>)}</div>
+      <div className="cal-grid" key={ymd(month)}>{cells.map((d,i)=>{ if(!d) return <span key={i} className="cal-empty"/>; const k=ymd(d); const its=itemsFor[k]||[];
+        return <button type="button" key={k} className={`cal-day${k===todayKey?" today":""}${k===picked?" picked":""}${its.length?" has":""}${its.some(x=>x.kind==="anniv")?" anniv":""}`} onClick={()=>setPicked(k)} aria-label={`${d.getDate()} ${label}${its.length?`, ${its.length} kegiatan`:""}`}>
+          <span>{d.getDate()}</span>{its.length>0&&<em className="cal-dots">{its.slice(0,3).map((x,n)=><i key={n} className={`dot-${x.kind}`}/>)}</em>}
+        </button>;})}</div>
+      <div className="cal-legend"><span><i className="dot-event"/>Event</span><span><i className="dot-milestone"/>Momen</span><span><i className="dot-anniv"/>Hari jadi</span><span><i className="dot-bday"/>Ultah</span>{(month.getMonth()!==today.getMonth()||month.getFullYear()!==today.getFullYear())&&<button type="button" className="chip" onClick={()=>{setMonth(new Date(today.getFullYear(),today.getMonth(),1));setPicked(todayKey);}}>Hari ini</button>}</div>
+    </div>
+    <aside className="cal-side">
+      <div className="cal-picked" key={picked}>
+        <small>{new Date(`${picked}T00:00:00`).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</small>
+        {pickedItems.length? pickedItems.map((x,n)=><div key={n} className={`cal-item item-${x.kind}`}><b>{x.title}</b>{x.sub&&<span>{x.sub}</span>}</div>) : <p className="subtle">Tidak ada kegiatan di tanggal ini.</p>}
+      </div>
+      <div className="cal-month">
+        <h4>Bulan ini</h4>
+        {monthItems.length? monthItems.map(([k,its])=>its.map((x,n)=><button type="button" key={k+n} className="cal-row" onClick={()=>setPicked(k)}><span className="cal-row-date">{Number(k.slice(8))}</span><span><b>{x.title}</b><small className={`kind-${x.kind}`}>{x.kind==="event"?"Event":x.kind==="anniv"?"Hari jadi":x.kind==="bday"?"Ultah":"Momen"}</small></span></button>)) : <p className="subtle">Belum ada agenda di bulan ini.</p>}
+      </div>
+    </aside>
+  </div>;
+}
+
+// ── Kotak Saran ──
+const SUGGEST_CATS=[
+  ["fitur","Fitur baru",Sparkles,"Halaman atau fitur yang belum ada","Contoh: tambahin halaman playlist karaoke…"],
+  ["tampilan","Tampilan",Palette,"Warna, tata letak, animasi","Contoh: tombolnya kekecilan di HP…"],
+  ["bug","Ada yang error",Bug,"Sesuatu yang nggak jalan","Contoh: video di halaman archive nggak mau keputer…"],
+  ["lainnya","Lainnya",Lightbulb,"Apa pun di luar itu","Tulis apa aja yang kepikiran…"]
+];
+const SUGGEST_IDEAS={
+  fitur:["Playlist karaoke","Galeri meme","Jadwal mabar","Profil warga"],
+  tampilan:["Mode gelap","Huruf lebih besar","Lebih banyak warna"],
+  bug:["Di HP","Di laptop","Saat upload"],
+  lainnya:["Makasih adminnn","Semangat terus"]
+};
+
+// ── Future Letters ──
+function CapsuleCountdown({target}){
+  const now=useNow(); const diff=Math.max(0,target.getTime()-now);
+  const d=Math.floor(diff/86400000),h=Math.floor(diff/3600000)%24,m=Math.floor(diff/60000)%60,sec=Math.floor(diff/1000)%60;
+  return <div className="clock capsule-clock">{[["hari",d,1],["jam",h,2],["menit",m,2],["detik",sec,2]].map(([l,v,p])=><div className="clock-unit" key={l}><Digits value={v} pad={p}/><small>{l}</small></div>)}</div>;
+}
+
+function CountUp({value}){
+  const [n,setN]=useState(0);
+  useEffect(()=>{let raf,start;const dur=1100;const tick=t=>{if(!start)start=t;const p=Math.min(1,(t-start)/dur);setN(Math.round(value*(1-Math.pow(1-p,3))));if(p<1)raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf);},[value]);
+  return <>{n.toLocaleString("id-ID")}</>;
+}
+
+// ── Video dari link: YouTube atau X (Twitter) ──
+function parseVideoLink(raw){
+  const text=(raw||"").trim(); if(!text) return null;
+  let u; try{u=new URL(/^https?:\/\//i.test(text)?text:`https://${text}`);}catch{return null;}
+  const host=u.hostname.replace(/^www\.|^m\.|^mobile\./,"");
+  const ytId=(id)=>/^[\w-]{11}$/.test(id||"")?id:null;
+  if(host==="youtu.be"){const id=ytId(u.pathname.split("/")[1]);if(id)return{source:"youtube",id,url:`https://www.youtube.com/watch?v=${id}`};}
+  if(host==="youtube.com"||host==="music.youtube.com"){
+    const parts=u.pathname.split("/").filter(Boolean);
+    const id=ytId(u.searchParams.get("v"))||(["shorts","embed","live","v"].includes(parts[0])?ytId(parts[1]):null);
+    if(id) return {source:"youtube",id,url:`https://www.youtube.com/watch?v=${id}`};
+  }
+  if(host==="x.com"||host==="twitter.com"){
+    const m=u.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/status(?:es)?\/(\d+)/);
+    if(m) return {source:"x",id:m[2],url:`https://twitter.com/${m[1]}/status/${m[2]}`};
+  }
+  return null;
+}
+let xScriptPromise=null;
+function loadXScript(){
+  if(window.twttr?.widgets) return Promise.resolve(window.twttr);
+  if(!xScriptPromise) xScriptPromise=new Promise((resolve,reject)=>{const sc=document.createElement("script");sc.src="https://platform.twitter.com/widgets.js";sc.async=true;sc.onload=()=>resolve(window.twttr);sc.onerror=reject;document.body.appendChild(sc);});
+  return xScriptPromise;
+}
+function XEmbed({url,title}){
+  const ref=useRef(null); const [state,setState]=useState("loading");
+  useEffect(()=>{
+    let alive=true; setState("loading");
+    const timer=setTimeout(()=>{if(alive)setState(s=>s==="loading"?"failed":s);},8000);
+    loadXScript().then(tw=>tw?.widgets?.load(ref.current)).then(()=>{if(alive&&ref.current?.querySelector("iframe"))setState("ready");}).catch(()=>alive&&setState("failed"));
+    return()=>{alive=false;clearTimeout(timer);};
+  },[url]);
+  return <div className={`x-embed ${state}`}>
+    {state!=="failed"&&<div ref={ref} className="x-holder"><blockquote className="twitter-tweet" data-dnt="true" data-conversation="none" data-theme="light" data-align="center"><a href={url}>{title||"Video"}</a></blockquote></div>}
+    {state!=="ready"&&<a className={`video-facade x ${state}`} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Tonton ${title||"video"} di X`}>
+      <span className="facade-glow"/>
+      <span className="play-ring">{state==="loading"?<span className="spinner light"/>:<Play size={26} fill="currentColor"/>}</span>
+      <span className="facade-text"><b>{state==="loading"?"Memuat video…":"Tonton di X"}</b><small>{state==="loading"?"Sebentar ya ♡":"Videonya tersimpan di postingan X · ketuk untuk membuka"}</small></span>
+      <span className="facade-badge"><ExternalLink size={12}/> x.com</span>
+    </a>}
+  </div>;
+}
+function YouTubeEmbed({id,title}){
+  const [play,setPlay]=useState(false); const [thumbOk,setThumbOk]=useState(true);
+  if(play) return <div className="yt-embed"><iframe src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`} title={title||"Video YouTube"} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/></div>;
+  return <button type="button" className="video-facade yt" onClick={()=>setPlay(true)} aria-label={`Putar ${title||"video"}`}>
+    {thumbOk&&<img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" onError={()=>setThumbOk(false)}/>}
+    <span className="facade-glow"/>
+    <span className="play-ring"><Play size={26} fill="currentColor"/></span>
+    {!thumbOk&&<span className="facade-text"><b>Putar video</b><small>dari YouTube</small></span>}
+    <span className="facade-badge"><Play size={11} fill="currentColor"/> YouTube</span>
+  </button>;
+}
+function VideoPlayer({video}){
+  const link = video.source && video.source!=="file" ? parseVideoLink(video.video_url) : null;
+  if(link?.source==="youtube") return <YouTubeEmbed id={link.id} title={video.title}/>;
+  if(link?.source==="x") return <XEmbed url={link.url} title={video.title}/>;
+  return <video src={video.video_url} controls preload="metadata" playsInline/>;
+}
+
+function daysBetween(a,b){ return Math.max(0, Math.floor((b-a)/86400000)); }
+function dateLabel(value){ return value ? new Date(value).toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}) : ""; }
+function nextAnniversary(){
+  const start = new Date(`${SERVER_START}T00:00:00`);
+  const now = new Date();
+  let year = now.getFullYear();
+  let next = new Date(year, start.getMonth(), start.getDate());
+  if (next < new Date(now.getFullYear(),now.getMonth(),now.getDate())) next = new Date(year+1,start.getMonth(),start.getDate());
+  return next;
+}
+
+function App(){
+  const [page,setPage] = useState("home");
+  const [mobileOpen,setMobileOpen] = useState(false);
+  const [wishes,setWishes] = useState([]);
+  const [memories,setMemories] = useState(seedMemories);
+  const [videos,setVideos] = useState([]);
+  const [events,setEvents] = useState(DEMO ? [
+    {id:"de1",title:"Movie night bareng",description:"Nonton film pilihan voting di voice channel.",event_date:daysAhead(5),schedule:"20.00 WITA · Voice #bioskop"},
+    {id:"de2",title:"Game tournament kecil-kecilan",description:"Main bareng, hadiahnya role spesial.",event_date:daysAgo(20).slice(0,10),schedule:""}] : []);
+  const [timeline,setTimeline] = useState([{id:"origin",title:"Casa's World dibuat",description:"Hari pertama perjalanan komunitas kita dimulai.",event_date:SERVER_START,kind:"milestone"}]);
+  const [wishText,setWishText] = useState("");
+  const [birthdays,setBirthdays] = useState(DEMO?DEMO_BDAYS:[]);
+  const bdayNames = useMemo(()=>birthdays.filter(b=>nextBday(b).days===0).map(b=>b.name),[birthdays]);
+  useEffect(()=>{ document.documentElement.classList.toggle("bday",bdayNames.length>0); },[bdayNames.length]);
+  const [capsuleStats,setCapsuleStats] = useState({sealed:0,opened:0});
+  const [openedCapsules,setOpenedCapsules] = useState([]);
+  const [capsuleText,setCapsuleText] = useState("");
+  const [justSealed,setJustSealed] = useState(false);
+  const [demoCapsules,setDemoCapsules] = useState([]);
+  const [demoPeek,setDemoPeek] = useState(false);
+  const [wishSort,setWishSort] = useState("new");
+  const [shuffleSeed,setShuffleSeed] = useState(0);
+  const [expandedWishes,setExpandedWishes] = useState({});
+  const [readingId,setReadingId] = useState(null);
+  const {night,pref:themePref,setPref:setThemePref} = useNight();
+  const mainRef = useRef(null);
+  useSmoothScroll();
+  useScrollReveal(mainRef,page);
+  const stickers = useStickers(page,birthdays);
+  const cycleTheme = () => { const next=themePref==="auto"?"night":themePref==="night"?"day":"auto"; setThemePref(next); notify(next==="auto"?"Mode otomatis: malam mulai jam 7 malam 🌗":next==="night"?"Mode malam nyala 🌙":"Mode siang nyala ☀️"); };
+  const secretTap = useEasterEgg();
+  const toggleWish = id => setReadingId(id);
+  const closeReader = useCallback(()=>setReadingId(null),[]);
+  const closeGallery = useCallback(()=>setGalleryIdx(null),[]);
+  const showWish = w => { setExpandedWishes(x=>({...x,[w.id]:true})); setTimeout(()=>document.getElementById(`wish-${w.id}`)?.scrollIntoView({behavior:"smooth",block:"center"}),60); };
+  useEffect(()=>{ if(!DEMO) return; import("./data/wishes-1000jam.json").then(m=>{
+    const seeded=(m.default||[]).map((w,i)=>({id:`form-${i}`,likes:0,...w}));
+    setWishes(cur=>[...cur,...seeded].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)));
+  }); },[]);
+  const [journeyTab,setJourneyTab] = useState("calendar");
+  const [suggestText,setSuggestText] = useState("");
+  const [suggestCat,setSuggestCat] = useState("fitur");
+  const [suggestSent,setSuggestSent] = useState(false);
+  const [suggestions,setSuggestions] = useState([]);
+  const [adminTab,setAdminTabRaw] = useState(()=>{try{return localStorage.getItem("casa-admin-tab")||"home";}catch{return "home";}});
+  const setAdminTab = t => { setAdminTabRaw(t); try{localStorage.setItem("casa-admin-tab",t);}catch{} };
+  const [bdayRequests,setBdayRequests] = useState(DEMO?[{id:"r1",name:"Contoh Natt",day:8,month:3,created_at:new Date().toISOString()}]:[]);
+  const [search,setSearch] = useState("");
+  const [toast,setToast] = useState("");
+  const [session,setSession] = useState(null);
+  const [isAdmin,setIsAdmin] = useState(false);
+  useEffect(()=>{ if(DEMO) setIsAdmin(Boolean(session)); },[session]);
+  const [email,setEmail] = useState("");
+  const [password,setPassword] = useState("");
+  const [musicOn,setMusicOn] = useState(false);
+  const [spotifyUrl,setSpotifyUrl] = useState(SPOTIFY_DEFAULT);
+  const [spotifyInput,setSpotifyInput] = useState("");
+  const [playerState,setPlayerState] = useState("closed"); // closed | open | mini
+  const playlists = parsePlaylists(spotifyUrl);
+  const [plIndex,setPlIndex] = useState(0);
+  const spotifySrc = playlists[Math.min(plIndex,playlists.length-1)]?.src || "";
+  const [logoStory,setLogoStory]=useState(""); const [logoCredit,setLogoCredit]=useState(""); const [storyInput,setStoryInput]=useState(""); const [creditInput,setCreditInput]=useState("");
+  const [gamesText,setGamesText] = useState("");
+  const [gamesInput,setGamesInput] = useState("");
+  const gamesList = gamesText.split(/[\n,]/).map(x=>x.trim()).filter(Boolean).slice(0,12);
+  const [busy,setBusy] = useState(false);
+  const [randomMemory,setRandomMemory] = useState(null);
+  const EMPTY_FORM = {title:"",description:"",date:"",category:""};
+  const [forms,setForms] = useState({});
+  const F = key => forms[key] || EMPTY_FORM;
+  const setF = (key,patch) => setForms(all=>({...all,[key]:{...(all[key]||EMPTY_FORM),...patch}}));
+  const resetF = key => setForms(all=>({...all,[key]:EMPTY_FORM}));
+  const [uploadFiles,setUploadFiles] = useState({});
+  const [memFiles,setMemFiles] = useState([]);
+  const [uploadProgress,setUploadProgress] = useState("");
+  const [galleryIdx,setGalleryIdx] = useState(null);
+  const [videoMode,setVideoMode] = useState("file");
+  const [videoLink,setVideoLink] = useState("");
+  const detectedLink = useMemo(()=>parseVideoLink(videoLink),[videoLink]);
+
+  const [toastKey,setToastKey] = useState(0);
+  const [scrolled,setScrolled] = useState(false);
+  const notify = (message) => { setToast(message); setToastKey(k=>k+1); window.clearTimeout(notify.t); notify.t = window.setTimeout(()=>setToast(""),3500); };
+  const wishComments = useWishComments(wishes,notify);
+  const stickerReacts = useStickerReacts(notify);
+  const bdayNotes = useBirthdayNotes(birthdays,notify);
+  useEffect(()=>{const onScroll=()=>setScrolled(window.scrollY>8);window.addEventListener("scroll",onScroll,{passive:true});return()=>{window.removeEventListener("scroll",onScroll);};},[]);
+  const serverDays = daysBetween(new Date(`${SERVER_START}T00:00:00`), new Date());
+  const anniversary = nextAnniversary();
+  const daysToAnniversary = daysBetween(new Date(), anniversary);
+
+  useEffect(()=>{
+    if(!supabase) return;
+    supabase.auth.getSession().then(({data})=>setSession(data.session));
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,newSession)=>setSession(newSession));
+    return ()=>subscription.unsubscribe();
+  },[]);
+
+  useEffect(()=>{
+    if(!supabase) return;
+    refreshAll();
+    const channel = supabase.channel("our-little-space-live")
+      .on("postgres_changes",{event:"*",schema:"public",table:"wishes"},loadWishes)
+      .on("postgres_changes",{event:"*",schema:"public",table:"memories"},loadMemories)
+      .on("postgres_changes",{event:"*",schema:"public",table:"videos"},loadVideos)
+      .on("postgres_changes",{event:"*",schema:"public",table:"events"},loadEvents)
+      .on("postgres_changes",{event:"*",schema:"public",table:"birthdays"},loadBirthdays)
+      .on("postgres_changes",{event:"*",schema:"public",table:"timeline"},loadTimeline)
+      .subscribe();
+    return ()=>{supabase.removeChannel(channel);};
+  },[]);
+
+  useEffect(()=>{
+    if(DEMO) return;
+    if(!supabase || !session){setIsAdmin(false);return;}
+    supabase.from("admins").select("user_id").eq("user_id",session.user.id).maybeSingle()
+      .then(({data})=>setIsAdmin(Boolean(data)));
+  },[session]);
+
+  async function refreshAll(){ await Promise.all([loadWishes(),loadMemories(),loadVideos(),loadEvents(),loadTimeline(),loadCapsules(),loadSettings(),loadBirthdays()]); }
+  async function loadSettings(){
+    const {data,error}=await supabase.from("site_settings").select("key,value");
+    if(error||!data) return;
+    const get=k=>data.find(r=>r.key===k)?.value;
+    if(get("spotify_url")) setSpotifyUrl(get("spotify_url"));
+    if(get("games")!=null) setGamesText(get("games"));
+    if(get("logo_story")) setLogoStory(get("logo_story"));
+    if(get("logo_credit")) setLogoCredit(get("logo_credit"));
+  }
+  async function saveSetting(key,value,done){
+    if(DEMO){done(value);notify("Tersimpan (demo).");return;}
+    if(!supabase||!isAdmin){notify("Pastikan login sebagai admin.");return;}
+    const {error}=await supabase.from("site_settings").upsert({key,value,updated_at:new Date().toISOString()});
+    if(error){notify(`Gagal menyimpan: ${error.message}`);return;}
+    done(value);notify("Tersimpan ♡");
+  }
+  async function saveSpotify(e){
+    e.preventDefault();
+    const url=spotifyInput.trim();
+    if(url && parsePlaylists(url).length!==url.split(/\n+/).filter(x=>x.trim()).length){notify("Ada link yang belum dikenali. Salin dari Spotify: Bagikan → Salin link.");return;}
+    if(DEMO){setSpotifyUrl(url);setSpotifyInput("");notify(url?"Playlist disimpan (demo).":"Pemutar musik dimatikan (demo).");return;}
+    if(!supabase||!isAdmin){notify("Pastikan login sebagai admin.");return;}
+    const {error}=await supabase.from("site_settings").upsert({key:"spotify_url",value:url,updated_at:new Date().toISOString()});
+    if(error){notify(`Gagal menyimpan: ${error.message}`);return;}
+    setSpotifyUrl(url);setSpotifyInput("");setPlIndex(0);notify(url?"Playlist Spotify disimpan ♡":"Pemutar musik dimatikan.");
+  }
+  async function loadCapsules(){
+    const {data}=await supabase.rpc("capsule_stats"); if(data) setCapsuleStats(data);
+    const r=await supabase.from("capsules").select("id,body,created_at,open_at").order("created_at",{ascending:true});
+    if(!r.error) setOpenedCapsules(r.data||[]);
+  }
+  async function sealCapsule(e){
+    e.preventDefault();
+    const body=capsuleText.trim(); if(!body) return;
+    if(DEMO){ setDemoCapsules(c=>[...c,{id:demoId(),body,created_at:new Date().toISOString()}]); }
+    else {
+      if(!supabase){notify("Hubungkan database terlebih dahulu.");return;}
+      const {error}=await supabase.from("capsules").insert({body});
+      if(error){notify("Surat gagal dikirim. Coba lagi.");return;}
+      loadCapsules();
+    }
+    setCapsuleText(""); setJustSealed(true); setTimeout(()=>setJustSealed(false),2600);
+    notify("Suratmu tersimpan. Nanti dibuka bareng-bareng ♡");
+  }
+  async function loadWishes(){
+    const {data,error}=await supabase.from("wishes").select("id,body,created_at,likes").eq("approved",true).order("created_at",{ascending:false}).limit(100);
+    if(error){console.error("Supabase:",error);return;}
+    setWishes(data||[]);
+  }
+  async function loadMemories(){
+    const {data,error}=await supabase.from("memories").select("*").order("created_at",{ascending:false});
+    if(!error && data) setMemories([...data].sort((a,b)=>new Date(memDate(b))-new Date(memDate(a))));
+  }
+  async function loadVideos(){
+    const {data,error}=await supabase.from("videos").select("*").order("created_at",{ascending:false});
+    if(!error) setVideos(data||[]);
+  }
+  async function loadBirthdays(){
+    const {data,error}=await supabase.from("birthdays").select("*").order("month").order("day");
+    if(!error) setBirthdays(data||[]);
+  }
+  async function loadEvents(){
+    const {data,error}=await supabase.from("events").select("*").order("event_date",{ascending:true});
+    if(!error) setEvents(data||[]);
+  }
+  async function loadTimeline(){
+    const {data,error}=await supabase.from("timeline").select("*").order("event_date",{ascending:true});
+    if(!error && data?.length) setTimeline(data);
+  }
+
+  async function submitWish(e){
+    e.preventDefault();
+    if(!wishText.trim()) return;
+    if(DEMO){setWishes(w=>[{id:demoId(),body:wishText.trim(),likes:0,created_at:new Date().toISOString()},...w]);setWishText("");notify("Wish kamu sudah dikirim secara anonim ♡");return;}
+    if(!supabase){notify("Website belum terhubung ke Supabase. Isi konfigurasi terlebih dahulu.");return;}
+    const {error}=await supabase.from("wishes").insert({body:wishText.trim()});
+    if(error){console.error("Supabase:",error);notify(`Wish gagal dikirim: ${error.message||"periksa koneksi database"}`);return;}
+    setWishText(""); notify("Wish kamu sudah dikirim secara anonim ♡"); loadWishes();
+  }
+  async function likeWish(id){
+    if(DEMO){setWishes(ws=>ws.map(w=>w.id===id?{...w,likes:(w.likes||0)+1}:w));return;}
+    if(!supabase){notify("Hubungkan database untuk mengaktifkan reaction.");return;}
+    const key=`ols-liked-${id}`;
+    if(localStorage.getItem(key)){notify("Kamu sudah memberi reaction pada wish ini.");return;}
+    const {error}=await supabase.rpc("react_to_wish",{target_wish_id:id});
+    if(error){notify("Reaction belum berhasil.");return;}
+    localStorage.setItem(key,"1"); loadWishes();
+  }
+  async function submitSuggestion(e){
+    e.preventDefault();
+    const body=suggestText.trim(); if(!body) return;
+    if(DEMO){ setSuggestions(x=>[{id:demoId(),body,category:suggestCat,created_at:new Date().toISOString()},...x]); }
+    else {
+      if(!supabase){notify("Hubungkan database terlebih dahulu.");return;}
+      const {error}=await supabase.from("suggestions").insert({body,category:suggestCat});
+      if(error){notify("Saran gagal dikirim. Coba lagi ya.");return;}
+      if(isAdmin) loadSuggestions();
+    }
+    setSuggestText(""); setSuggestSent(true);
+  }
+  async function loadBdayRequests(){
+    const {data,error}=await supabase.from("birthday_requests").select("*").order("created_at",{ascending:false}).limit(200);
+    if(!error) setBdayRequests(data||[]);
+  }
+  async function requestBirthday({name,day,month}){
+    if(!name||!day||!month){notify("Isi nama, tanggal, dan bulan dulu.");return false;}
+    if(day>new Date(2024,month,0).getDate()){notify(`${BULAN[month-1]} nggak punya tanggal ${day}.`);return false;}
+    try{const last=Number(localStorage.getItem("casa-bday-req")||0); if(Date.now()-last<60000){notify("Tunggu sebentar sebelum kirim lagi ya.");return false;}}catch{}
+    if(DEMO||!supabase){setBdayRequests(r=>[{id:demoId(),name,day,month,created_at:new Date().toISOString()},...r]);}
+    else { const {error}=await supabase.from("birthday_requests").insert({name,day,month}); if(error){notify(/birthday_requests/.test(error.message)?"Form ini belum aktif. Admin perlu menjalankan add_birthdays.sql versi baru.":"Belum terkirim: "+error.message);return false;} if(isAdmin) loadBdayRequests(); }
+    try{localStorage.setItem("casa-bday-req",String(Date.now()));}catch{}
+    return true;
+  }
+  async function reviewBdayRequest(r,approve){
+    if(DEMO){ if(approve) setBirthdays(l=>[...l,{id:demoId(),name:r.name,day:r.day,month:r.month}]); setBdayRequests(l=>l.filter(x=>x.id!==r.id)); notify(approve?`${r.name} masuk daftar ultah. (demo)`:"Kiriman ditolak. (demo)"); return; }
+    if(approve){ const {error}=await supabase.from("birthdays").insert({name:r.name,day:r.day,month:r.month}); if(error){notify("Gagal menyetujui: "+error.message);return;} }
+    else if(!confirm(`Tolak kiriman ${r.name}?`)) return;
+    const {error}=await supabase.from("birthday_requests").delete().eq("id",r.id);
+    if(error){notify("Kiriman belum bisa dihapus: "+error.message);return;}
+    setBdayRequests(l=>l.filter(x=>x.id!==r.id)); notify(approve?`${r.name} masuk daftar ultah!`:"Kiriman ditolak."); if(approve) loadBirthdays();
+  }
+  async function loadSuggestions(){
+    const {data,error}=await supabase.from("suggestions").select("*").order("created_at",{ascending:false}).limit(200);
+    if(!error) setSuggestions(data||[]);
+  }
+  async function signIn(e){
+    e.preventDefault();
+    if(DEMO){setSession({user:{id:"demo",email}});setPassword("");notify("Masuk sebagai admin (mode demo).");return;}
+    if(!supabase){notify("Isi konfigurasi Supabase terlebih dahulu.");return;}
+    const {error}=await supabase.auth.signInWithPassword({email,password});
+    if(error) notify("Login gagal. Periksa email dan password admin.");
+    else {setPassword("");notify("Berhasil login.");}
+  }
+  async function signOut(){if(DEMO){setSession(null);notify("Berhasil logout.");return;}await supabase.auth.signOut();notify("Berhasil logout.");}
+  async function uploadAsset(e,kind){
+    e.preventDefault();
+    const form=F(kind), formEl=e.target;
+    const files=kind==="memory"?(memFiles||[]):(uploadFiles[kind]?[uploadFiles[kind]]:[]);
+    if(!files.length){notify(kind==="memory"?"Pilih minimal satu foto dulu.":"Pilih file dulu.");return;}
+    const takenAt=kind==="memory"?todayISO():null;
+    if(DEMO){
+      const base={id:demoId(),title:form.title||`Foto ${dateLabel(takenAt||todayISO())}`,description:form.description,category:form.category||"Umum",created_at:new Date().toISOString()};
+      if(kind==="memory"){const urls=files.map(f=>URL.createObjectURL(f)); setMemories(m=>[{...base,image_url:urls[0],photos:urls,taken_at:takenAt},...m]); setMemFiles([]);}
+      else setVideos(v=>[{...base,video_url:URL.createObjectURL(files[0]),source:"file"},...v]);
+      resetF(kind);setUploadFiles(u=>({...u,[kind]:null}));formEl.reset();notify(kind==="memory"?`${files.length} foto ditambahkan! (demo)`:"Konten berhasil ditambahkan! (demo)");return;
+    }
+    if(!supabase || !isAdmin){notify("Pastikan login sebagai admin.");return;}
+    setBusy(true);
+    const bucket = kind==="memory" ? "memories" : "videos";
+    const urls=[];
+    for(let n=0;n<files.length;n++){
+      if(files.length>1) setUploadProgress(`Mengunggah ${n+1} dari ${files.length}…`);
+      if(kind==="memory"){
+        const full=await shrinkImage(files[n],1600,.82,true), thumb=await shrinkImage(files[n],640,.74,true);
+        const base=`${Date.now()}-${n}-${Math.random().toString(36).slice(2,7)}`;
+        const isJpg=full.type==="image/jpeg";
+        const path=isJpg?`${base}.jpg`:`${base}-${full.name.replace(/[^a-zA-Z0-9._-]/g,"-")}`;
+        const {error:uploadError}=await supabase.storage.from(bucket).upload(path,full,{upsert:false,cacheControl:"31536000",contentType:full.type});
+        if(uploadError){setBusy(false);setUploadProgress("");notify(`Foto ke-${n+1} gagal diunggah: `+uploadError.message);return;}
+        if(isJpg&&thumb.type==="image/jpeg") await supabase.storage.from(bucket).upload(`${base}.t.jpg`,thumb,{upsert:false,cacheControl:"31536000",contentType:"image/jpeg"});
+        urls.push(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl);
+        continue;
+      }
+      const f=files[n];
+      const safeName=f.name.replace(/[^a-zA-Z0-9._-]/g,"-");
+      const path=`${Date.now()}-${n}-${safeName}`;
+      const {error:uploadError}=await supabase.storage.from(bucket).upload(path,f,{upsert:false});
+      if(uploadError){setBusy(false);setUploadProgress("");notify(`Foto ke-${n+1} gagal diunggah: `+uploadError.message);return;}
+      urls.push(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl);
+    }
+    setUploadProgress("");
+    const table = kind==="memory" ? "memories" : "videos";
+    let payload = kind==="memory"
+      ? {title:form.title||`Foto ${dateLabel(takenAt)}${urls.length>1?` (${urls.length})`:""}`,description:form.description||null,image_url:urls[0],photos:urls,taken_at:takenAt,category:form.category||"Umum"}
+      : {title:form.title,description:form.description,video_url:urls[0],source:"file",category:form.category||"Umum"};
+    let {error}=await supabase.from(table).insert(payload); let partial=false;
+    if(error && kind==="memory" && /photos|taken_at/.test(error.message||"")){
+      ({error}=await supabase.from(table).insert({title:form.title||`Foto ${dateLabel(takenAt)}`,description:form.description||null,image_url:urls[0],category:form.category||"Umum"}));
+      if(!error){partial=true; notify("Tersimpan, tapi cuma foto pertama. Jalankan update_memories.sql di Supabase supaya banyak foto & tanggal aktif.");}
+    }
+    setBusy(false);
+    if(error){notify("File terunggah, tetapi data gagal disimpan: "+error.message);return;}
+    resetF(kind);setUploadFiles(u=>({...u,[kind]:null}));if(kind==="memory")setMemFiles([]);formEl.reset();
+    if(!partial) notify(kind==="memory"&&urls.length>1?`${urls.length} foto berhasil ditambahkan!`:"Konten berhasil ditambahkan!");
+    kind==="memory"?loadMemories():loadVideos();
+  }
+  async function updateMemoryDate(id,date){
+    if(DEMO){setMemories(ms=>ms.map(x=>x.id===id?{...x,taken_at:date}:x));notify("Tanggal diubah. (demo)");return;}
+    const {error}=await supabase.from("memories").update({taken_at:date||null}).eq("id",id);
+    if(error){notify("Tanggal belum bisa diubah: "+error.message);return;}
+    notify("Tanggal memory diubah."); loadMemories();
+  }
+  async function saveVideoLink(e){
+    e.preventDefault();
+    const form=F("video");
+    if(!DEMO && (!supabase || !isAdmin)){notify("Pastikan login sebagai admin.");return;}
+    if(!detectedLink){notify("Link belum dikenali. Pakai link YouTube atau postingan X.");return;}
+    if(DEMO){setVideos(v=>[{id:demoId(),title:form.title,description:form.description,video_url:detectedLink.url,source:detectedLink.source,category:form.category||"Umum",created_at:new Date().toISOString()},...v]);resetF("video");setVideoLink("");notify("Video berhasil ditambahkan! (demo)");return;}
+    setBusy(true);
+    const {error}=await supabase.from("videos").insert({title:form.title,description:form.description,video_url:detectedLink.url,source:detectedLink.source,category:form.category||"Umum"});
+    setBusy(false);
+    if(error){notify("Gagal menyimpan video: "+error.message);return;}
+    resetF("video");setVideoLink("");notify("Video berhasil ditambahkan!");loadVideos();
+  }
+  async function saveBirthday(e){
+    e.preventDefault(); const f=F("bday"); const name=(f.title||"").trim(); const day=Number(f.day), month=Number(f.month);
+    if(!name||!day||!month){notify("Isi nama, tanggal, dan bulan dulu.");return;}
+    if(day>new Date(2024,month,0).getDate()){notify(`${BULAN[month-1]} nggak punya tanggal ${day}.`);return;}
+    if(DEMO){setBirthdays(l=>[...l,{id:demoId(),name,day,month}]);resetF("bday");notify(`Ultah ${name} ditambahkan! (demo)`);return;}
+    const {error}=await supabase.from("birthdays").insert({name,day,month});
+    if(error){notify(/birthdays/.test(error.message)?"Tabel ulang tahun belum ada. Jalankan add_birthdays.sql dulu di Supabase.":"Gagal menyimpan: "+error.message);return;}
+    resetF("bday"); notify(`Ultah ${name} ditambahkan!`); loadBirthdays();
+  }
+  async function saveRecord(table,payload){
+    if(DEMO){const row={id:demoId(),...payload};(table==="timeline"?setTimeline:setEvents)(list=>[...list,row].sort((a,b)=>a.event_date.localeCompare(b.event_date)));notify("Berhasil disimpan! (demo)");resetF(table==="timeline"?"timeline":"event");return;}
+    const {error}=await supabase.from(table).insert(payload);
+    if(error) notify("Gagal menyimpan data: "+error.message);
+    else {notify("Berhasil disimpan!");refreshAll();resetF(table==="timeline"?"timeline":"event");}
+  }
+  async function deleteRecord(table,id){
+    if(DEMO){const drop=list=>list.filter(x=>x.id!==id);{const f=({memories:setMemories,videos:setVideos,timeline:setTimeline,events:setEvents,wishes:setWishes,suggestions:setSuggestions,birthdays:setBirthdays})[table]; if(f) f(drop);}notify("Konten dihapus. (demo)");return true;}
+    if(!confirm(table==="wishes"?"Hapus wish ini? Tidak bisa dikembalikan.":table==="stars"?"Hapus bintang ini?":"Hapus konten ini?")) return false;
+    const {error}=await supabase.from(table).delete().eq("id",id);
+    if(error){notify("Tidak dapat menghapus: "+error.message);return false;}
+    notify(table==="wishes"?"Wish dihapus.":"Konten dihapus."); if(table==="wishes") setWishes(ws=>ws.filter(x=>x.id!==id)); refreshAll(); return true;
+  }
+
+  const wishNumbers=useMemo(()=>{const m={};[...wishes].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)).forEach((w,i)=>{m[w.id]=String(i+1).padStart(3,"0");});return m;},[wishes]);
+  const deepLinked=useRef(false);
+  useEffect(()=>{ if(deepLinked.current||!wishes.length) return; const h=(window.location.hash||"").match(/^#wish-(.+)$/); if(!h) return; const found=wishes.find(x=>String(x.id)===decodeURIComponent(h[1])); if(found){deepLinked.current=true; setReadingId(found.id);} },[wishes]);
+  const sortedWishes=useMemo(()=>{
+    const list=[...wishes];
+    if(wishSort==="love") return list.sort((a,b)=>(b.likes||0)-(a.likes||0)||new Date(b.created_at)-new Date(a.created_at));
+    if(wishSort==="random"){ return list.map(w=>[tilt(String(w.id)+shuffleSeed),w]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]); }
+    return list.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  },[wishes,wishSort,shuffleSeed]);
+  useEffect(()=>{ if(supabase && isAdmin){ loadSuggestions(); loadBdayRequests(); } },[isAdmin]);
+  const latestWish=useMemo(()=>[...wishes].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).find(w=>w.body.length>30),[wishes]);
+  const marqueeWishes=useMemo(()=>wishes.filter(w=>w.body.length>25).slice(0,12),[wishes]);
+  const latestMemory=memories[0];
+  const galleryPhotos=useMemo(()=>memories.flatMap(m=>memPhotos(m).map((src,k)=>({src,key:`${m.id}-${k}`}))),[memories]);
+  const nextEvent=useMemo(()=>events.filter(x=>new Date(`${x.event_date}T23:59:59`)>=new Date()).sort((a,b)=>a.event_date.localeCompare(b.event_date))[0],[events]);
+  const filteredMemories=useMemo(()=>memories.filter(x=>(`${x.title||""} ${x.description||""} ${x.category||""}`).toLowerCase().includes(search.toLowerCase())),[memories,search]);
+  const filteredVideos=useMemo(()=>videos.filter(x=>(`${x.title||""} ${x.description||""} ${x.category||""}`).toLowerCase().includes(search.toLowerCase())),[videos,search]);
+  const upcomingEvents=events.filter(x=>new Date(`${x.event_date}T23:59:59`)>=new Date());
+  const pastEvents=events.filter(x=>new Date(`${x.event_date}T23:59:59`)<new Date());
+
+  function go(target){
+    setMobileOpen(false);
+    if(target===page){LENIS?LENIS.scrollTo(0):window.scrollTo({top:0,behavior:"smooth"});return;}
+    const apply=()=>{setPage(target);setSearch("");LENIS?LENIS.scrollTo(0,{immediate:true}):window.scrollTo({top:0});};
+    const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if(document.startViewTransition&&!reduce){document.startViewTransition(()=>flushSync(apply));}else apply();
+  }
+  useEffect(()=>{ if(!mobileOpen) return; const k=e=>{if(e.key==="Escape")setMobileOpen(false);}; document.addEventListener("keydown",k); return()=>document.removeEventListener("keydown",k); },[mobileOpen]);
+  function randomize(){if(!memories.length){notify("Belum ada memory untuk diacak.");return;}setRandomMemory({...memories[Math.floor(Math.random()*memories.length)],_k:Date.now()});}
+
+  return <div className="app">
+    <StickerDrop drop={stickers.drop} onClose={stickers.closeDrop} onAlbum={()=>go("stickers")}/>
+    <GalleryViewer photos={galleryPhotos} index={galleryIdx} onIndex={setGalleryIdx} onClose={closeGallery} reacts={stickerReacts.byTarget} onReact={stickerReacts.react} album={stickers.album}/>
+    <WishReader w={readingId?wishes.find(x=>x.id===readingId):null} number={readingId?wishNumbers[readingId]:null} onLike={likeWish} onClose={closeReader} notify={notify} onDelete={isAdmin?id=>deleteRecord("wishes",id):null} comments={readingId?wishComments.byWish[readingId]:[]} onComment={wishComments.add} onRemoveComment={wishComments.remove} isAdmin={isAdmin} reacts={readingId?stickerReacts.byTarget[`wish:${readingId}`]||[]:[]} onReact={stickerReacts.react} album={stickers.album}/>
+    <div className="bg-blobs"><i></i><i></i><i></i></div>
+    {DEMO&&<div className="demo-banner"><Sparkles size={14}/> Mode pratinjau · data contoh, perubahan hilang saat halaman dimuat ulang{page!=="admin"&&<button onClick={()=>go("admin")}>Coba dashboard admin</button>}</div>}
+    {bdayNames.length>0&&page!=="birthdays"&&<button type="button" className="bday-ribbon" onClick={()=>go("birthdays")}><span className="br-track">{Array.from({length:2},(_,k)=><span key={k}>🎂 Hari ini ulang tahun <b>{bdayNames.join(" & ")}</b> · ketuk buat ikut rayain 🎉 · tiup lilin, buka kado pesan, nyanyi bareng 🎈 · </span>)}</span></button>}
+    <header className={scrolled?"header-wrap scrolled":"header-wrap"}><div className="header">
+      <button className="brand no-logo" onClick={()=>{if(!secretTap())go("home");}}><span><b>Casa's World</b><small>since 14.02.2026</small></span></button>
+      <div className={mobileOpen?"nav-backdrop show":"nav-backdrop"} onClick={()=>setMobileOpen(false)} aria-hidden="true"/>
+      <nav className={mobileOpen?"nav nav-open":"nav"}>
+        {navItems.map(([id,label,Icon],n)=><button key={id} style={{"--i":n}} className={`${page===id?"nav-item active":"nav-item"}${TOP_NAV.includes(id)?"":" nav-extra"}`} onClick={()=>go(id)}><span className="nav-ico"><Icon size={16}/></span><span className="nav-label">{label}</span></button>)}
+      </nav>
+      <div className="header-actions">
+        <button type="button" className={`icon-circle theme-btn ${themePref}`} onClick={cycleTheme} aria-label={themePref==="auto"?"Tema otomatis, ketuk untuk ganti":night?"Mode malam, ketuk untuk ganti":"Mode siang, ketuk untuk ganti"} title={themePref==="auto"?"Otomatis":night?"Malam":"Siang"}><span className="theme-ico" key={themePref+String(night)}>{themePref==="auto"?<SunMoon size={17}/>:night?<Moon size={17}/>:<Sun size={17}/>}</span>{themePref==="auto"&&<i className="theme-auto">A</i>}</button>
+        <button className={playerState!=="closed"?"icon-circle on":"icon-circle"} aria-label="Musik" onClick={()=>{if(!spotifySrc){notify("Admin belum mengisi playlist Spotify.");return;}setPlayerState(st=>st==="open"?"mini":"open");}}>{playerState!=="closed"?<span className="eq"><i/><i/><i/></span>:<Music2 size={17}/>}</button>
+        <button className="cta-pill" onClick={()=>go("wishes")}>Write a wish <span className="cta-arrow"><ArrowRight size={16}/></span></button>
+        <button className="mobile-menu" aria-label="Menu" onClick={()=>setMobileOpen(!mobileOpen)}>{mobileOpen?<X/>:<Menu/>}</button>
+      </div>
+    </div></header>
+    <aside className="rail" aria-label="Navigasi cepat">{navItems.map(([id,label,Icon])=><button key={id} className={page===id?"rail-btn on":"rail-btn"} onClick={()=>go(id)} aria-label={label} data-tip={label}><Icon size={18}/></button>)}</aside>
+    {spotifySrc && playerState!=="closed" && <div className={`player glass ${playerState}`} role="region" aria-label="Pemutar musik">
+      <div className="player-head"><span className="eq"><i/><i/><i/></span><b>Musik kita</b>
+        <button className="player-btn" onClick={()=>setPlayerState(st=>st==="mini"?"open":"mini")} aria-label={playerState==="mini"?"Buka pemutar":"Kecilkan pemutar"}>{playerState==="mini"?<ChevronRight size={16} style={{transform:"rotate(-90deg)"}}/>:<ChevronRight size={16} style={{transform:"rotate(90deg)"}}/>}</button>
+        <button className="player-btn" onClick={()=>setPlayerState("closed")} aria-label="Tutup pemutar"><X size={16}/></button></div>
+      {playlists.length>1&&<div className="player-tabs">{playlists.map((pl,i)=><button key={pl.src} type="button" className={i===Math.min(plIndex,playlists.length-1)?"chip on":"chip"} onClick={()=>setPlIndex(i)}>{pl.label}</button>)}</div>}
+      <iframe key={spotifySrc} src={spotifySrc} title="Spotify" width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"/>
+      <small className="player-note">Masuk ke akun Spotify di browser ini supaya lagu terputar penuh.</small>
+    </div>}
+
+    <main className="container" ref={mainRef}><div className="page-anim" key={page}>
+      {page==="home" && <>
+        <HeroArt games={gamesList} onGo={go} bday={bdayNames} night={night} start={new Date(`${SERVER_START}T00:00:00`)}/>
+
+        <section className="hero-cards">
+          <FeaturedWish wishes={wishes} onOpen={()=>go("wishes")} onLike={likeWish} numbers={wishNumbers} onRead={setReadingId}/>
+          <LiveStats start={new Date(`${SERVER_START}T00:00:00`)} wishes={wishes.length} memories={memories.length}/>
+          <button className="cta-card" onClick={()=>go("capsule")}>
+            <span className="cta-card-top"><span className="cta-card-ico"><Mail size={22}/></span><span className="cta-card-arrow"><ArrowRight size={18}/></span></span>
+            <b>Letters to Future Us</b>
+            <small>Write a letter now, everyone reads it later.</small>
+          </button>
+        </section>
+
+        <section className="section">
+          <div className="section-head"><div><span className="eyebrow">Today at Casa</span><h2><SplitWords text="How's everyone?"/></h2></div></div>
+          <BirthdayBanner list={birthdays} onOpen={()=>go("birthdays")}/>
+          <div className="fun-row"><MoodToday/><HugButton/></div>
+          <CasaPet notify={notify}/>
+        </section>
+
+        <section className="section">
+          <div className="section-head"><div><span className="eyebrow">Explore</span><h2><SplitWords text="Our little corners"/></h2></div></div>
+          <div className="bento">
+            <motion.button {...cardIn(0)} className="tile tile-wish" onClick={()=>go("wishes")}>
+              <span className="tile-top"><Heart size={18}/> Wish Wall</span>
+              <span className="tile-quote">{latestWish?`“${excerpt(latestWish.body,110)}”`:"A place to leave wishes, no names attached."}</span>
+              <span className="tile-foot">{wishes.length?`${wishes.length} wishes pinned`:"Be the first"} <ChevronRight size={16}/></span>
+            </motion.button>
+            <motion.button {...cardIn(1)} className="tile tile-memory" onClick={()=>go("memories")} style={latestMemory?.image_url?{"--bg":`url("${new URL(latestMemory.image_url,window.location.href).href}")`}:undefined}>
+              <span className="tile-shade"/>
+              <span className="tile-top"><Images size={18}/> Memory Lane</span>
+              <span className="tile-foot"><span><b>Our gallery</b><small>{galleryPhotos.length} photos</small></span><ChevronRight size={16}/></span>
+            </motion.button>
+            <motion.button {...cardIn(2)} className="tile tile-video" onClick={()=>go("videos")}>
+              <span className="tile-top"><Video size={18}/> Video Archive</span>
+              <span className="tile-play"><Play size={18} fill="currentColor"/></span>
+              <span className="tile-foot">{videos.length?`${videos.length} videos`:"Coming soon"} <ChevronRight size={16}/></span>
+            </motion.button>
+            <motion.button {...cardIn(3)} className="tile tile-journey" onClick={()=>go("journey")}>
+              <span className="tile-top"><CalendarDays size={18}/> Our Journey</span>
+              {nextEvent?<span className="tile-event"><small>Next up</small><b>{nextEvent.title}</b><small>{dateLabel(nextEvent.event_date)}</small></span>:<span className="tile-event"><b>History & agenda</b><small>No upcoming events yet</small></span>}
+              <span className="tile-foot">See the journey <ChevronRight size={16}/></span>
+            </motion.button>
+            <motion.button {...cardIn(4)} className="tile tile-hangout" onClick={()=>go("hangout")}>
+              <span className="tile-top"><Gamepad2 size={18}/> Hangout</span>
+              <span className="tile-event"><b>Voice, games & talks</b><small>Game spinner · topics · next event</small></span>
+              <span className="tile-foot">Let's hang out <ChevronRight size={16}/></span>
+            </motion.button>
+            <motion.button {...cardIn(5)} className="tile tile-capsule" onClick={()=>go("capsule")}>
+              <span className="tile-top"><Mail size={18}/> Future Letters</span>
+              <span className="tile-capsule-body"><Lock size={20}/><span><b>{(DEMO?demoCapsules.length:capsuleStats.sealed)} letters sealed</b><small>Opens {dateLabel(anniversary.toISOString())}</small></span></span>
+              <span className="tile-foot">Write to the future <ChevronRight size={16}/></span>
+            </motion.button>
+            <motion.button {...cardIn(6)} className="tile tile-awards" onClick={()=>go("awards")}>
+              <span className="tile-top"><Trophy size={18}/> Awards</span>
+              <span className="tile-event"><b>{awardsData.awards.length} titles</b><small>1000 hours edition</small></span>
+              <span className="tile-foot">Open the envelopes <ChevronRight size={16}/></span>
+            </motion.button>
+            <motion.button {...cardIn(7)} className="tile tile-guest" onClick={()=>go("saran")}>
+              <span className="tile-top"><Lightbulb size={18}/> Suggestions</span>
+              <span className="tile-line">Got an idea to make this place even better?</span>
+              <span className="tile-foot">Send a suggestion <ChevronRight size={16}/></span>
+            </motion.button>
+          </div>
+        </section>
+
+        {wishes.length>2&&<section className="section whispers">
+          <div className="section-head"><div><span className="eyebrow">From the Wish Wall</span><h2><SplitWords text="Little whispers"/></h2></div><button className="link-button" onClick={()=>go("wishes")}>See all <ChevronRight size={15}/></button></div>
+          <div className="marquee" aria-label="Potongan wish"><div className="marquee-track">{[...marqueeWishes,...marqueeWishes].map((w,i)=><figure className={`whisper note-${NOTE_COLORS[i%marqueeWishes.length%NOTE_COLORS.length]}`} key={i} aria-hidden={i>=marqueeWishes.length}>{excerpt(w.body,120)}</figure>)}</div></div>
+        </section>}
+
+        <section className="section">
+          <div className="section-head"><div><span className="eyebrow">From the archive</span><h2><SplitWords text="A random memory"/></h2></div><button className="link-button" onClick={randomize}><Shuffle size={14}/> Shuffle</button></div>
+          {randomMemory ? <div className="random-card" key={randomMemory._k}><img src={randomMemory.image_url} alt={randomMemory.title}/><div><h3>{randomMemory.title}</h3><p>{randomMemory.description}</p><small>{dateLabel(randomMemory.created_at)}</small></div></div> : <button className="random-empty" onClick={randomize}><Shuffle size={18}/> Tap to open a random memory</button>}
+        </section>
+      </>}
+
+      {page==="wishes" && <section className="page">
+        <PageTitle eyebrow="LEAVE A LITTLE LIGHT" title="Wish Wall ♡" subtitle="Tuliskan harapanmu. Identitasmu aman."/>
+        <WishSpotlight wishes={wishes} onOpen={showWish}/>
+        <form className="wish-form note-form" onSubmit={submitWish}><span className="tape"/><label htmlFor="wish-input">Tulis wish-mu ♡</label><textarea id="wish-input" value={wishText} onChange={e=>setWishText(e.target.value)} maxLength={3000} placeholder="Tulis aja, bebas mau apa…" required/><div className="form-bottom"><small>Anonim · {wishText.length}/3000</small><button className="button primary"><Send size={15}/> Tempel di dinding</button></div></form>
+        {wishes.length>0&&<div className="wish-toolbar"><span>{wishes.length} wish tertempel</span><div className="chips">{[["new","Terbaru"],["love","Paling disayang"],["random","Acak"]].map(([k,l])=><button key={k} type="button" className={wishSort===k?"chip on":"chip"} onClick={()=>{setWishSort(k);if(k==="random")setShuffleSeed(Date.now());}}>{k==="random"&&<Shuffle size={13}/>}{l}</button>)}</div></div>}
+        <div className="wish-board" key={wishSort+shuffleSeed}>{sortedWishes.map(w=><WishCard key={w.id} w={w} number={wishNumbers[w.id]} onLike={likeWish} expanded={!!expandedWishes[w.id]} onToggle={toggleWish} onDelete={isAdmin?id=>deleteRecord("wishes",id):null} commentCount={(wishComments.byWish[w.id]||[]).length} reacts={stickerReacts.byTarget[`wish:${w.id}`]||[]}/>)}</div>
+        {!wishes.length&&<Empty text="Belum ada wish. Jadilah yang pertama meninggalkan harapan. ♡"/>}
+      </section>}
+
+      {page==="memories" && <section className="page mem-page">
+        <MemoryLane photos={galleryPhotos} onOpen={setGalleryIdx} reacts={stickerReacts.byTarget}/>
+      </section>}
+
+      {page==="videos" && <section className="page">
+        <PageTitle eyebrow="PRESS PLAY, REMEMBER" title="Video Archive" subtitle="Putar kembali momen yang pernah kita buat bersama."/>
+        <SearchBar value={search} onChange={setSearch} placeholder="Cari video..."/>
+        <div className="video-grid">{filteredVideos.map(v=><article className="video-card" key={v.id}><VideoPlayer video={v}/><div><span className="tag">{v.category||"Video"}</span><h3>{v.title}</h3><p>{v.description}</p></div></article>)}</div>
+        {!filteredVideos.length&&<Empty text="Belum ada video di arsip. Admin bisa mengunggah video melalui dashboard."/>}
+      </section>}
+
+      {page==="journey" && <section className="page">
+        <PageTitle eyebrow="Then, now & always" title="Our Journey" subtitle="Sejak 14 Februari 2026."/>
+        <LogoStory story={logoStory} credit={logoCredit}/>
+        <div className="journey-summary"><div><small>Sudah bersama</small><strong>{serverDays} hari</strong><span>Sejak 14 Februari 2026</span></div><div><small>Event mendatang</small><strong>{upcomingEvents.length}</strong><span>Kegiatan terjadwal</span></div></div>
+        <div className="journey-tabs" role="tablist">{[["calendar","Kalender kegiatan"],["history","Sejarah perjalanan"]].map(([k,l])=><button key={k} type="button" role="tab" aria-selected={journeyTab===k} className={journeyTab===k?"tab-active":""} onClick={()=>setJourneyTab(k)}>{l}</button>)}</div>
+        {journeyTab==="calendar" ? <>
+          <CalendarView events={events} timeline={timeline} birthdays={birthdays}/>
+          <h2 className="subheading">Kegiatan mendatang</h2>
+          <div className="event-grid">{upcomingEvents.map(ev=><article className="event-card" key={ev.id}><span className="tag">Upcoming</span><small>{dateLabel(ev.event_date)}</small><h3>{ev.title}</h3><p>{ev.description}</p>{ev.schedule&&<div className="event-schedule">{ev.schedule}</div>}</article>)}</div>
+          {!upcomingEvents.length&&<Empty text="Belum ada jadwal kegiatan. Nantikan agenda berikutnya!"/>}
+          {pastEvents.length>0&&<><h2 className="subheading">Arsip kegiatan</h2><div className="past-list">{pastEvents.map(ev=><div key={ev.id}><span>{dateLabel(ev.event_date)}</span><b>{ev.title}</b><small>Selesai</small></div>)}</div></>}
+        </> : <>
+          <h2 className="subheading">Sejarah kita</h2>
+          <div className="timeline">{timeline.map(t=><div className="timeline-row" key={t.id}><span className="timeline-dot">✦</span><div className="timeline-content"><small>{dateLabel(t.event_date)}</small><h3>{t.title}</h3><p>{t.description}</p></div></div>)}</div>
+        </>}
+      </section>}
+
+      {page==="saran" && <section className="page">
+        <PageTitle eyebrow="Bantu kita berkembang" title="Suggestion Box" subtitle="Ada ide fitur, tampilan, atau nemu yang error di web ini? Tulis di sini. Saranmu anonim dan cuma dibaca admin."/>
+        <div className="suggest-wrap">
+          {!suggestSent ? <form className="suggest-card" onSubmit={submitSuggestion}>
+            <span className="suggest-step">1 · Tentang apa?</span>
+            <div className="suggest-cats" role="radiogroup" aria-label="Jenis saran">{SUGGEST_CATS.map(([k,label,Icon,hint])=><button type="button" role="radio" aria-checked={suggestCat===k} key={k} className={suggestCat===k?"suggest-cat on":"suggest-cat"} onClick={()=>setSuggestCat(k)}><Icon size={20}/><b>{label}</b><small>{hint}</small></button>)}</div>
+            <label className="suggest-step" htmlFor="suggest-input">2 · Ceritain idenya</label>
+            <textarea id="suggest-input" value={suggestText} onChange={e=>setSuggestText(e.target.value)} maxLength={3000} placeholder={SUGGEST_CATS.find(c=>c[0]===suggestCat)[4]} required/>
+            <div className="suggest-ideas"><span>Butuh inspirasi?</span>{SUGGEST_IDEAS[suggestCat].map(t=><button type="button" key={t} className="chip" onClick={()=>setSuggestText(v=>v?`${v} ${t}`:t)}>{t}</button>)}</div>
+            <div className="form-bottom"><small>Anonim · {suggestText.length}/3000</small><button className="button primary" disabled={!suggestText.trim()}><Send size={15}/> Kirim saran</button></div>
+          </form>
+          : <div className="suggest-card suggest-done">
+            <span className="done-check"><Check size={30}/></span>
+            <h3>Makasih, saranmu sudah sampai!</h3>
+            <p>Admin bakal baca dan pertimbangkan. Siapa tahu fitur idamanmu muncul di update berikutnya ♡</p>
+            <button type="button" className="button ghost" onClick={()=>setSuggestSent(false)}><RotateCcw size={15}/> Kirim saran lain</button>
+          </div>}
+          <aside className="suggest-side">
+            <h3>Yang terjadi setelah kamu kirim</h3>
+            <ol><li><b>Tersimpan tanpa nama.</b> Identitasmu aman, tidak ada yang tahu siapa pengirimnya.</li><li><b>Dibaca admin.</b> Saran tidak tampil ke publik, jadi bebas jujur.</li><li><b>Masuk daftar update.</b> Ide yang memungkinkan akan dikerjakan pelan-pelan.</li></ol>
+          </aside>
+        </div>
+      </section>}
+
+      {page==="awards" && <AwardsPage/>}
+
+      {page==="birthdays" && <section className="page"><BirthdayPage list={birthdays} onRequest={requestBirthday} notesApi={bdayNotes}/></section>}
+      {page==="sky" && <section className="page sky-page"><NightSky notify={notify} isAdmin={isAdmin} onDelete={id=>deleteRecord("stars",id)}/></section>}
+      {page==="stickers" && <section className="page"><StickerBook album={stickers.album} missions={stickers.missions}/></section>}
+      {page==="hangout" && <section className="page">
+        <PageTitle eyebrow="Pet · Events" title="Hangout" subtitle="Rawat pinguin bareng dan lihat event berikutnya."/>
+        <CasaPet notify={notify}/>
+        <div className="hang-grid">
+          <NextEvent events={events}/>
+        </div>
+      </section>}
+
+      {page==="capsule" && (()=>{
+        const sealedCount = DEMO ? demoCapsules.length : capsuleStats.sealed;
+        const opened = DEMO ? (demoPeek ? demoCapsules : []) : openedCapsules;
+        const isOpenView = DEMO && demoPeek;
+        return <section className="page">
+          <PageTitle eyebrow="Letters to future us" title="Future Letters" subtitle={`Tulis pesan sekarang, dan pesan itu baru bisa dibaca semua warga pada ${dateLabel(anniversary.toISOString())}. Tanpa nama.`}/>
+          <div className={`capsule-hero${justSealed?" sealing":""}`}>
+            <div className="capsule-lock">{isOpenView?<Unlock size={26}/>:<Lock size={26}/>}</div>
+            <div className="capsule-info">
+              <span className="stat-label">{isOpenView?"Surat sudah dibuka":"Surat dibuka dalam"}</span>
+              {!isOpenView&&<CapsuleCountdown target={anniversary}/>}
+              <p className="stat-note"><b>{sealedCount}</b> surat tersimpan{opened.length?` · ${opened.length} sudah dibuka`:""}</p>
+            </div>
+          </div>
+          <form className="wish-form note-form capsule-form" onSubmit={sealCapsule}><span className="tape"/><label htmlFor="capsule-input">Dear future us…</label><textarea id="capsule-input" value={capsuleText} onChange={e=>setCapsuleText(e.target.value)} maxLength={5000} placeholder="Tulis apa aja yang pengen kamu sampaikan nanti…" required/><div className="form-bottom"><small>Anonim · {capsuleText.length}/5000 · tidak bisa diubah setelah dikirim</small><button className="button primary"><Send size={15}/> Kirim surat</button></div></form>
+          {DEMO&&<div className="demo-peek"><button type="button" className="chip" onClick={()=>setDemoPeek(v=>!v)}>{demoPeek?"Kembali ke tampilan awal":"Pratinjau: lihat saat surat dibuka"}</button></div>}
+          {opened.length>0&&<><h2 className="subheading capsule-sub">Surat-surat kita</h2><div className="wish-board">{opened.map((c,i)=><article key={c.id} className={`wish-note note-${NOTE_COLORS[i%NOTE_COLORS.length]}`} style={{"--rot":`${((i%5)-2)*0.8}deg`}}><span className="tape"/><div className="wish-meta"><span>LETTER / {String(i+1).padStart(3,"0")}</span><span>ditulis {dateLabel(c.created_at)}</span></div><p className="note-text">{c.body}</p></article>)}</div></>}
+          {DEMO&&demoPeek&&!opened.length&&<Empty text="Belum ada pesan. Coba kirim satu surat dulu, lalu lihat lagi tampilan ini."/>}
+        </section>;
+      })()}
+
+      {page==="admin" && <section className="page">
+        <PageTitle eyebrow="PRIVATE CORNER" title="Admin Dashboard" subtitle="Kelola konten website."/>
+        {!session ? <form className="panel login-form" onSubmit={signIn}><h3>Login admin</h3>{DEMO&&<p className="demo-hint">Mode demo: isi email dan password apa saja, lalu klik Masuk.</p>}<label>Email</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/><label>Password</label><input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/><button className="button primary"><LogIn size={15}/> Masuk</button></form>
+        : !isAdmin ? <div className="panel empty">Akun ini belum diberi akses admin. <button className="link-button" onClick={signOut}>Logout</button></div>
+        : <div className="admin-layout">
+          <div className="admin-top"><div><h2>Halo, Admin ♡</h2><p>Pilih menu di bawah buat ngatur isi website.</p></div><button className="button ghost" onClick={signOut}><LogOut size={15}/> Logout</button></div>
+          <div className="admin-tabs" role="tablist" aria-label="Menu admin" data-lenis-prevent>{ADMIN_TABS.map(([id,label,Icon])=>{const badge=id==="ultah"?bdayRequests.length:id==="wish"?suggestions.length:0;return <button key={id} type="button" role="tab" aria-selected={adminTab===id} className={adminTab===id?"on":""} onClick={()=>setAdminTab(id)}><Icon size={16}/><span>{label}</span>{badge>0&&<em>{badge}</em>}</button>;})}</div>
+          <div className="admin-pane" key={adminTab}>
+          {adminTab==="home"&&<>
+            <div className="admin-stats">{[["foto","Foto",galleryPhotos.length,Images],["video","Video",videos.length,Video],["agenda","Event",events.length,CalendarDays],["ultah","Ultah",birthdays.length,Cake],["wish","Wish",wishes.length,Heart]].map(([t,l,n,I])=><button type="button" key={t} onClick={()=>setAdminTab(t)}><I size={18}/><b>{n}</b><small>{l}</small></button>)}</div>
+            <div className="panel admin-todo"><h3>Perlu dicek</h3>
+              {bdayRequests.length===0&&suggestions.length===0?<p className="subtle">Semua beres. Nggak ada yang nunggu dicek ✨</p>:<ul>
+                {bdayRequests.length>0&&<li><button type="button" onClick={()=>setAdminTab("ultah")}><Cake size={16}/><span><b>{bdayRequests.length} kiriman ulang tahun</b><small>Cek lalu setujui atau tolak</small></span><ChevronRight size={16}/></button></li>}
+                {suggestions.length>0&&<li><button type="button" onClick={()=>setAdminTab("wish")}><Lightbulb size={16}/><span><b>{suggestions.length} saran masuk</b><small>Baca masukan dari anggota</small></span><ChevronRight size={16}/></button></li>}
+              </ul>}
+            </div>
+            <div className="admin-quick"><h3>Mau ngapain?</h3><div>{[["foto","Upload foto",Camera],["video","Tambah video",Video],["agenda","Bikin event",CalendarPlus],["ultah","Tambah ultah",Cake],["setting","Ganti playlist",Music2]].map(([t,l,I])=><button type="button" key={t+l} onClick={()=>setAdminTab(t)}><I size={18}/>{l}</button>)}</div></div>
+          </>}
+          {adminTab==="foto"&&<div className="admin-split">
+            <form className="panel admin-form" onSubmit={e=>uploadAsset(e,"memory")}><h3><Camera/> Tambah Foto</h3>
+              <label className="mem-drop"><input type="file" accept="image/*" multiple onChange={e=>{const add=[...(e.target.files||[])];setMemFiles(f=>[...f,...add].slice(0,30));e.target.value="";}}/><UploadCloud size={20}/><span><b>Pilih foto</b><small>Bisa beberapa sekaligus, maksimal 30</small></span></label>
+              {memFiles.length>0&&<div className="mem-picks">{memFiles.map((f,k)=><MemPick key={k+f.name} file={f} first={false} onRemove={()=>setMemFiles(x=>x.filter((_,j)=>j!==k))}/>)}</div>}
+              
+              <button className="button primary" disabled={busy||!memFiles.length}><UploadCloud size={15}/> {busy&&uploadProgress?uploadProgress:memFiles.length>1?`Upload ${memFiles.length} foto`:"Upload foto"}</button></form>
+            <div className="panel manage-panel"><h3><Images size={18}/> Foto di Memory Lane <span className="count">{galleryPhotos.length}</span></h3>{memories.length?<div className="admin-thumbs" data-lenis-prevent>{memories.map(m=>{const ph=memPhotos(m);return <div className="admin-thumb" key={m.id}><img src={thumbOf(ph[0])} onError={e=>{e.currentTarget.src=ph[0];}} alt=""/>{ph.length>1&&<em>{ph.length} foto</em>}<button type="button" onClick={()=>deleteRecord("memories",m.id)} aria-label="Hapus foto ini"><Trash2 size={14}/></button></div>;})}</div>:<p className="subtle">Belum ada foto.</p>}<small className="subtle">Foto yang di-upload barengan dihapus barengan juga.</small></div>
+          </div>}
+          {adminTab==="video"&&<div className="admin-split">
+            <form className="panel admin-form" onSubmit={e=>videoMode==="file"?uploadAsset(e,"video"):saveVideoLink(e)}><h3><Video/> Tambah Video</h3>
+              <div className="segmented" role="tablist" aria-label="Sumber video"><button type="button" role="tab" aria-selected={videoMode==="file"} className={videoMode==="file"?"on":""} onClick={()=>setVideoMode("file")}><UploadCloud size={15}/> Upload file</button><button type="button" role="tab" aria-selected={videoMode==="link"} className={videoMode==="link"?"on":""} onClick={()=>setVideoMode("link")}><Link2 size={15}/> Link YouTube / X</button></div>
+              <input placeholder="Judul video" value={F("video").title} onChange={e=>setF("video",{title:e.target.value})} required/><textarea placeholder="Deskripsi" value={F("video").description} onChange={e=>setF("video",{description:e.target.value})}/><input placeholder="Kategori" value={F("video").category} onChange={e=>setF("video",{category:e.target.value})}/>
+              {videoMode==="file" ? <><input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setUploadFiles(u=>({...u,video:e.target.files?.[0]||null}))} required/><button className="button primary" disabled={busy}><UploadCloud size={15}/> Upload video</button><small>Maks. 50 MB per file (paket gratis Supabase). Video panjang lebih baik lewat link.</small></>
+              : <><input type="text" inputMode="url" autoComplete="off" placeholder="https://youtu.be/... atau https://x.com/.../status/..." value={videoLink} onChange={e=>setVideoLink(e.target.value)} required/>
+                <div className={detectedLink?"link-check ok":videoLink?"link-check bad":"link-check"}>{detectedLink?(detectedLink.source==="youtube"?"✓ Link YouTube terdeteksi":"✓ Postingan X terdeteksi"):videoLink?"Link belum dikenali — salin link dari tombol Share di YouTube atau X":"Tempel link video YouTube (boleh Unlisted) atau postingan X yang berisi video."}</div>
+                <button className="button primary" disabled={busy||!detectedLink}><Link2 size={15}/> Simpan video</button><small>Video tidak memakai kuota Supabase. Postingan X harus dari akun publik.</small></>}
+            </form>
+            <div className="panel manage-panel"><h3><Video size={18}/> Daftar video <span className="count">{videos.length}</span></h3>{videos.length?<div className="manage-scroll" data-lenis-prevent>{videos.map(x=><div className="manage-row" key={x.id}><span>{x.source==="youtube"?"YouTube":x.source==="x"?"X":"File"}</span><b>{x.title}</b><button onClick={()=>deleteRecord("videos",x.id)} aria-label="Hapus"><Trash2 size={15}/></button></div>)}</div>:<p className="subtle">Belum ada video.</p>}</div>
+          </div>}
+          {adminTab==="agenda"&&<div className="admin-split">
+            <div className="admin-stack"><form className="panel admin-form" onSubmit={e=>{e.preventDefault();saveRecord("events",{title:F("event").title,description:F("event").description,event_date:F("event").date,schedule:F("event").category});}}><h3><CalendarDays/> Tambah Event</h3><input placeholder="Nama event" value={F("event").title} onChange={e=>setF("event",{title:e.target.value})} required/><textarea placeholder="Deskripsi event" value={F("event").description} onChange={e=>setF("event",{description:e.target.value})}/><input type="date" value={F("event").date} onChange={e=>setF("event",{date:e.target.value})} required/><input placeholder="Rundown / jam (opsional)" value={F("event").category} onChange={e=>setF("event",{category:e.target.value})}/><button className="button primary">Simpan event</button></form><form className="panel admin-form" onSubmit={e=>{e.preventDefault();saveRecord("timeline",{title:F("timeline").title,description:F("timeline").description,event_date:F("timeline").date,kind:"milestone"});}}><h3><Clock3/> Tambah Timeline</h3><input placeholder="Judul kejadian" value={F("timeline").title} onChange={e=>setF("timeline",{title:e.target.value})} required/><textarea placeholder="Deskripsi" value={F("timeline").description} onChange={e=>setF("timeline",{description:e.target.value})}/><input type="date" value={F("timeline").date} onChange={e=>setF("timeline",{date:e.target.value})} required/><button className="button primary">Simpan timeline</button></form></div>
+            <div className="panel manage-panel"><h3><CalendarDays size={18}/> Event & momen <span className="count">{events.length+timeline.filter(x=>x.id!=="origin").length}</span></h3>{(events.length||timeline.length>1)?<div className="manage-scroll" data-lenis-prevent>{[...events.map(x=>({...x,_t:"events",_l:"Event"})),...timeline.filter(x=>x.id!=="origin").map(x=>({...x,_t:"timeline",_l:"Momen"}))].sort((a,b)=>String(b.event_date).localeCompare(String(a.event_date))).map(x=><div className="manage-row" key={x._t+x.id}><span>{x._l}</span><b>{x.title}<small> · {dateLabel(x.event_date)}</small></b><button onClick={()=>deleteRecord(x._t,x.id)} aria-label="Hapus"><Trash2 size={15}/></button></div>)}</div>:<p className="subtle">Belum ada event atau momen.</p>}</div>
+          </div>}
+          {adminTab==="ultah"&&<div className="admin-split">
+            <div className="admin-stack"><form className="panel admin-form" onSubmit={saveBirthday}><h3><Cake/> Tambah Ulang Tahun</h3><input placeholder="Nama (panggilan di Casa)" value={F("bday").title} onChange={e=>setF("bday",{title:e.target.value})} maxLength={40} required/><div className="bday-pick"><select value={F("bday").day||""} onChange={e=>setF("bday",{day:e.target.value})} required aria-label="Tanggal"><option value="">Tanggal</option>{Array.from({length:31},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select><select value={F("bday").month||""} onChange={e=>setF("bday",{month:e.target.value})} required aria-label="Bulan"><option value="">Bulan</option>{BULAN.map((b,i)=><option key={b} value={i+1}>{b}</option>)}</select></div><small className="subtle">Tahun lahir nggak disimpan, jadi umur nggak ikut tampil.</small><button className="button primary"><Cake size={15}/> Simpan ulang tahun</button></form><div className="panel manage-panel bday-admin"><h3><Cake size={18}/> Kiriman ultah <span className="count">{bdayRequests.length}</span></h3>{bdayRequests.length?<div className="manage-scroll" data-lenis-prevent>{bdayRequests.map(r=>{const dup=birthdays.some(b=>b.name.trim().toLowerCase()===r.name.trim().toLowerCase());return <div className="req-row" key={r.id}><div><b>{r.name}</b><small>{r.day} {BULAN[r.month-1]} · dikirim {timeAgo(r.created_at)}{dup?" · nama ini sudah ada di daftar":""}</small></div><button type="button" className="req-ok" onClick={()=>reviewBdayRequest(r,true)}><Check size={15}/> Setujui</button><button type="button" className="req-no" onClick={()=>reviewBdayRequest(r,false)} aria-label={`Tolak ${r.name}`}><X size={15}/></button></div>;})}</div>:<p className="subtle">Belum ada kiriman baru.</p>}</div></div>
+            <div className="panel manage-panel"><h3><Cake size={18}/> Daftar ulang tahun <span className="count">{birthdays.length}</span></h3>{birthdays.length?<div className="manage-scroll" data-lenis-prevent>{[...birthdays].sort((a,b)=>a.month-b.month||a.day-b.day).map(x=><div className="manage-row" key={x.id}><span>{x.day} {BULAN[x.month-1].slice(0,3)}</span><b>{x.name}</b><button onClick={()=>deleteRecord("birthdays",x.id)} aria-label={`Hapus ${x.name}`}><Trash2 size={15}/></button></div>)}</div>:<p className="subtle">Belum ada data ulang tahun.</p>}</div>
+          </div>}
+          {adminTab==="wish"&&<div className="admin-split">
+            <div className="panel manage-panel"><h3><Heart size={18}/> Kelola wish <span className="count">{wishes.length}</span></h3><div className="manage-scroll" data-lenis-prevent>{[...wishes].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(x=><div className="manage-row" key={"w"+x.id}><span>#{wishNumbers[x.id]}</span><b title={x.body}>{excerpt(x.body,70)}</b><button onClick={()=>deleteRecord("wishes",x.id)} aria-label="Hapus wish"><Trash2 size={15}/></button></div>)}</div></div>
+            <div className="panel manage-panel suggest-admin"><h3><Lightbulb size={18}/> Saran masuk <span className="count">{suggestions.length}</span></h3>{suggestions.length?suggestions.map(x=><div className="manage-row" key={x.id}><span className={`cat-tag cat-${x.category}`}>{(SUGGEST_CATS.find(c=>c[0]===x.category)||SUGGEST_CATS[3])[1]}</span><b className="suggest-body">{x.body}</b><small className="suggest-date">{dateLabel(x.created_at)}</small><button onClick={()=>deleteRecord("suggestions",x.id)} aria-label="Hapus saran"><Trash2 size={15}/></button></div>):<p className="subtle">Belum ada saran masuk.</p>}</div>
+          </div>}
+          {adminTab==="setting"&&<div className="admin-split">
+            <form className="panel admin-form" onSubmit={async e=>{e.preventDefault(); await saveSetting("logo_story",(storyInput||logoStory||DEFAULT_LOGO_STORY).trim(),x=>setLogoStory(x)); await saveSetting("logo_credit",(creditInput||logoCredit||DEFAULT_SPACE_HANDLE).trim(),x=>setLogoCredit(x));}}><h3><BookHeart/> Ruang yang mempertemukan kita</h3>
+              <p className="subtle">Tampil di halaman Our Journey, bagian "Where it all began".</p>
+              <input value={creditInput||logoCredit||DEFAULT_SPACE_HANDLE} onChange={e=>setCreditInput(e.target.value)} maxLength={40} placeholder="@micasaessucase"/>
+              <textarea value={storyInput||logoStory||DEFAULT_LOGO_STORY} onChange={e=>setStoryInput(e.target.value)} maxLength={600}/>
+              <button className="button primary">Simpan</button>
+            </form>
+            <form className="panel admin-form spotify-admin" onSubmit={saveSpotify}><h3><Music2/> Musik (Spotify)</h3>
+            <p className="subtle">Satu link per baris (maks. 6). Boleh diberi nama dengan format <b>Nama | link</b>, contoh: <i>Lagu galau | https://open.spotify.com/playlist/…</i></p>
+            {playlists.length>0&&<div className="spotify-current"><span className="eq"><i/><i/><i/></span><span>Sedang dipakai: {playlists.map(pl=><b key={pl.src} className="pl-name">{pl.label}</b>)}</span></div>}
+            <textarea placeholder={"Playlist santai | https://open.spotify.com/playlist/...\nPlaylist karaoke | https://open.spotify.com/playlist/..."} value={spotifyInput} onChange={e=>setSpotifyInput(e.target.value)}/>
+            <div className="spotify-actions"><button className="button primary" disabled={!spotifyInput.trim()}>Simpan playlist</button><button type="button" className="button ghost" onClick={()=>setSpotifyInput(spotifyUrl)}>Edit daftar sekarang</button>{spotifySrc&&<button type="button" className="button ghost" onClick={()=>{setSpotifyInput("");setTimeout(()=>document.querySelector(".spotify-admin")?.requestSubmit(),0);}}>Matikan musik</button>}</div>
+          </form>
+            <form className="panel admin-form" onSubmit={e=>{e.preventDefault();saveSetting("games",gamesInput.trim(),x=>{setGamesText(x);});}}><h3><Dices/> Daftar game spinner</h3>
+            <p className="subtle">Satu game per baris (maks. 12). Kosongkan untuk memakai daftar bawaan: {DEFAULT_GAMES.join(", ")}.</p>
+            <textarea value={gamesInput||gamesText} onChange={e=>setGamesInput(e.target.value)} placeholder={DEFAULT_GAMES.join("\n")}/>
+            <button className="button primary">Simpan daftar game</button>
+          </form>
+          </div>}
+          </div>
+        </div>}
+      </section>}
+    </div></main>
+
+    <CasaFooter go={go} games={gamesList} handle={(logoCredit&&logoCredit.trim())||DEFAULT_SPACE_HANDLE}/>
+    {toast&&<div className="toast" key={toastKey}>{toast}</div>}
+  </div>;
+}
+
+function CasaFooter({go,games,handle}){
+  const now=useNow(); const days=Math.max(0,Math.floor((now-new Date(`${SERVER_START}T00:00:00`).getTime())/86400000));
+  const list=(games&&games.length?games:DEFAULT_GAMES).slice(0,12);
+  const links=[["wishes","Wish Wall"],["memories","Memory Lane"],["hangout","Hangout"],["sky","Night Sky"],["stickers","Stickers"],["birthdays","Birthdays"]];
+  const top=()=>{ if(LENIS) LENIS.scrollTo(0); else window.scrollTo({top:0,behavior:"smooth"}); };
+  return <footer className="cfoot">
+    <div className="cfoot-card">
+      <span className="cfoot-spark a" aria-hidden="true">✦</span><span className="cfoot-spark b" aria-hidden="true">✦</span><span className="cfoot-spark c" aria-hidden="true">✦</span>
+      <div className="cfoot-brand">
+        <b>Casa's <em>World</em> <span className="cfoot-heart" aria-hidden="true">♡</span></b>
+        <small>since 14 February 2026</small>
+        <span className="cfoot-days"><i/> {days.toLocaleString("id-ID")} days together</span>
+      </div>
+      <nav className="cfoot-links" aria-label="Footer">{links.map(([k,l])=><button key={k} type="button" onClick={()=>go(k)}>{l}</button>)}</nav>
+      <div className="cfoot-note">
+        <p>Made with little memories <br/>and lots of love.</p>
+        <a className="cfoot-x" href={`https://x.com/${handle.replace(/^@/,"")}`} target="_blank" rel="noreferrer">𝕏 {handle}</a>
+      </div>
+      <div className="cfoot-games" aria-hidden="true"><div className="cfoot-track">{[...list,...list].map((g,i)=>{const img=gameImg(g);return <span key={i} className="cfoot-g" title={g}>{img?<img src={img} alt="" loading="lazy"/>:<b>{gameIcon(g)}</b>}</span>;})}</div></div>
+      <div className="cfoot-bottom">
+        <span>© {new Date().getFullYear()} bowcilgege</span>
+        <div><button type="button" onClick={top}>Back to top ↑</button><button type="button" onClick={()=>go("admin")}>Admin</button></div>
+      </div>
+    </div>
+  </footer>;
+}
+
+function PageTitle({eyebrow,title,subtitle}){return <div className="page-title"><span className="eyebrow">{eyebrow}</span><h1><SplitWords text={title}/></h1><p>{subtitle}</p></div>;}
+function SearchBar({value,onChange,placeholder}){return <div className="searchbar"><Search size={16}/><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></div>;}
+function Empty({text}){return <div className="empty-state"><Sparkles size={22}/><p>{text}</p></div>;}
+
+createRoot(document.getElementById("root")).render(<MotionConfig reducedMotion="user"><App/></MotionConfig>);
