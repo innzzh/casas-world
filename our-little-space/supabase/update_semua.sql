@@ -362,9 +362,9 @@ begin
   update public.casa_pet set food = p.food, joy = p.joy, clean = p.clean, xp = p.xp, updated_at = p.updated_at, last_action = p.last_action, last_at = p.last_at where id = 1;
 
   insert into public.pet_daily (day) values (d) on conflict (day) do nothing;
-  update public.pet_daily set
-    total = total + 1,
-    fish = fish + case when a = 'feed' then f else 0 end,
+  update public.pet_daily pd set
+    total = pd.total + 1,
+    fish = pd.fish + case when a = 'feed' then f else 0 end,
     feed = feed + (a = 'feed')::int, pet = pet + (a = 'pet')::int, play = play + (a = 'play')::int,
     bath = bath + (a = 'bath')::int, dance = dance + (a = 'dance')::int, sleep = sleep + (a = 'sleep')::int,
     seek = seek + (a = 'seek')::int, guess = guess + (a = 'guess')::int, snow = snow + (a = 'snow')::int
