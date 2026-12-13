@@ -2663,3 +2663,4 @@ html.night .ward-cap{color:#4b4e61}
 .wg{aspect-ratio:1/1;height:auto;min-height:0;padding:0}
 .wg img{position:absolute;left:12%;top:10%;width:76%!important;height:76%!important;max-width:none;max-height:none;object-fit:contain}
 .wg{width:100%;justify-self:stretch}
+html.night .pet-card .pet-want b{color:#ffd27a}
