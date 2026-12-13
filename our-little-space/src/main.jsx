@@ -1007,10 +1007,10 @@ function CasaPet({notify}){
   const takeGift=()=>{ if(!gift) return; const n={...souv,[gift[0]]:(souv[gift[0]]||0)+1}; setSouv(n); saveJSON("casa-souvenirs",n); setSay(`aku nemu ${gift[1].toLowerCase()} ${gift[0]} buat kamu!`); setPose("dance",1600); celebrate(.3); setGift(null); };
   // elus beneran
   const [game,setGame]=useState(false); const [hearts,setHearts]=useState([]); const stroke=useRef({on:false,x:0,y:0,d:0,tot:0,moved:0});
-  const sDown=e=>{ stroke.current={on:true,x:e.clientX,y:e.clientY,d:0,tot:0,moved:0}; };
+  const sDown=e=>{ stroke.current={on:true,x:e.clientX,y:e.clientY,d:0,tot:0,moved:0}; try{e.currentTarget.setPointerCapture(e.pointerId);}catch{} };
   const sMove=e=>{ const S=stroke.current; if(!S.on) return; const dd=Math.hypot(e.clientX-S.x,e.clientY-S.y); S.x=e.clientX; S.y=e.clientY; S.d+=dd; S.tot+=dd; S.moved+=dd;
     if(S.d>70){ S.d=0; const r=e.currentTarget.getBoundingClientRect(); const id=Math.random(); setHearts(h=>[...h.slice(-8),{id,x:e.clientX-r.left,y:e.clientY-r.top}]); setTimeout(()=>setHearts(h=>h.filter(v=>v.id!==id)),900); if(!sulk) setPose("pet",600); }
-    if(S.tot>520){ S.tot=-99999; act(PET_ACTIONS.find(x=>x.id==="pet"),{skipCd:sulk,say:sulk?"…yaudah deh, aku maafin. makasih udah ngelus 🥹":"aaa enak banget dielus-elus 🥹"}); } };
+    if(S.tot>(sulk?320:520)){ S.tot=-99999; act(PET_ACTIONS.find(x=>x.id==="pet"),{skipCd:sulk,say:sulk?"…yaudah deh, aku maafin. makasih udah ngelus 🥹":"aaa enak banget dielus-elus 🥹"}); } };
   const sUp=()=>{ stroke.current.on=false; };
   const doPoke=()=>{ if(stroke.current.moved>12){ stroke.current.moved=0; return; } if(sulk){ setSay("hmph 😤 elus aku dulu…"); return; } setPoke(p=>p+1); setPose("pet",700); setSay(POKE_LINES[Math.floor(Math.random()*POKE_LINES.length)]); playPop(); };
   const bumpDaily=(id,fish)=>setDaily(rows=>{ const r=rows.find(x=>x.day===today)||{day:today,feed:0,pet:0,play:0,bath:0,dance:0,sleep:0,seek:0,guess:0,snow:0,fish:0,total:0}; const n={...r,[id]:(r[id]||0)+1,total:r.total+1,fish:r.fish+(id==="feed"?Math.max(1,fish||0):0)}; return [n,...rows.filter(x=>x.day!==today)]; });
@@ -1023,7 +1023,7 @@ function CasaPet({notify}){
     if(DEMO||!supabase){ bumpDaily(a.id,fish); setPet(p=>{const c=petNow(p);const n={...c};if(a.id==="feed")n.food=Math.min(100,c.food+12+Math.min(fish,20)*.6);if(a.id==="pet")n.joy=Math.min(100,c.joy+8);if(a.id==="play"){n.joy=Math.min(100,c.joy+14);n.food=Math.max(0,c.food-4);n.clean=Math.max(0,c.clean-6);}if(a.id==="bath"){n.clean=Math.min(100,c.clean+25);n.joy=Math.max(0,c.joy-2);}if(a.id==="dance")n.joy=Math.min(100,c.joy+18);if(a.id==="sleep"){n.joy=Math.min(100,c.joy+5);}if(a.id==="snow"){n.joy=Math.min(100,c.joy+10);n.clean=Math.max(0,c.clean-3);}if(a.id==="guess")n.joy=Math.min(100,c.joy+6);return {...p,...n,xp:c.xp+(bonus?2:1),updated_at:new Date().toISOString(),last_action:a.id,last_at:new Date().toISOString()};}); return; }
     setBusy(true); const {data,error}=await petRpc(a.id,bonus,fish); setBusy(false);
     if(error){ notify(/pet_action/.test(error.message)?"Pinguin imup perlu update database. Admin jalankan update_semua.sql ya.":"Belum berhasil: "+error.message); return; }
-    if(data) setPet(data);
+    if(data) setPet(data); else load();
     if(a.id==="feed") supabase.rpc("pet_week_bonus").then(()=>load());
   };
   // bola salju: kadang dibales
