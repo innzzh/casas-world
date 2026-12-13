@@ -17,8 +17,26 @@ import awardsData from "./data/awards-1000jam.json";
 import "./style.css";
 
 const env = import.meta.env;
-const supabase = env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY
-  ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY) : null;
+// Kalau jaringan pengunjung memblokir *.supabase.co, request otomatis dialihkan
+// lewat domain web sendiri (/sb → rewrite Vercel ke Supabase).
+const SB_URL=(env.VITE_SUPABASE_URL||"").replace(/\/+$/,"");
+let sbViaProxy=false; try{ sbViaProxy=sessionStorage.getItem("casa-sb-proxy")==="1"; }catch{}
+const toProxy=u=>typeof location!=="undefined"&&SB_URL&&u.startsWith(SB_URL)?location.origin+"/sb"+u.slice(SB_URL.length):u;
+async function sbFetch(input,init){
+  const url=typeof input==="string"?input:input.url;
+  if(sbViaProxy) return fetch(toProxy(url),init);
+  const ctl=new AbortController(); const outer=init?.signal;
+  if(outer){ if(outer.aborted) ctl.abort(); else outer.addEventListener("abort",()=>ctl.abort(),{once:true}); }
+  const t=setTimeout(()=>ctl.abort(),6000);
+  try{ const r=await fetch(url,{...init,signal:ctl.signal}); clearTimeout(t); return r; }
+  catch(e){ clearTimeout(t); if(outer?.aborted) throw e;
+    const prox=toProxy(url); if(prox===url) throw e;
+    sbViaProxy=true; try{ sessionStorage.setItem("casa-sb-proxy","1"); }catch{}
+    return fetch(prox,init); }
+}
+const sbPub=u=>sbViaProxy?toProxy(u):u;
+const supabase = SB_URL && env.VITE_SUPABASE_ANON_KEY
+  ? createClient(SB_URL, env.VITE_SUPABASE_ANON_KEY, { global:{ fetch:sbFetch } }) : null;
 const SERVER_START = env.VITE_SERVER_START || "2026-02-14";
 const MUSIC_URL = env.VITE_MUSIC_URL || "";
 const SPOTIFY_DEFAULT = env.VITE_SPOTIFY_URL || [
@@ -1944,7 +1962,7 @@ function App(){
         const {error:uploadError}=await supabase.storage.from(bucket).upload(path,full,{upsert:false,cacheControl:"31536000",contentType:full.type});
         if(uploadError){setBusy(false);setUploadProgress("");notify(`Foto ke-${n+1} gagal diunggah: `+uploadError.message);return;}
         if(isJpg&&thumb.type==="image/jpeg") await supabase.storage.from(bucket).upload(`${base}.t.jpg`,thumb,{upsert:false,cacheControl:"31536000",contentType:"image/jpeg"});
-        urls.push(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl);
+        urls.push(sbPub(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl));
         continue;
       }
       const f=files[n];
@@ -1952,7 +1970,7 @@ function App(){
       const path=`${Date.now()}-${n}-${safeName}`;
       const {error:uploadError}=await supabase.storage.from(bucket).upload(path,f,{upsert:false});
       if(uploadError){setBusy(false);setUploadProgress("");notify(`Foto ke-${n+1} gagal diunggah: `+uploadError.message);return;}
-      urls.push(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl);
+      urls.push(sbPub(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl));
     }
     setUploadProgress("");
     const table = kind==="memory" ? "memories" : "videos";
