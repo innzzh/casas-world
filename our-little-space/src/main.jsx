@@ -136,6 +136,17 @@ const navItems = [
 // ===== Statistik pengunjung (khusus admin) =====
 const PAGE_LABEL=Object.fromEntries(navItems.map(([id,l])=>[id,l]));
 function visitorId(){ try{ let v=localStorage.getItem("casa-vid"); if(!v){ v=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)).replace(/[^A-Za-z0-9_-]/g,"").slice(0,32); localStorage.setItem("casa-vid",v);} return v; }catch{ return null; } }
+// cek versi baru: HP yang tabnya kebuka lama tetap dapet update tanpa harus nutup tab
+function UpdateBanner(){
+  const [upd,setUpd]=useState(false);
+  useEffect(()=>{ if(DEMO) return; const cur=[...document.scripts].map(x=>x.src||"").find(x=>/\/assets\/index-[^/]+\.js/.test(x)); if(!cur) return; const curName=cur.split("/assets/")[1];
+    let busy=false, found=false; const check=async()=>{ if(busy||found) return; busy=true; try{ const r=await fetch("/?_v="+Date.now(),{cache:"no-store"}); const t=await r.text(); const m=t.match(/\/assets\/(index-[^"']+\.js)/); if(m&&m[1]!==curName){ found=true; setUpd(true); } }catch{} busy=false; };
+    const vis=()=>{ if(document.visibilityState==="visible") check(); };
+    document.addEventListener("visibilitychange",vis); window.addEventListener("focus",vis); const iv=setInterval(check,120000); const t0=setTimeout(check,20000);
+    return ()=>{ document.removeEventListener("visibilitychange",vis); window.removeEventListener("focus",vis); clearInterval(iv); clearTimeout(t0); }; },[]);
+  if(!upd) return null;
+  return createPortal(<div className="upd-banner"><span>✨ Ada versi baru web ini</span><button type="button" onClick={()=>location.reload()}>Muat ulang</button><button type="button" className="x" onClick={()=>setUpd(false)} aria-label="Nanti">✕</button></div>,document.body);
+}
 function useTrackVisit(page,isAdmin){
   useEffect(()=>{ if(DEMO||!supabase||isAdmin||!page||page==="admin") return;
     const v=visitorId(); if(!v) return; const k=`casa-seen-${mkDay()}-${page}`;
@@ -654,7 +665,11 @@ function startCrowd(a,{setCrowd,nameRef,outbox,onChat,onAdmin,onCmd,onTarget,hid
     const lines=["halo semua 👋","fotonya lucu banget","aku di dekat sofa","ke ruang penghargaan yuk","kangen mabar wkwk"];
     const bots=[["Mima",-3,9],["Keju",8,14],["Jet",-11,20]].map(([name,x,d],i)=>({id:"bot"+i,name,x,d,dir:0,t:0}));
     setCrowd(bots.length);
-    const iv=setInterval(()=>{ bots.forEach(b=>{ b.t-=.15; if(b.t<=0){ b.dir=Math.random()*Math.PI*2; b.t=1+Math.random()*2.5; b.moving=Math.random()>.3; } if(b.moving){ const nx=b.x+Math.sin(b.dir)*.35, nd=b.d+Math.cos(b.dir)*.35; if(nx>-20&&nx<20&&nd>1&&nd<40){ b.x=nx; b.d=nd; } else b.t=0; }
+    const iv=setInterval(()=>{ while(outbox.current.length){ const ev=outbox.current.shift(); const b=bots.find(q=>q.id===ev.to); if(!b) continue; const now=Date.now();
+        if(ev.act==="push"){ b.x=Math.max(-20,Math.min(20,b.x+(ev.px||0)*3.6)); b.d=Math.max(1,Math.min(40,b.d+(ev.pd||0)*3.6)); b.t=2; b.moving=false; }
+        if(ev.act==="hug"){ apply(b.id,{act:"hug",actT:now,em:"🤗",emT:now}); b.t=2; b.moving=false; }
+        if(ev.act==="tos"){ apply(b.id,{act:"jump",actT:now,em:"🙌",emT:now}); } }
+      bots.forEach(b=>{ b.t-=.15; if(b.t<=0){ b.dir=Math.random()*Math.PI*2; b.t=1+Math.random()*2.5; b.moving=Math.random()>.3; } if(b.moving){ const nx=b.x+Math.sin(b.dir)*.35, nd=b.d+Math.cos(b.dir)*.35; if(nx>-20&&nx<20&&nd>1&&nd<40){ b.x=nx; b.d=nd; } else b.t=0; }
         const extra={}; const r=Math.random(); if(r<.004){ extra.em=["👋","❤️","🎉","👏"][Math.floor(Math.random()*4)]; extra.emT=Date.now(); } else if(r<.007){ extra.act=Math.random()<.5?"jump":"dance"; extra.actT=Date.now(); } else if(r<.009){ const text=lines[Math.floor(Math.random()*lines.length)]; onChat({id:b.id,name:b.name,text,t:Date.now()}); a.say(b.id,text); }
         apply(b.id,{name:b.name,x:b.x,d:b.d,dir:b.dir,moving:b.moving,...extra}); }); },150);
     return { stop:()=>clearInterval(iv), sendChat:t=>{ onChat({id:"me",name:nameRef.current,text:t,t:Date.now(),me:true}); a.say("me",t); } };
@@ -751,7 +766,7 @@ function Gallery3D({photos,onOpen,onClose}){
   const interact=kind=>{ const a=api.current; const t=who; if(!a||!t) return; const o=a.otherPos(t.id); setWho(null); if(!o) return; const me=a.me(); a.faceTo(o.x,o.d); const now=Date.now();
     if(kind==="hug"){ a.hug(); a.emote("🤗"); outbox.current.push({act:"hug",actT:now,to:t.id,em:"🤗",emT:now}); }
     if(kind==="tos"){ a.jump(); a.emote("🙌"); outbox.current.push({act:"tos",actT:now,to:t.id,em:"🙌",emT:now}); }
-    if(kind==="push"){ if(now-lastPush.current<1000) return; lastPush.current=now; const dx=o.x-me.x, dd=o.d-me.d, m=Math.hypot(dx,dd)||1; a.pushAnim(); outbox.current.push({act:"push",actT:now,to:t.id,px:+(dx/m).toFixed(2),pd:+(dd/m).toFixed(2)}); }
+    if(kind==="push"){ if(now-lastPush.current<1000) return; lastPush.current=now; const dx=o.x-me.x, dd=o.d-me.d, m=Math.hypot(dx,dd)||1; a.pushAnim(); a.knockOther(t.id,dx/m,dd/m); outbox.current.push({act:"push",actT:now,to:t.id,px:+(dx/m).toFixed(2),pd:+(dd/m).toFixed(2)}); }
     if(kind==="wave"){ emote("👋"); } };
   const onTarget=useCallback(p=>{ const a=api.current; if(!a) return; const o=a.otherPos(p.from); if(o) a.faceTo(o.x,o.d); const now=Date.now();
     if(p.act==="push"){ a.push(p.px||0,p.pd||0); outbox.current.push({act:"jump",actT:now,em:"💫",emT:now}); setTimeout(()=>say(`${p.name} dorong kamu 💨`),10); }
@@ -767,7 +782,7 @@ function Gallery3D({photos,onOpen,onClose}){
   const onChat=useCallback(m=>{ setChat(c=>[...c.slice(-39),m]); if(!m.me&&!chatOpenRef.current) setUnread(u=>u+1); },[]);
   const say=t=>setToast(t)||setTimeout(()=>setToast(""),1800);
   useEffect(()=>{ let dead=false; const prev=document.body.style.overflow; document.body.style.overflow="hidden"; document.body.classList.add("mus-open");
-    import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onZone:z=>{ setZone(z); gotStamp(z); },onSecret:k=>{ if(k==="open") say("Lemarinya geser… ada ruang rahasia! 🗝️"); if(k==="crown"){ say("Kamu dapet mahkota emas 👑 semua orang bisa lihat"); api.current?.emote("🎉"); outbox.current.push({em:"👑",emT:Date.now()}); } },onReady:()=>setReady(true),onAward:i=>setAward(i),onMap:()=>setMapOpen(true),onSeat:v=>{ setCanSit(v); setSitting(!!api.current?.isSitting?.()); },onNearOther:o=>{ setNearOther(o); if(!o) setWho(null); },onSpot:s=>{ setSpot(s); if(s!=="fountain") setWishOpen(false); if(s==="shelf"&&!api.current?.secretOpen()){ const f=api.current?.fish(); if(f&&f.got<f.total) say(`Lemari ini kayaknya bisa digeser… kumpulin semua ikan emas dulu (${f.got}/${f.total}) 🐟`); } },onFish:(g,t,isNew)=>{ setFish({got:g,total:t}); if(isNew){ if(g===t){ say(`Semua ${t} ikan emas ketemu! Kamu hebat 🎉`); api.current?.emote("🎉"); } else say(`Ikan emas ketemu! ${g}/${t} 🐟`); } },onNote:(i,dist)=>{ if(dist<14) g3Audio.tone(noteFreq(i),.28*Math.max(.15,1-dist/14)); },awards:awardsData.awards,awardsTitle:awardsData.event,awardsClosing:awardsData.closing}); if(dead){ a.destroy(); return; } api.current=a; setCap(a.capacity); setFish(a.fish()); a.setPhotos(photos.map((ph,i)=>({src:thumbOf(ph.src),fallback:ph.src,index:i}))); a.setQuality(localStorage.getItem("casa-galeri-grafik")||(window.innerWidth<700?"sedang":"tinggi")); net.current=startCrowd(a,{setCrowd,nameRef,outbox,onChat,onTarget,hiddenRef,onAdmin:v=>setMeAdm(v),onCmd:c=>{ const g=api.current; if(!g||!c) return; setFade(true); setTimeout(()=>{ if(c.t==="spot") g.goSpot(c.name); else if(c.t==="go") g.goTo(c.x,c.d); setFade(false); say("Admin mindahin kamu ke sini 👑"); },240); }}); })
+    import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onZone:z=>{ setZone(z); gotStamp(z); },onSecret:k=>{ if(k==="open") say("Lemarinya geser… ada ruang rahasia! 🗝️"); if(k==="crown"){ say("Kamu dapet mahkota emas 👑 semua orang bisa lihat"); api.current?.emote("🎉"); outbox.current.push({em:"👑",emT:Date.now()}); } },onReady:()=>setReady(true),onAward:i=>setAward(i),onMap:()=>setMapOpen(true),onSeat:v=>{ setCanSit(v); setSitting(!!api.current?.isSitting?.()); },onNearOther:o=>{ setNearOther(o); if(!o) setWho(null); },onSpot:s=>{ setSpot(s); if(s!=="fountain") setWishOpen(false); if(s==="shelf"&&!api.current?.secretOpen()){ const f=api.current?.fish(); if(f&&f.got<f.total) say(`Lemari ini kayaknya bisa digeser… kumpulin semua ikan emas dulu (${f.got}/${f.total}) 🐟`); } },onFish:(g,t,isNew)=>{ setFish({got:g,total:t}); if(isNew){ if(g===t){ say(`Semua ${t} ikan emas ketemu! Kamu hebat 🎉`); api.current?.emote("🎉"); } else say(`Ikan emas ketemu! ${g}/${t} 🐟`); } },onNote:(i,dist)=>{ if(dist<14) g3Audio.tone(noteFreq(i),.28*Math.max(.15,1-dist/14)); },awards:awardsData.awards,awardsTitle:awardsData.event,awardsClosing:awardsData.closing}); if(dead){ a.destroy(); return; } api.current=a; setCap(a.capacity); setFish(a.fish()); a.setPhotos(photos.map((ph,i)=>({src:thumbOf(ph.src),fallback:ph.src,index:i}))); a.setQuality(localStorage.getItem("casa-galeri-grafik")||(window.innerWidth<700?"sedang":"tinggi")); net.current=startCrowd(a,{setCrowd,nameRef,outbox,onChat,onTarget,hiddenRef,onAdmin:v=>{ setMeAdm(v); api.current?.adminSecret?.(v); },onCmd:c=>{ const g=api.current; if(!g||!c) return; setFade(true); setTimeout(()=>{ if(c.t==="spot") g.goSpot(c.name); else if(c.t==="go") g.goTo(c.x,c.d); setFade(false); say("Admin mindahin kamu ke sini 👑"); },240); }}); })
       .catch(e=>{ console.warn(e); if(!dead) setErr(String(e?.message||e).slice(0,140)); });
     // pakai e.code biar tombol nggak "nyangkut" (misal w dilepas pas Shift masih ditekan)
     const KMAP={KeyW:"w",KeyA:"a",KeyS:"s",KeyD:"d",ArrowUp:"ArrowUp",ArrowDown:"ArrowDown",ArrowLeft:"ArrowLeft",ArrowRight:"ArrowRight",ShiftLeft:"Shift",ShiftRight:"Shift"};
@@ -816,7 +831,7 @@ function Gallery3D({photos,onOpen,onClose}){
   const inAwards=zone==="Ruang Penghargaan";
   // sentuhan layar: geser = muter pandangan, cubit = zoom
   const touches=useRef(new Map()), down=useRef(null);
-  const pDown=e=>{ if(e.pointerType==="mouse"&&e.button!==0) return; touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY}); try{e.currentTarget.setPointerCapture(e.pointerId);}catch{} if(touches.current.size===1) down.current={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:0,t:Date.now()}; else { down.current=null; const [p1,p2]=[...touches.current.values()]; touches.current.pinch=Math.hypot(p1.x-p2.x,p1.y-p2.y); } };
+  const pDown=e=>{ touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY}); try{e.currentTarget.setPointerCapture(e.pointerId);}catch{} if(touches.current.size===1) down.current={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:0,t:Date.now()}; else { down.current=null; const [p1,p2]=[...touches.current.values()]; touches.current.pinch=Math.hypot(p1.x-p2.x,p1.y-p2.y); } };
   const pMove=e=>{ if(!touches.current.has(e.pointerId)) return; touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY}); const a=api.current; if(!a) return;
     if(touches.current.size>=2){ const [p1,p2]=[...touches.current.values()]; const dd=Math.hypot(p1.x-p2.x,p1.y-p2.y); if(touches.current.pinch){ a.zoomBy(touches.current.pinch/dd); } touches.current.pinch=dd; return; }
     const d=down.current; if(!d) return; const dx=e.clientX-d.lx, dy=e.clientY-d.ly; d.lx=e.clientX; d.ly=e.clientY; d.moved+=Math.abs(dx)+Math.abs(dy); if(d.moved>8){ a.look(dx,dy); setHint(false); } };
@@ -825,7 +840,7 @@ function Gallery3D({photos,onOpen,onClose}){
   const wheel=e=>{ api.current?.zoomBy(e.deltaY>0?1.08:.93); };
   if(err) return <MuseumCss photos={photos} onOpen={onOpen} onClose={onClose} note={err}/>;
   return createPortal(<div className="mus g3" data-lenis-prevent>
-    <div className="g3-canvas" ref={box} onPointerDown={pDown} onPointerMove={pMove} onPointerUp={pUp} onPointerCancel={e=>{ touches.current.delete(e.pointerId); down.current=null; }} onWheel={wheel}/>
+    <div className="g3-canvas" ref={box} onContextMenu={e=>e.preventDefault()} onPointerDown={pDown} onPointerMove={pMove} onPointerUp={pUp} onPointerCancel={e=>{ touches.current.delete(e.pointerId); down.current=null; }} onWheel={wheel}/>
     {flash&&<div className="g3-flash"/>}
     {!ready&&<div className="g3-veil"><img src="./galeri/pg_front_0.png" alt=""/><b>Galeri Kenangan</b><div className="g3-bar"><i/></div><small>{tip}</small></div>}
     <div className="g3-hud">
@@ -2827,4 +2842,4 @@ function PageTitle({eyebrow,title,subtitle}){return <div className="page-title">
 function SearchBar({value,onChange,placeholder}){return <div className="searchbar"><Search size={16}/><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></div>;}
 function Empty({text}){return <div className="empty-state"><Sparkles size={22}/><p>{text}</p></div>;}
 
-createRoot(document.getElementById("root")).render(<MotionConfig reducedMotion="user"><App/>{!DEMO&&<Analytics/>}</MotionConfig>);
+createRoot(document.getElementById("root")).render(<MotionConfig reducedMotion="user"><App/><UpdateBanner/>{!DEMO&&<Analytics/>}</MotionConfig>);

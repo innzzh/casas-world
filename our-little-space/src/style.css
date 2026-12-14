@@ -2940,3 +2940,7 @@ body.mus-open .party,body.mus-open .parade,body.mus-open .egg-fab,body.mus-open 
 .g3-seg button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 6px;border-radius:14px;border:1px solid #ffffff22;background:#ffffff10;color:#fff;cursor:pointer}
 .g3-seg button b{font:800 12.5px Manrope,sans-serif}.g3-seg button small{font:600 10px Manrope,sans-serif;color:#b9bce0;text-align:center}
 .g3-seg button.on{background:#fff6d6;color:#23264a;border-color:#fff6d6}.g3-seg button.on small{color:#6b6577}
+.upd-banner{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:999px;background:#23264a;color:#fff;font:700 13px Manrope,sans-serif;box-shadow:0 12px 30px #0006;white-space:nowrap;animation:musIn .3s ease}
+.upd-banner button{border:0;border-radius:999px;padding:8px 14px;background:#fff6d6;color:#23264a;font:800 12.5px Manrope,sans-serif;cursor:pointer}
+.upd-banner button.x{padding:8px 10px;background:#ffffff1c;color:#fff}
+body.mus-open .upd-banner{bottom:auto;top:calc(60px + env(safe-area-inset-top))}
