@@ -22,13 +22,16 @@ const env = import.meta.env;
 // lewat domain web sendiri (/sb → rewrite Vercel ke Supabase).
 const SB_URL=(env.VITE_SUPABASE_URL||"").replace(/\/+$/,"");
 let sbViaProxy=false; try{ sbViaProxy=sessionStorage.getItem("casa-sb-proxy")==="1"; }catch{}
-const toProxy=u=>typeof location!=="undefined"&&SB_URL&&u.startsWith(SB_URL)?location.origin+"/sb"+u.slice(SB_URL.length):u;
+// Storage lewat fungsi khusus (Supabase Storage nolak kalau lewat rewrite biasa), sisanya lewat /sb
+const toProxy=u=>{ if(typeof location==="undefined"||!SB_URL||!u.startsWith(SB_URL)) return u; const rest=u.slice(SB_URL.length); return rest.startsWith("/storage/v1/")?location.origin+"/api/sbs?p="+encodeURIComponent(rest):location.origin+"/sb"+rest; };
 async function sbFetch(input,init){
   const url=typeof input==="string"?input:input.url;
   if(sbViaProxy) return fetch(toProxy(url),init);
   const ctl=new AbortController(); const outer=init?.signal;
   if(outer){ if(outer.aborted) ctl.abort(); else outer.addEventListener("abort",()=>ctl.abort(),{once:true}); }
-  const t=setTimeout(()=>ctl.abort(),6000);
+  // upload foto di HP bisa lama, jadi batas waktunya lebih panjang biar nggak dikira jaringan keblokir
+  const slow=url.includes("/storage/v1/")&&init&&init.method&&init.method!=="GET";
+  const t=setTimeout(()=>ctl.abort(),slow?90000:6000);
   try{ const r=await fetch(url,{...init,signal:ctl.signal}); clearTimeout(t); return r; }
   catch(e){ clearTimeout(t); if(outer?.aborted) throw e;
     const prox=toProxy(url); if(prox===url) throw e;
