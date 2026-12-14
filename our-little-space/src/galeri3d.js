@@ -2,6 +2,7 @@
 // Dimuat terpisah (dynamic import) biar halaman utama tetap ringan.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 export const CAPACITY = 500;
@@ -21,7 +22,7 @@ const LOUNGE = { x1: -4.8, x2: 4.8, d1: 87.6, d2: 98.4 };
 // balkon lantai 2 di kiri-kanan lobi (|x| antara xi..22), tangga di sebelahnya
 const BAL = { y: 3, xi: 18.4, d1: .6, d2: 11.4, sb: 11.4, s1: 4.9, s2: 7.5 }; // tangga turun dari pinggir balkon ke tengah lobi
 // ruang rahasia di balik lemari buku (dinding kiri ruang Lavender)
-const SR = { x1: -30, x2: -22, d1: 90, d2: 98, door: 94, dw: 1.1 };
+const SR = { x1: -38, x2: -22, d1: 86, d2: 102, door: 94, dw: 1.1 };
 function groundAt(x, d) {
   const ax = Math.abs(x);
   if (d < 11.9) {
@@ -578,109 +579,170 @@ export async function mountGallery(container, opts) {
     });
   }
 
-  // ---------- ruang rahasia ----------
+  // ---------- ruang rahasia: tempat nongkrong anak Casa ----------
   const SECRET = { open: false, t: 0, shelf: null, lid: null, chestOpen: false };
+  const SECRET_G = new THREE.Group(); SECRET_G.visible = false; scene.add(SECRET_G);
   {
-    const fT = parquetTexture(); fT.repeat.set(2, 2);
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(SR.x2 - SR.x1, SR.d2 - SR.d1), new THREE.MeshStandardMaterial({ map: fT, roughness: .5, color: "#e8c9a6" })); fl.rotation.x = -Math.PI / 2; fl.position.set((SR.x1 + SR.x2) / 2, 0, -(SR.d1 + SR.d2) / 2); scene.add(fl);
-    const SH = 3.6, cx = (SR.x1 + SR.x2) / 2, cd = (SR.d1 + SR.d2) / 2, sw = SR.x2 - SR.x1, sl = SR.d2 - SR.d1;
+    const add = o => { SECRET_G.add(o); return o; };
+    const SH = 4.2, cx = (SR.x1 + SR.x2) / 2, cd = (SR.d1 + SR.d2) / 2, sw = SR.x2 - SR.x1, sl = SR.d2 - SR.d1;
+    const fT = parquetTexture(); fT.repeat.set(4, 4);
+    const fl = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, sl), new THREE.MeshStandardMaterial({ map: fT, roughness: .5, color: "#e8c9a6" }))); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0, -cd);
     const wm = new THREE.MeshStandardMaterial({ color: "#5b3a5e", roughness: .9 });
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(sw, sl), new THREE.MeshStandardMaterial({ color: "#2b1d33", roughness: .9 })); ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, SH, -cd); scene.add(ceil);
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(sl, SH), wm); back.position.set(SR.x1, SH / 2, -cd); back.rotation.y = Math.PI / 2; scene.add(back);
-    [[SR.d1, Math.PI], [SR.d2, 0]].forEach(([d, ry]) => { const w = new THREE.Mesh(new THREE.PlaneGeometry(sw, SH), wm); w.position.set(cx, SH / 2, -d); w.rotation.y = ry; scene.add(w); });
-    // sisi dalam dinding aula (ada lubang pintu)
-    [[SR.d1, SR.door - SR.dw], [SR.door + SR.dw, SR.d2]].forEach(([a, b]) => { const w = new THREE.Mesh(new THREE.PlaneGeometry(b - a, SH), wm); w.position.set(SR.x2 - .01, SH / 2, -(a + b) / 2); w.rotation.y = -Math.PI / 2; scene.add(w); });
-    { const w = new THREE.Mesh(new THREE.PlaneGeometry(SR.dw * 2, SH - 2.6), wm); w.position.set(SR.x2 - .01, 2.6 + (SH - 2.6) / 2, -SR.door); w.rotation.y = -Math.PI / 2; scene.add(w); }
-    // tulisan
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, .9), new THREE.MeshBasicMaterial({ map: cvTex(1024, 220, g => { g.shadowColor = "#ffb3e6"; g.shadowBlur = 30; g.fillStyle = "#ffe3f6"; g.font = "italic 600 96px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Hai, penjelajah ✦", 512, 100); g.shadowBlur = 0; g.fillStyle = "#e9cfff"; g.font = "600 40px Manrope, sans-serif"; g.fillText("kamu udah nemu semua ikan emas", 512, 182); }), transparent: true }));
-    sign.position.set(SR.x1 + .02, 2.6, -cd); sign.rotation.y = Math.PI / 2; scene.add(sign);
-    // lampu tumbler di sepanjang dinding
-    const fairy = new THREE.InstancedMesh(new THREE.SphereGeometry(.045, 8, 6), new THREE.MeshBasicMaterial({ color: "#fff" }), 90); let fi = 0;
+    const ceil = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, sl), new THREE.MeshStandardMaterial({ color: "#2b1d33", roughness: .9 }))); ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, SH, -cd);
+    const back = add(new THREE.Mesh(new THREE.PlaneGeometry(sl, SH), wm)); back.position.set(SR.x1, SH / 2, -cd); back.rotation.y = Math.PI / 2;
+    [[SR.d1, Math.PI], [SR.d2, 0]].forEach(([d, ry]) => { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, SH), wm)); w.position.set(cx, SH / 2, -d); w.rotation.y = ry; });
+    [[SR.d1, SR.door - SR.dw], [SR.door + SR.dw, SR.d2]].forEach(([a, b]) => { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(b - a, SH), wm)); w.position.set(SR.x2 - .01, SH / 2, -(a + b) / 2); w.rotation.y = -Math.PI / 2; });
+    { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(SR.dw * 2, SH - 2.6), wm)); w.position.set(SR.x2 - .01, 2.6 + (SH - 2.6) / 2, -SR.door); w.rotation.y = -Math.PI / 2; }
+    const sign = add(new THREE.Mesh(new THREE.PlaneGeometry(5, 1.07), new THREE.MeshBasicMaterial({ map: cvTex(1024, 220, g => { g.shadowColor = "#ffb3e6"; g.shadowBlur = 30; g.fillStyle = "#ffe3f6"; g.font = "italic 600 96px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Hai, penjelajah ✦", 512, 100); g.shadowBlur = 0; g.fillStyle = "#e9cfff"; g.font = "600 40px Manrope, sans-serif"; g.fillText("kamu udah nemu semua ikan emas", 512, 182); }), transparent: true })));
+    sign.position.set(SR.x1 + .02, 3.1, -cd); sign.rotation.y = Math.PI / 2;
+    // lampu kerlip
+    const fairy = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.045, 8, 6), new THREE.MeshBasicMaterial({ color: "#fff" }), 200)); let fi = 0;
     const cols = ["#ffd27a", "#ffb3e6", "#a8e6ff", "#c9ffb3"];
-    for (let k = 0; k < 30; k++) { const d = SR.d1 + .3 + k * (sl - .6) / 29; M.makeTranslation(SR.x1 + .05, SH - .35 - Math.abs(Math.sin(k * .6)) * .25, -d); fairy.setMatrixAt(fi, M); fairy.setColorAt(fi++, C.set(cols[k % 4])); }
-    [SR.d1 + .05, SR.d2 - .05].forEach(d => { for (let k = 0; k < 30; k++) { const x = SR.x1 + .3 + k * (sw - .6) / 29; M.makeTranslation(x, SH - .35 - Math.abs(Math.sin(k * .6)) * .25, -d); fairy.setMatrixAt(fi, M); fairy.setColorAt(fi++, C.set(cols[(k + 1) % 4])); } });
-    fairy.count = fi; scene.add(fairy);
-    const pl = new THREE.PointLight("#ffc9a0", 6, 10, 1.4); pl.position.set(cx, SH - .6, -cd); scene.add(pl);
-    // karpet & bantal bulat
-    const rug = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), new THREE.MeshStandardMaterial({ color: "#c76a9b", roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(cx, .01, -cd); scene.add(rug);
-    // pinguin boneka raksasa
-    const plush = makePenguin(); plush.root.scale.setScalar(1.5); plush.root.position.set(-29.3, 0, -90.75); plush.root.rotation.y = Math.PI / 2 + .6; plush.crown.visible = true; scene.add(plush.root);
-    ANIM.push(t => { if (st.x > -20) return; plush.flipR.rotation.z = .4 + Math.abs(Math.sin(t * 3)) * .9; plush.head.rotation.z = Math.sin(t * 1.3) * .08; });
-    DECOR_BLOCKS.push([-29.9, -28.6, 90.2, 91.4]);
-    // ---------- penghuni ruang rahasia: penguin-penguin yang lagi santai ----------
-    {
-      const bubble = (text, w = 1.5) => { const c = document.createElement("canvas"); c.width = 512; c.height = 160; const g = c.getContext("2d"); g.font = "700 46px Manrope, sans-serif";
-        const tw = Math.min(480, g.measureText(text).width + 56); g.fillStyle = "rgba(255,255,255,.97)"; g.beginPath(); rrect(g, (512 - tw) / 2, 10, tw, 104, 34); g.fill(); g.beginPath(); g.moveTo(236, 112); g.lineTo(276, 112); g.lineTo(256, 146); g.fill();
-        g.fillStyle = "#23264a"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 256, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); w *= .68; sp.scale.set(w, w * 160 / 512, 1); sp.center.set(.5, 0); scene.add(sp); return sp; };
-      const icon = (e, s = .45) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cvTex(128, 128, g => { g.font = "96px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(e, 64, 72); }), transparent: true, depthWrite: false })); sp.scale.set(s, s, 1); scene.add(sp); return sp; };
-      const npcs = [];
-      // ry: arah hadap (0 = ke pintu masuk galeri, PI/2 = ke kanan/+x, -PI/2 = ke kiri/-x)
-      const npc = (x, d, ry, pose = {}) => { const p = makePenguin(); p.root.position.set(x, pose.y || 0, -d); p.root.rotation.y = ry; scene.add(p.root);
-        if (pose.fl != null) p.flipL.rotation.z = -pose.fl; if (pose.fr != null) p.flipR.rotation.z = pose.fr; if (pose.fx != null) { p.flipL.rotation.x = p.flipR.rotation.x = pose.fx; }
-        if (pose.hx) p.head.rotation.x = pose.hx; if (pose.hz) p.head.rotation.z = pose.hz; if (pose.lean) p.body.rotation.x = pose.lean;
-        if (pose.sit) { p.footL.position.set(-.12, .06, .22); p.footR.position.set(.12, .06, .22); }
-        if (pose.lie) { p.root.rotation.set(0, ry, Math.PI / 2); }
-        DECOR_BLOCKS.push([x - .35, x + .35, d - .35, d + .35]); npcs.push({ p, ph: Math.random() * 7, lie: !!pose.lie }); return p; };
-      const dark = new THREE.MeshStandardMaterial({ color: "#1d1d26", roughness: .4 });
-      // 1) main game bareng di depan TV
-      const tvT = cvTex(512, 288, (g, w, h) => { const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#7fc8ff"); sky.addColorStop(1, "#d8f0ff"); g.fillStyle = sky; g.fillRect(0, 0, w, h);
-        [[40, 220, 120, "#5bbf5b"], [200, 180, 90, "#f2c14e"], [330, 140, 110, "#e8625c"], [440, 100, 70, "#8a6bd6"]].forEach(([x, y, ww, c]) => { g.fillStyle = c; g.fillRect(x, y, ww, 22); g.fillStyle = "#0003"; g.fillRect(x, y + 18, ww, 4); });
-        const av = (x, y, c) => { g.fillStyle = "#f5d36b"; g.fillRect(x + 6, y - 46, 22, 20); g.fillStyle = c; g.fillRect(x, y - 26, 34, 24); g.fillStyle = "#3b4a8c"; g.fillRect(x + 2, y - 2, 12, 2); g.fillRect(x + 20, y - 2, 12, 2); g.fillStyle = "#222"; g.fillRect(x + 11, y - 40, 3, 3); g.fillRect(x + 20, y - 40, 3, 3); };
-        av(70, 220, "#2f8fd8"); av(225, 180, "#e84a7f");
-        g.fillStyle = "#fff"; g.font = "800 22px Manrope, sans-serif"; g.fillText("LEVEL 12", 18, 32); g.fillText("⭐ 340", w - 110, 32); });
-      const tv = new THREE.Mesh(new THREE.BoxGeometry(.08, .82, 1.4), dark); tv.position.set(SR.x1 + .06, 1.35, -97.1); scene.add(tv);
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.3, .73), new THREE.MeshBasicMaterial({ map: tvT })); scr.position.set(SR.x1 + .105, 1.35, -97.1); scr.rotation.y = Math.PI / 2; scene.add(scr);
-      const tvGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(140,200,255,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .35 })); tvGlow.scale.set(2.6, 1.8, 1); tvGlow.position.set(SR.x1 + .3, 1.35, -97.1); scene.add(tvGlow);
-      const stand = new THREE.Mesh(new THREE.BoxGeometry(.45, .5, 1.6), new THREE.MeshStandardMaterial({ color: "#6b4a33", roughness: .7 })); stand.position.set(SR.x1 + .25, .25, -97.1); scene.add(stand);
-      [96.6, 97.6].forEach((d, i) => { const p = npc(-28.3, d, -Math.PI / 2, { sit: true, fx: -1.2, fl: .15, fr: .15, lean: .1 });
-        const pad = new THREE.Mesh(new THREE.BoxGeometry(.2, .06, .12), dark); pad.position.set(0, .5, .3); p.body.add(pad); const cush = new THREE.Mesh(new THREE.CylinderGeometry(.42, .45, .14, 20), new THREE.MeshStandardMaterial({ color: i ? "#7fc8ff" : "#ffb3e6", roughness: 1 })); cush.position.set(-28.3, .07, -d); scene.add(cush); p.root.position.y = .14; });
-      bubble("dikit lagi menang!!", 1.6).position.set(-28.3, 1.5, -96.6);
-      // 2) lagi asik ngobrol
-      npc(-26.3, 97.3, Math.PI / 2, { fr: .9, fl: .3 }); npc(-25.3, 97.3, -Math.PI / 2, { fl: .5, fr: .25, hz: .12 });
-      bubble("terus terus??", 1.3).position.set(-26.3, 1.45, -97.3); bubble("jadi gini…", 1.2).position.set(-25.3, 1.75, -97.3);
-      // 3) lagi baca AU di HP sambil rebahan di bantal
-      const bean = new THREE.Mesh(new THREE.SphereGeometry(.6, 20, 12), new THREE.MeshStandardMaterial({ color: "#ffd27a", roughness: .95 })); bean.scale.y = .5; bean.position.set(-23.4, .28, -97.1); scene.add(bean);
-      { const p = npc(-23.4, 97.1, Math.PI * .85, { sit: true, fx: -1.4, fl: .1, fr: .1, hx: .3, lean: -.25 }); p.root.position.y = .35;
-        const ph = new THREE.Mesh(new THREE.BoxGeometry(.13, .22, .02), dark); ph.position.set(0, .62, .33); ph.rotation.x = -.6; p.body.add(ph);
-        const sc2 = new THREE.Mesh(new THREE.PlaneGeometry(.11, .19), new THREE.MeshBasicMaterial({ color: "#cfe6ff" })); sc2.position.set(0, .62, .343); sc2.rotation.x = -.6; p.body.add(sc2); }
-      bubble("AU part 37 😳", 1.4).position.set(-23.4, 1.65, -97.1);
-      // 4) lagi berantem
-      npc(-27.1, 91.2, Math.PI / 2, { fl: 2.2, fr: 2.2, lean: .2 }); npc(-26.1, 91.2, -Math.PI / 2, { fl: 2.4, fr: 1.8, lean: .2 });
-      icon("💢", .5).position.set(-27.1, 1.55, -91.2); icon("💢", .5).position.set(-26.1, 1.6, -91.2);
-      const dust = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(230,225,215,1)"), transparent: true, depthWrite: false, opacity: .55 })); dust.scale.set(1.7, .7, 1); dust.position.set(-26.6, .3, -91.2); scene.add(dust);
-      // 5) lagi debat, masing-masing di podium
-      const podM = new THREE.MeshStandardMaterial({ color: "#3a2f45", roughness: .5 });
-      [[-24.5, 91.0, Math.PI / 2 - .4, "Nggak bisa gitu dong!"], [-23.2, 91.0, -Math.PI / 2 + .4, "Setuju! eh nggak deng"]].forEach(([x, d, ry, txt], i) => {
-        const pod = new THREE.Mesh(new THREE.BoxGeometry(.5, .75, .4), podM); pod.position.set(x + (i ? -.38 : .38) * .6, .375, -(d - .02)); pod.rotation.y = ry; scene.add(pod);
-        npc(x, d, ry, { fr: i ? .3 : 1.6, fl: i ? 1.4 : .3 }); bubble(txt, 1.55).position.set(x, 1.5 + i * .3, -d); });
-      // 6) lagi tidur pulas di bantal
-      const bean2 = new THREE.Mesh(new THREE.SphereGeometry(.7, 20, 12), new THREE.MeshStandardMaterial({ color: "#a8d8ff", roughness: .95 })); bean2.scale.y = .45; bean2.position.set(-29.0, .3, -92.6); scene.add(bean2);
-      { const p = npc(-29.0, 92.6, 0, { lie: true, fl: .1, fr: .1 }); p.root.position.y = .62; p.root.rotation.set(0, Math.PI / 2, Math.PI / 2 - .2); }
-      const zz = icon("💤", .5); zz.position.set(-28.8, 1.25, -92.6);
-      // napas pelan biar kerasa hidup (cuma pas kita di dalem ruangan)
-      ANIM.push(t => { if (st.x > -21.5) return; npcs.forEach(n => { const s = 1 + Math.sin(t * (n.lie ? 1.2 : 2) + n.ph) * (n.lie ? .025 : .012); n.p.body.scale.set(1, s, 1); }); zz.position.y = 1.25 + Math.sin(t * 1.5) * .08; zz.material.opacity = .6 + Math.sin(t * 1.5) * .4; tvGlow.material.opacity = .3 + Math.sin(t * 7) * .05; });
-    }
+    for (let k = 0; k < 60; k++) { const d = SR.d1 + .3 + k * (sl - .6) / 59; M.makeTranslation(SR.x1 + .05, SH - .4 - Math.abs(Math.sin(k * .5)) * .3, -d); fairy.setMatrixAt(fi, M); fairy.setColorAt(fi++, C.set(cols[k % 4])); }
+    [SR.d1 + .05, SR.d2 - .05].forEach(d => { for (let k = 0; k < 60; k++) { const x = SR.x1 + .3 + k * (sw - .6) / 59; M.makeTranslation(x, SH - .4 - Math.abs(Math.sin(k * .5)) * .3, -d); fairy.setMatrixAt(fi, M); fairy.setColorAt(fi++, C.set(cols[(k + 1) % 4])); } });
+    fairy.count = fi;
+    { const pl = new THREE.PointLight("#ffc9a0", 9, 17, 1.2); pl.position.set(cx, SH - .5, -cd); scene.add(pl); }
+    // karpet
+    [["#c76a9b", cx + 2, cd, 3], ["#6a8fc7", -34.5, 98.5, 2.2], ["#8fc76a", -26, 99.6, 2.4]].forEach(([c, x, d, r]) => { const rug = add(new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }))); rug.rotation.x = -Math.PI / 2; rug.position.set(x, .01, -d); });
+    const block = (x1, x2, d1, d2) => DECOR_BLOCKS.push([x1, x2, d1, d2]);
+    // ---- furnitur ----
+    const wood = new THREE.MeshStandardMaterial({ color: "#7a4a2a", roughness: .7 }), dark = new THREE.MeshStandardMaterial({ color: "#1d1d26", roughness: .4 });
+    const goldB = new THREE.MeshStandardMaterial({ color: "#ffcf4a", metalness: .85, roughness: .25 });
+    const box = (w, h, dd, mat, x, y, d, ry = 0) => { const m = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), mat)); m.position.set(x, y, -d); m.rotation.y = ry; return m; };
+    const bean = (x, d, c, r = .6) => { const b = add(new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10), new THREE.MeshStandardMaterial({ color: c, roughness: .95 }))); b.scale.y = .5; b.position.set(x, r * .45, -d); block(x - r * .8, x + r * .8, d - r * .8, d + r * .8); };
+    const sofa = (x, d, ry, c) => { const g = new THREE.Group(); g.position.set(x, 0, -d); g.rotation.y = ry; add(g); const m = new THREE.MeshStandardMaterial({ color: c, roughness: .9 });
+      const s1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, .42, .9), m); s1.position.y = .21; g.add(s1); const s2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, .7, .22), m); s2.position.set(0, .6, -.34); g.add(s2);
+      [-1, 1].forEach(sg => { const a = new THREE.Mesh(new THREE.BoxGeometry(.22, .58, .9), m); a.position.set(sg * 1.0, .4, 0); g.add(a); }); };
+    const table = (x, d, r = .55) => { const t = add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, .06, 24), wood)); t.position.set(x, .48, -d); const l = add(new THREE.Mesh(new THREE.CylinderGeometry(.06, .1, .46, 10), wood)); l.position.set(x, .23, -d); block(x - r, x + r, d - r, d + r); };
+    // pojok game: TV besar
+    const tvT = cvTex(512, 288, (g, w, h) => { const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#7fc8ff"); sky.addColorStop(1, "#d8f0ff"); g.fillStyle = sky; g.fillRect(0, 0, w, h);
+      [[40, 220, 120, "#5bbf5b"], [200, 180, 90, "#f2c14e"], [330, 140, 110, "#e8625c"], [440, 100, 70, "#8a6bd6"]].forEach(([x, y, ww, c]) => { g.fillStyle = c; g.fillRect(x, y, ww, 22); g.fillStyle = "#0003"; g.fillRect(x, y + 18, ww, 4); });
+      const av = (x, y, c) => { g.fillStyle = "#f5d36b"; g.fillRect(x + 6, y - 46, 22, 20); g.fillStyle = c; g.fillRect(x, y - 26, 34, 24); g.fillStyle = "#3b4a8c"; g.fillRect(x + 2, y - 2, 12, 2); g.fillRect(x + 20, y - 2, 12, 2); g.fillStyle = "#222"; g.fillRect(x + 11, y - 40, 3, 3); g.fillRect(x + 20, y - 40, 3, 3); };
+      av(70, 220, "#2f8fd8"); av(225, 180, "#e84a7f"); av(350, 140, "#4caf50"); g.fillStyle = "#fff"; g.font = "800 22px Manrope, sans-serif"; g.fillText("LEVEL 12", 18, 32); g.fillText("⭐ 340", w - 110, 32); });
+    box(.1, 1.1, 1.9, dark, SR.x1 + .06, 1.5, 99.5);
+    const scr = add(new THREE.Mesh(new THREE.PlaneGeometry(1.78, 1.0), new THREE.MeshBasicMaterial({ map: tvT }))); scr.position.set(SR.x1 + .115, 1.5, -99.5); scr.rotation.y = Math.PI / 2;
+    box(.5, .5, 2.2, wood, SR.x1 + .3, .25, 99.5); block(SR.x1, SR.x1 + .6, 98.3, 100.7);
+    // pojok baca AU: rak buku + sofa + bantal
+    const shelfM = new THREE.MeshStandardMaterial({ color: "#5a3a26", roughness: .7 });
+    const books2 = add(new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .8 }), 260)); let b2 = 0;
+    const bookCols = ["#c0392b", "#2f6f9f", "#e0b04a", "#4c8a5a", "#8a4fa0", "#d97b52", "#f2e6d0"];
+    [[-28.6], [-25.4]].forEach(([x0]) => { box(2.8, 2.6, .4, shelfM, x0, 1.3, SR.d2 - .22); block(x0 - 1.4, x0 + 1.4, SR.d2 - .45, SR.d2);
+      [.3, .9, 1.5, 2.1].forEach(y => { let x = x0 - 1.3; while (x < x0 + 1.25 && b2 < 260) { const w = .06 + Math.random() * .06, h2 = .38 + Math.random() * .14; Q.identity(); P.set(x + w / 2, y + h2 / 2, -(SR.d2 - .3)); SC.set(w, h2, .28); M.compose(P, Q, SC); books2.setMatrixAt(b2, M); books2.setColorAt(b2++, C.set(bookCols[b2 % 7])); x += w + .01; } }); });
+    books2.count = b2;
+    sofa(-27, 98.8, Math.PI, "#b46a8f"); block(-28.1, -25.9, 98.35, 99.25);
+    bean(-24, 100.2, "#ffd27a"); bean(-29.8, 100.6, "#a8d8ff");
+    // tempat makan: meja + martabak & minuman
+    table(-28.8, 91.6, .75);
+    const plate = add(new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .04, 20), new THREE.MeshStandardMaterial({ color: "#f3efe6" }))); plate.position.set(-28.8, .53, -91.6);
+    const mart = add(new THREE.Mesh(new THREE.CylinderGeometry(.27, .27, .07, 8, 1, false, 0, Math.PI * 1.6), new THREE.MeshStandardMaterial({ color: "#d9a24e", roughness: .6 }))); mart.position.set(-28.8, .58, -91.6);
+    [[-28.35, 91.25], [-29.2, 91.95], [-28.4, 92.05]].forEach(([x, d], i) => { const cup = add(new THREE.Mesh(new THREE.CylinderGeometry(.06, .05, .16, 12), new THREE.MeshStandardMaterial({ color: ["#ff8fb1", "#7fc8ff", "#ffd27a"][i], roughness: .4 }))); cup.position.set(x, .59, -d); });
+    // tempat gosip: meja bundar kecil + camilan
+    table(-31.4, 95.6, .5);
+    const snack = add(new THREE.Mesh(new THREE.SphereGeometry(.22, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#ffb347", roughness: .8 }))); snack.position.set(-31.4, .51, -95.6);
+    // karaoke: panggung kecil + mic + speaker
+    const stage = add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, .18, 32), new THREE.MeshStandardMaterial({ color: "#3a2f45", roughness: .5 }))); stage.position.set(-24.6, .09, -88);
+    const mic = add(new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, 1.25, 6), dark)); mic.position.set(-24.6, .8, -88.65);
+    const micH = add(new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), dark)); micH.position.set(-24.6, 1.45, -88.65);
+    [-26.2, -23].forEach(x => { box(.4, .9, .35, dark, x, .45, 87.1); const cone2 = add(new THREE.Mesh(new THREE.CircleGeometry(.12, 16), new THREE.MeshStandardMaterial({ color: "#444", roughness: .3 }))); cone2.position.set(x, .55, -(87.1 - .18)); cone2.rotation.y = Math.PI; block(x - .25, x + .25, 86.9, 87.35); });
+    // speaker soundboard
+    box(.45, .7, .35, dark, -32.6, .35, 101.3); block(-32.85, -32.35, 101.1, 101.5);
+    // pojok tidur
+    bean(-37, 89.6, "#c9b3ff", .7); bean(-35.6, 88.4, "#a8d8ff", .7);
+    // tanaman
+    [[-37.3, 86.6], [-22.8, 86.6], [-22.8, 101.4], [-37.3, 101.4]].forEach(([x, d]) => { const pot = add(new THREE.Mesh(new THREE.CylinderGeometry(.3, .24, .5, 14), new THREE.MeshStandardMaterial({ color: "#efe7da", roughness: .6 }))); pot.position.set(x, .25, -d); const bu = add(new THREE.Mesh(new THREE.IcosahedronGeometry(.42, 1), new THREE.MeshStandardMaterial({ color: "#5f9a55", roughness: .9, flatShading: true }))); bu.position.set(x, .8, -d); block(x - .3, x + .3, d - .3, d + .3); });
+
+    // ---- penguin-penguin (dibikin satu-satu lalu digabung biar ringan) ----
+    const npcRoots = [];
+    const bubbles = [];
+    const bubble = (text, x, y, d, w = 1.1) => { const c = document.createElement("canvas"); c.width = 512; c.height = 160; const g = c.getContext("2d"); g.font = "700 46px Manrope, sans-serif";
+      const tw = Math.min(490, g.measureText(text).width + 56); g.fillStyle = "rgba(255,255,255,.97)"; g.beginPath(); rrect(g, (512 - tw) / 2, 10, tw, 104, 34); g.fill(); g.beginPath(); g.moveTo(236, 112); g.lineTo(276, 112); g.lineTo(256, 146); g.fill();
+      g.fillStyle = "#23264a"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 256, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(w, w * 160 / 512, 1); sp.center.set(.5, 0); sp.position.set(x, y, -d); add(sp); bubbles.push(sp); return sp; };
+    const icon = (e, x, y, d, s = .42) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cvTex(128, 128, g => { g.font = "96px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(e, 64, 72); }), transparent: true, depthWrite: false })); sp.scale.set(s, s, 1); sp.position.set(x, y, -d); add(sp); return sp; };
+    // ry: arah hadap. 0 = ke -d, PI = ke +d, PI/2 = ke +x, -PI/2 = ke -x
+    const face = (x, d, tx, td) => Math.atan2(tx - x, -(td - d)) ;
+    const npc = (x, d, ry, pose = {}) => { const p = makePenguin(); p.root.position.set(x, pose.y || 0, -d); p.root.rotation.y = ry;
+      if (pose.fl != null) p.flipL.rotation.z = -pose.fl; if (pose.fr != null) p.flipR.rotation.z = pose.fr; if (pose.fx != null) { p.flipL.rotation.x = p.flipR.rotation.x = pose.fx; }
+      if (pose.fxr != null) p.flipR.rotation.x = pose.fxr; if (pose.fxl != null) p.flipL.rotation.x = pose.fxl;
+      if (pose.hx) p.head.rotation.x = pose.hx; if (pose.hz) p.head.rotation.z = pose.hz; if (pose.lean) p.body.rotation.x = pose.lean; if (pose.tilt) p.body.rotation.z = pose.tilt;
+      if (pose.sit) { p.footL.position.set(-.12, .06, .22); p.footR.position.set(.12, .06, .22); }
+      if (pose.phone) { const ph = new THREE.Mesh(new THREE.BoxGeometry(.12, .2, .02), PG_MAT.black || dark); ph.position.set(0, .62, .33); ph.rotation.x = -.6; p.body.add(ph); }
+      if (pose.pad) { const pd = new THREE.Mesh(new THREE.BoxGeometry(.2, .06, .12), PG_MAT.black || dark); pd.position.set(0, .5, .3); p.body.add(pd); }
+      if (pose.book) { const bk = new THREE.Mesh(new THREE.BoxGeometry(.26, .2, .03), new THREE.MeshStandardMaterial({ color: pose.book })); bk.position.set(0, .58, .33); bk.rotation.x = -.5; p.body.add(bk); }
+      if (pose.cr) p.crown.visible = true;
+      scene.add(p.root); npcRoots.push(p.root); if (!pose.noBlock) block(x - .32, x + .32, d - .32, d + .32); return p; };
+    const lie = (x, d, ry, y = .6) => { const p = npc(x, d, 0, { fl: .1, fr: .1 }); p.root.position.y = y; p.root.rotation.set(0, ry, Math.PI / 2 - .2); return p; };
+
+    // boneka besar + peti
+    { const pl = makePenguin(); pl.root.scale.setScalar(1.6); pl.root.position.set(-37.2, 0, -87.0); pl.root.rotation.y = Math.PI / 2 + .6; pl.crown.visible = true; pl.flipR.rotation.z = 1.3; scene.add(pl.root); npcRoots.push(pl.root); block(-37.9, -36.4, 86.3, 87.7); }
+    // 1) main game di TV (3)
+    [98.6, 99.5, 100.4].forEach((d, i) => { npc(-35.9, d, -Math.PI / 2, { sit: true, fx: -1.2, fl: .15, fr: .15, lean: .1, pad: 1, tilt: i === 1 ? .12 : 0 }); });
+    bubble("dikit lagi menang!!", -35.9, 1.45, 98.6, 1.2); bubble("WOI JANGAN DORONG", -35.9, 1.75, 100.4, 1.25);
+    // 2) soundboard: satu muter soundboard, satu tutup kuping, satu ketawa
+    npc(-32.6, 100.5, Math.PI, { phone: 1, fx: -1.3, fl: .2, fr: .2 }); icon("🔊", -32.6, 1.45, 100.5); icon("📢", -32.2, 1.2, 101.2, .35);
+    npc(-31.4, 99.6, face(-31.4, 99.6, -32.6, 100.5), { fl: 2.6, fr: 2.6, hz: .15 }); bubble("STOP SOUNDBOARD 😭", -31.4, 1.45, 99.6, 1.35);
+    npc(-33.6, 99.4, face(-33.6, 99.4, -32.6, 100.5), { tilt: .08, hx: -.3, fx: -.7, fl: .05, fr: .05 }); icon("😂", -33.6, 1.4, 99.4);
+    // 3) pojok baca AU (5 pembaca + 2 yang debat Tim Siena vs Tim Gel)
+    npc(-27.6, 99.0, Math.PI, { sit: true, phone: 1, fx: -1.4, fl: .1, fr: .1, hx: .3, y: .25, noBlock: 1 }); bubble("AU part 37 😳", -27.6, 1.65, 99.0);
+    npc(-26.4, 99.0, Math.PI, { sit: true, book: "#c0392b", fx: -1.3, fl: .1, fr: .1, hx: .35, y: .25, noBlock: 1 }); bubble("JANGAN SPOILER!", -26.4, 1.9, 99.0, 1.15);
+    npc(-24, 100.2, Math.PI * .85, { sit: true, phone: 1, fx: -1.4, fl: .1, fr: .1, hx: .3, lean: -.2, y: .32, noBlock: 1 }); bubble("nangis baca endingnya 😭", -24, 1.65, 100.2, 1.4);
+    npc(-29.8, 100.6, Math.PI * 1.1, { sit: true, book: "#2f6f9f", fx: -1.3, fl: .1, fr: .1, hx: .35, y: .32, noBlock: 1 }); icon("📖", -29.8, 1.45, 100.6, .35);
+    npc(-23.6, 98.2, -Math.PI / 2 - .4, { phone: 1, fx: -1.4, fl: .1, fr: .1, hx: .25 }); bubble("update kapan thor?", -23.6, 1.45, 98.2, 1.2);
+    npc(-27.6, 96.9, Math.PI / 2 - .3, { fl: 2.2, fr: .3, lean: .12 }); bubble("TIM SIENA!!", -27.6, 1.45, 96.9, 1.1);
+    npc(-26.5, 96.9, -Math.PI / 2 + .3, { fl: .3, fr: 2.3, lean: .12 }); bubble("TIM GEL lah!", -26.5, 1.75, 96.9, 1.1); icon("⚡", -27.05, 1.1, 96.9, .38);
+    // 4) bukpus: nanya bukpus, ditabok
+    npc(-31.2, 88.4, Math.PI / 2, { fl: .2, fr: .9, hz: .25, tilt: -.15 }); bubble("bukpus jam berapa?", -31.2, 1.45, 88.4, 1.2); icon("💥", -30.85, 1.05, 88.4, .45);
+    npc(-30.3, 88.4, -Math.PI / 2, { fl: .3, fr: 2.4, lean: .15 }); bubble("BUKAN BULAN PUASA 😤", -30.3, 1.75, 88.4, 1.4);
+    // 5) berantem
+    npc(-34.8, 92.6, Math.PI / 2, { fl: 2.2, fr: 2.2, lean: .2 }); npc(-33.8, 92.6, -Math.PI / 2, { fl: 2.4, fr: 1.8, lean: .2 });
+    icon("💢", -34.8, 1.5, 92.6); icon("💢", -33.8, 1.55, 92.6);
+    { const dust = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(230,225,215,1)"), transparent: true, depthWrite: false, opacity: .55 })); dust.scale.set(1.7, .7, 1); dust.position.set(-34.3, .3, -92.6); add(dust); }
+    npc(-34.3, 91.5, 0, { fl: 1.4, fr: 1.4 }); bubble("udah woi udah", -34.3, 1.45, 91.5, 1.1);
+    // 6) tidur
+    lie(-37, 89.6, Math.PI / 2, .62); lie(-35.6, 88.4, Math.PI / 2 + .4, .62); icon("💤", -36.8, 1.25, 89.6, .4); icon("💤", -35.5, 1.15, 88.4, .35);
+    // 7) karaoke + penonton + yang joget
+    npc(-24.6, 88.3, 0, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2 }); bubble("🎶 aku mah apa atuh~", -24.6, 1.65, 88.3, 1.3);
+    npc(-25.6, 90.6, Math.PI, { fx: -1.3, fl: -.1, fr: -.1 }); icon("👏", -25.6, 1.35, 90.6, .35);
+    npc(-23.8, 90.9, Math.PI * .9, { fl: 2.6, fr: 2.6 }); icon("🙌", -23.8, 1.45, 90.9, .35);
+    npc(-26.8, 89.2, Math.PI * 1.1, { fl: 2.2, fr: .6, tilt: .25 }); npc(-22.9, 89.0, Math.PI * .8, { fl: .6, fr: 2.2, tilt: -.25 }); icon("💃", -26.8, 1.35, 89.2, .35);
+    // 8) gosip di meja bundar
+    [[-31.4, 94.6], [-32.4, 95.6], [-31.4, 96.6], [-30.4, 95.6]].forEach(([x, d], i) => npc(x, d, face(x, d, -31.4, 95.6), { fl: i === 1 ? 1 : .25, fr: i === 3 ? 1.1 : .25, lean: .1, tilt: i === 0 ? .1 : 0 }));
+    bubble("eh tau nggak…", -32.4, 1.45, 95.6, 1.05); bubble("HAH SERIUS?", -30.4, 1.75, 95.6, 1.05); bubble("spill dong", -31.4, 1.45, 96.6, .95);
+    // 9) mabar game HP
+    [[-34.4, 95.5], [-34.4, 96.4], [-34.4, 94.6]].forEach(([x, d]) => npc(x, d, Math.PI / 2, { sit: true, phone: 1, fx: -1.4, fl: .1, fr: .1, hx: .3 }));
+    bubble("push rank gaskeun", -34.4, 1.45, 95.5, 1.15);
+    // 10) makan martabak
+    npc(-29.8, 91.6, Math.PI / 2, { fxr: -1.3, fr: .2, fl: .25 }); npc(-27.8, 91.6, -Math.PI / 2, { fxl: -1.3, fl: .2, fr: .25 }); bubble("martabak siapa nih?", -27.8, 1.45, 91.6, 1.2);
+    // 11) selfie
+    npc(-23.4, 93.0, -Math.PI / 2, { fr: 2.4, fl: .3, tilt: .1, phone: 0 }); npc(-23.4, 92.2, -Math.PI / 2, { fl: 2.2, fr: .3, tilt: -.1 }); icon("📸", -23.1, 1.5, 92.6, .35);
+    // 12) yang baru dateng & nyapa
+    npc(-36.4, 92.0, Math.PI / 2, { fr: 2.3, fl: .3 }); bubble("halo semuaa 👋", -36.4, 1.45, 92.0, 1.1);
+
+    // gabungin semua penguin jadi beberapa mesh aja per bahan (biar ringan dirender)
+    const byMat = new Map();
+    npcRoots.forEach(r => { r.updateMatrixWorld(true); r.traverse(o => { if (!o.isMesh || !o.visible) return; let vis = true; let q = o; while (q) { if (!q.visible) { vis = false; break; } q = q.parent; } if (!vis) return;
+      const gg = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); gg.applyMatrix4(o.matrixWorld); ["uv1", "uv2"].forEach(a => gg.deleteAttribute(a)); if (!gg.attributes.uv) gg.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(gg.attributes.position.count * 2), 2));
+      Object.keys(gg.attributes).forEach(a => { if (!["position", "normal", "uv"].includes(a)) gg.deleteAttribute(a); });
+      if (!byMat.has(o.material)) byMat.set(o.material, []); byMat.get(o.material).push(gg); }); scene.remove(r); });
+    byMat.forEach((list, mat) => { const merged = mergeGeometries(list, false); list.forEach(g => g.dispose()); if (merged) add(new THREE.Mesh(merged, mat)); });
+
     // peti harta karun
-    const wood = new THREE.MeshStandardMaterial({ color: "#7a4a2a", roughness: .7 }), goldB = new THREE.MeshStandardMaterial({ color: "#ffcf4a", metalness: .85, roughness: .25 });
-    const chest = new THREE.Group(); chest.position.set(-29.25, 0, -94.4); chest.rotation.y = Math.PI / 2; scene.add(chest);
+    const chest = new THREE.Group(); chest.position.set(-37.25, 0, -cd); chest.rotation.y = Math.PI / 2; add(chest);
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, .6, .75), wood); base.position.y = .3; chest.add(base);
     [-.45, 0, .45].forEach(x => { const b = new THREE.Mesh(new THREE.BoxGeometry(.07, .62, .77), goldB); b.position.set(x, .3, 0); chest.add(b); });
     const lid = new THREE.Group(); lid.position.set(0, .6, -.375); chest.add(lid);
     const lm = new THREE.Mesh(new THREE.CylinderGeometry(.375, .375, 1.2, 20, 1, false, 0, Math.PI), wood); lm.rotation.z = Math.PI / 2; lm.position.z = .375; lid.add(lm);
     const coins = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .08, 20), goldB); coins.scale.z = .6; coins.position.y = .58; chest.add(coins);
     const glowC = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,214,110,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); glowC.scale.set(2.6, 2.6, 1); glowC.position.y = 1; chest.add(glowC);
-    SECRET.lid = lid; SECRET.chestGlow = glowC;
-    DECOR_BLOCKS.push([-29.9, -28.6, 93.7, 95.1]);
+    SECRET.lid = lid; SECRET.chestGlow = glowC; block(-37.9, -36.6, cd - .7, cd + .7);
     // lemari buku (pintu rahasia) di sisi aula
     const shelf = new THREE.Group(); shelf.position.set(-HALL_W / 2 + .22, 0, -SR.door); scene.add(shelf);
-    const frameS = new THREE.Mesh(new THREE.BoxGeometry(.42, 2.7, 2.4), new THREE.MeshStandardMaterial({ color: "#5a3a26", roughness: .7 })); frameS.position.y = 1.35; shelf.add(frameS);
-    const bookCols = ["#c0392b", "#2f6f9f", "#e0b04a", "#4c8a5a", "#8a4fa0", "#d97b52", "#f2e6d0"];
+    const frameS = new THREE.Mesh(new THREE.BoxGeometry(.42, 2.7, 2.4), shelfM); frameS.position.y = 1.35; shelf.add(frameS);
     const books = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .8 }), 60); let bi = 0;
     [.35, .95, 1.55, 2.15].forEach(y => { let z = -1.05; while (z < 1.0 && bi < 60) { const w = .07 + Math.random() * .06, h2 = .38 + Math.random() * .14; Q.identity(); P.set(.22, y + h2 / 2, z + w / 2); SC.set(.3, h2, w); M.compose(P, Q, SC); books.setMatrixAt(bi, M); books.setColorAt(bi++, C.set(bookCols[bi % bookCols.length])); z += w + .01; }
-      const sh2 = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, 2.3), frameS.material); sh2.position.set(.02, y - .02, 0); shelf.add(sh2); });
+      const sh2 = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, 2.3), shelfM); sh2.position.set(.02, y - .02, 0); shelf.add(sh2); });
     books.count = bi; shelf.add(books);
-    SECRET.shelf = shelf; SECRET.chest = { x: -29.25, d: 94.4 };
+    SECRET.shelf = shelf; SECRET.chest = { x: -37.25, d: cd };
   }
   // ---------- benda yang bisa dimainin ----------
   const FOUNT = { x: 0, d: 6.6 }, POND = { x: -7, d: 44 }, SAKURA = { x: 0, d: 68 };
@@ -1151,7 +1213,7 @@ export async function mountGallery(container, opts) {
     return null;
   }
   // titik teleport tiap ruangan
-  const SPOTS = [["Lobi", "⛲", 0, 1.6, 0], ["Balkon", "🏛️", 20, 5.6, Math.PI], ["Biru Malam", "💙", 0, 13.4, 0], ["Senja", "🌅", 6, 25.4, 0], ["Taman Mint", "🌿", 0, 37.4, 0], ["Salju", "❄️", -11, 51.4, 0], ["Sakura", "🌸", -4, 63.4, 0], ["Langit Malam", "🌙", -9, 75.4, 0], ["Lavender", "💜", 11, 87.4, 0], ["Ruang Penghargaan", "🏆", 0, DEPTH + 1.4, 0], ["Ruang Rahasia", "🗝️", -25.5, 94, -Math.PI / 2]];
+  const SPOTS = [["Lobi", "⛲", 0, 1.6, 0], ["Balkon", "🏛️", 20, 5.6, Math.PI], ["Biru Malam", "💙", 0, 13.4, 0], ["Senja", "🌅", 6, 25.4, 0], ["Taman Mint", "🌿", 0, 37.4, 0], ["Salju", "❄️", -11, 51.4, 0], ["Sakura", "🌸", -4, 63.4, 0], ["Langit Malam", "🌙", -9, 75.4, 0], ["Lavender", "💜", 11, 87.4, 0], ["Ruang Penghargaan", "🏆", 0, DEPTH + 1.4, 0], ["Ruang Rahasia", "🗝️", -24.2, 94, -Math.PI / 2]];
   let SHOW_SECRET = false;
   function goSpot(name) { const sp = SPOTS.find(q => q[0] === name); if (!sp) return; if (name === "Ruang Rahasia" && !SECRET.open) { if (!SHOW_SECRET) return; SECRET.open = true; SECRET.t = 1; SECRET.shelf.position.z = -(SR.door + 2.4); }
     if (st.sitting) standUp(); st.target = null; st.vx = st.vd = 0; st.x = sp[2]; st.d = sp[3]; st.y = groundAt(st.x, st.d); st.yaw = sp[4]; st.wdir = sp[4]; st.pitch = 0;
@@ -1270,6 +1332,7 @@ export async function mountGallery(container, opts) {
     if (SECRET.open && SECRET.t < 1) { SECRET.t = Math.min(1, SECRET.t + dt / 1.6); const e = 1 - Math.pow(1 - SECRET.t, 3); SECRET.shelf.position.z = -(SR.door + 2.4 * e); }
     if (SECRET.open && !SECRET.chestOpen && Math.hypot(SECRET.chest.x - st.x, SECRET.chest.d - st.d) < 1.9) { SECRET.chestOpen = true; SECRET.ct = 0; confetti(SECRET.chest.x, 1.2, SECRET.chest.d, 120); me3.crown.visible = true; try { localStorage.setItem("casa-galeri-mahkota", "1"); } catch {} onSecret && onSecret("crown"); }
     if (SECRET.chestOpen && SECRET.ct < 1) { SECRET.ct = Math.min(1, SECRET.ct + dt / 1.2); SECRET.lid.rotation.x = -1.9 * (1 - Math.pow(1 - SECRET.ct, 3)); SECRET.chestGlow.material.opacity = .85 * SECRET.ct; }
+    SECRET_G.visible = st.x < -16 && st.d > 80;
     stepPlay(dt, now / 1000);
     if (st.d > DEPTH - 6) { const t = now / 1000; TROPHIES.forEach((c, i) => { c.rotation.y = t * .6 + i; c.position.y = .95 + Math.sin(t * 1.6 + i) * .025; });
       BEAMS.forEach((b, i) => { b.material.opacity = .08 + Math.sin(t * 1.3 + i) * .03; }); if (TROPHIES.chand) TROPHIES.chand.rotation.y = t * .12;
