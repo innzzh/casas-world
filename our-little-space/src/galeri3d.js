@@ -781,7 +781,7 @@ export async function mountGallery(container, opts) {
       const hx3 = x - Math.sin(ry) * .45, hd3 = d + Math.cos(ry) * .45; icon("💤", hx3, 1.15, hd3, .38); };
     bed(-37.0, 89.3, 0, "#c9b3ff"); bed(-35.5, 89.1, .2, "#a8d8ff");
     // 7) karaoke lagu galau + yang dengerin duduk merenung
-    npc(-24.6, 88.3, Math.PI, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2, live: "sing" }); bubble("🎶 nyanyi lagu galau sepenuh hati~", -24.6, 1.65, 88.3);
+    npc(-24.6, 88.3, Math.PI, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2, live: "sing" }); bubble("m!p sesi potret 🎶", -24.6, 1.65, 88.3);
     { const SG = [-24.6, 88.3]; const sad = (x, d, txt, by) => { const p = npc(x, d, face(x, d, ...SG), { sit: true, y: -.12, fl: .05, fr: .05, fx: -.35, hx: .42, lean: .18 }); p.cry(); if (txt) bubble(txt, x, by || 1.15, d); return p; };
       sad(-25.6, 90.6, "kok jadi galau ya…"); sad(-23.8, 90.9, "😢"); sad(-26.8, 89.5, "inget seseorang 🥲"); sad(-22.9, 89.4, null); sad(-27.9, 90.4, "lagunya kena banget", 1.15);
       icon("💧", -22.9, 1.05, 89.4, .3); }
