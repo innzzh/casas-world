@@ -215,7 +215,10 @@ function makePenguin() {
   const crown = new THREE.Group(); crown.position.y = .4; head.add(crown); crown.visible = false;
   add(crown, new THREE.CylinderGeometry(.1, .1, .05, 16, 1, true), Mt.gold);
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(crown, G.spike, Mt.gold, [Math.cos(a) * .1, .06, Math.sin(a) * .1]); }
-  return { root, body, head, flipL, flipR, footL, footR, tail, crown, face: 0, ph: 0 };
+  // aura emas (hadiah jackpot)
+  const aura = new THREE.Group(); aura.visible = false; root.add(aura);
+  for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(.045), Mt.gold); m.userData.a = i / 10 * Math.PI * 2; m.userData.h = .2 + (i % 3) * .35; aura.add(m); }
+  return { root, body, head, flipL, flipR, footL, footR, tail, crown, aura, face: 0, ph: 0 };
 }
 // gerakan pinguin: jalan goyang, sirip ngepak, lompat, joget, duduk
 function animPenguin(p, o, dt, t) {
@@ -258,6 +261,7 @@ function animPenguin(p, o, dt, t) {
   const sq = o.jump >= 0 ? 1 : 1 + Math.sin(t * 2.2) * .012;
   p.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
   p.root.position.set(o.x, y, -o.d); if (spin) p.root.rotation.y = p.face + spin;
+  if (p.aura.visible) p.aura.children.forEach((m, i) => { const a = m.userData.a + t * 1.6; m.position.set(Math.cos(a) * .5, m.userData.h + Math.sin(t * 2 + i) * .08, Math.sin(a) * .5); m.rotation.y = t * 3; });
 }
 
 export async function mountGallery(container, opts) {
@@ -671,7 +675,7 @@ export async function mountGallery(container, opts) {
     // speaker soundboard
     box(.45, .7, .35, dark, -32.6, .35, 101.3); block(-32.85, -32.35, 101.1, 101.5);
     // pojok tidur
-    bean(-37, 89.6, "#c9b3ff", .7); bean(-35.6, 88.4, "#a8d8ff", .7);
+
     // tanaman
     [[-37.3, 86.6], [-22.8, 86.6], [-22.8, 101.4], [-37.3, 101.4]].forEach(([x, d]) => { const pot = add(new THREE.Mesh(new THREE.CylinderGeometry(.3, .24, .5, 14), new THREE.MeshStandardMaterial({ color: "#efe7da", roughness: .6 }))); pot.position.set(x, .25, -d); const bu = add(new THREE.Mesh(new THREE.IcosahedronGeometry(.42, 1), new THREE.MeshStandardMaterial({ color: "#5f9a55", roughness: .9, flatShading: true }))); bu.position.set(x, .8, -d); block(x - .3, x + .3, d - .3, d + .3); });
 
@@ -724,7 +728,16 @@ export async function mountGallery(container, opts) {
     { const dust = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(230,225,215,1)"), transparent: true, depthWrite: false, opacity: .55 })); dust.scale.set(1.7, .7, 1); dust.position.set(-34.3, .3, -92.6); add(dust); }
     npc(-34.3, 91.5, 0, { fl: 1.4, fr: 1.4 }); bubble("udah woi udah", -34.3, 1.45, 91.5, 1.1);
     // 6) tidur
-    lie(-37, 89.6, Math.PI / 2, .62); lie(-35.6, 88.4, Math.PI / 2 + .4, .62); icon("💤", -36.8, 1.25, 89.6, .4); icon("💤", -35.5, 1.15, 88.4, .35);
+    // kasur kecil: kasur + bantal di kepala + selimut, pinguin tidur telentang
+    const bed = (x, d, ry, col) => { const G = new THREE.Group(); G.position.set(x, 0, -d); G.rotation.y = ry;
+      const mat = new THREE.Mesh(new THREE.BoxGeometry(1.0, .24, 1.75), new THREE.MeshStandardMaterial({ color: "#f3efe6", roughness: .9 })); mat.position.set(0, .12, -.1); G.add(mat);
+      const pil = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .95 })); pil.scale.set(.36, .09, .2); pil.position.set(0, .3, -.66); G.add(pil);
+      const p = makePenguin(); p.root.rotation.x = -Math.PI / 2; p.root.position.set(0, .54, .25); p.flipL.rotation.z = -.15; p.flipR.rotation.z = .15; p.head.rotation.x = .12; G.add(p.root);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(.98, .06, .95), new THREE.MeshStandardMaterial({ color: col, roughness: .95 })); bl.position.set(0, .7, .28); G.add(bl);
+      const fold = new THREE.Mesh(new THREE.BoxGeometry(.98, .09, .14), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .95 })); fold.position.set(0, .72, -.2); G.add(fold);
+      scene.add(G); npcRoots.push(G); const c2 = Math.abs(Math.cos(ry)), s2 = Math.abs(Math.sin(ry)); const hx2 = .5 * c2 + .9 * s2, hd2 = .9 * c2 + .5 * s2; block(x - hx2, x + hx2, d - hd2, d + hd2);
+      const hx3 = x - Math.sin(ry) * .45, hd3 = d + Math.cos(ry) * .45; icon("💤", hx3, 1.15, hd3, .38); };
+    bed(-37.0, 89.3, 0, "#c9b3ff"); bed(-35.5, 89.1, .2, "#a8d8ff");
     // 7) karaoke + penonton + yang joget
     npc(-24.6, 88.3, Math.PI, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2 }); bubble("🎶 nyanyi lagu idol kesayangan~", -24.6, 1.65, 88.3, 1.45);
     { const p1 = npc(-25.6, 90.6, Math.PI, { fl: 2.5, fr: 2.5 }); const p2 = npc(-23.8, 90.9, Math.PI * .9, { fl: 2.6, fr: 2.2 });
@@ -749,6 +762,60 @@ export async function mountGallery(container, opts) {
     // 12) yang baru dateng & nyapa
     npc(-36.4, 92.0, Math.PI / 2, { fr: 2.3, fl: .3 }); bubble("halo semuaa 👋", -36.4, 1.45, 92.0, 1.1);
 
+    // ======== biar makin hidup ========
+    // bendera segitiga warna-warni di langit-langit
+    { const flags = add(new THREE.InstancedMesh(new THREE.CircleGeometry(.16, 3), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 140)); let fi2 = 0; const fc = ["#ff8fb1", "#ffd27a", "#7fc8ff", "#9be38f", "#c9b3ff"];
+      [[SR.d1 + 3, SR.d2 - 3, SR.x1 + 1], [SR.d1 + 3, SR.d2 - 3, SR.x2 - 1]].forEach(() => {});
+      [89, 94, 99].forEach((d, r) => { for (let k = 0; k < 40 && fi2 < 140; k++) { const x = SR.x1 + .3 + k * (sw - .6) / 39, sag = Math.sin(k / 39 * Math.PI) * .45; Q.setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)); P.set(x, SH - .35 - sag, -d); M.compose(P, Q, S1); flags.setMatrixAt(fi2, M); flags.setColorAt(fi2++, C.set(fc[(k + r) % 5])); } });
+      flags.count = fi2; }
+    // balon-balon yang ngambang
+    const BAL_N = 26; const balloons = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.2, 14, 10), new THREE.MeshStandardMaterial({ roughness: .25, metalness: .05 }), BAL_N));
+    const balData = []; for (let i = 0; i < BAL_N; i++) { const x = SR.x1 + .6 + Math.random() * (sw - 1.2), d = SR.d1 + .6 + Math.random() * (sl - 1.2); balData.push([x, d, SH - .45 - Math.random() * .4, Math.random() * 7]); balloons.setColorAt(i, C.set(["#ff5f7e", "#ffd23f", "#4fc3f7", "#81e07a", "#b388ff", "#ff9f43"][i % 6])); }
+    // bola disko di atas panggung + titik-titik cahaya muter di lantai
+    const disco = add(new THREE.Mesh(new THREE.IcosahedronGeometry(.32, 2), new THREE.MeshStandardMaterial({ color: "#e8eef5", metalness: 1, roughness: .12, flatShading: true, envMapIntensity: 2.5 }))); disco.position.set(-24.6, SH - .7, -88.6);
+    const dcord = add(new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .4, 4), dark)); dcord.position.set(-24.6, SH - .2, -88.6);
+    const spots = add(new THREE.InstancedMesh(new THREE.CircleGeometry(.16, 14), new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending }), 18));
+    for (let i = 0; i < 18; i++) spots.setColorAt(i, C.set(["#ff5f7e", "#4fc3f7", "#ffd23f", "#b388ff", "#81e07a"][i % 5]));
+    // akuarium kecil
+    { box(1.5, .8, .5, wood, -29.5, .4, SR.d1 + .3); block(-30.3, -28.7, SR.d1, SR.d1 + .6);
+      const glass = add(new THREE.Mesh(new THREE.BoxGeometry(1.4, .7, .42), new THREE.MeshStandardMaterial({ color: "#9fe0ff", transparent: true, opacity: .35, roughness: .05, metalness: .1, envMapIntensity: 2 }))); glass.position.set(-29.5, 1.16, -(SR.d1 + .3));
+      const sand = add(new THREE.Mesh(new THREE.BoxGeometry(1.36, .06, .38), new THREE.MeshStandardMaterial({ color: "#f1d9a6" }))); sand.position.set(-29.5, .84, -(SR.d1 + .3));
+      [[-29.9, "#5a9d4c"], [-29.1, "#3f8a5a"]].forEach(([x, c]) => { const w = add(new THREE.Mesh(new THREE.ConeGeometry(.05, .45, 5), new THREE.MeshStandardMaterial({ color: c }))); w.position.set(x, 1.08, -(SR.d1 + .3)); }); }
+    const tankFish = [0, 1, 2, 3].map(i => { const f = add(new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), new THREE.MeshStandardMaterial({ color: ["#ff7a3d", "#ffd23f", "#4fc3f7", "#ff8fb1"][i] }))); f.scale.set(1.8, 1, .7); return f; });
+    // kolam bola + 2 penguin lagi main di dalamnya
+    { const PX = -26.1, PD = 94.4, H2 = 1.1; const wallM = new THREE.MeshStandardMaterial({ color: "#ff8fb1", roughness: .6 });
+      [[0, -H2, 2.2, .12], [0, H2, 2.2, .12], [-H2, 0, .12, 2.2], [H2, 0, .12, 2.2]].forEach(([ox, od, w, dd]) => box(w, .45, dd, wallM, PX + ox, .225, PD + od));
+      const balls = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.075, 8, 6), new THREE.MeshStandardMaterial({ roughness: .4 }), 320));
+      for (let i = 0; i < 320; i++) { M.makeTranslation(PX + (Math.random() - .5) * 2, .07 + Math.random() * .28, -(PD + (Math.random() - .5) * 2)); balls.setMatrixAt(i, M); balls.setColorAt(i, C.set(["#ff5f7e", "#ffd23f", "#4fc3f7", "#81e07a", "#b388ff"][i % 5])); }
+      block(PX - H2 - .1, PX + H2 + .1, PD - H2 - .1, PD + H2 + .1);
+      const a = npc(PX - .45, PD + .3, Math.PI * .8, { fl: 2.6, fr: 2.6, noBlock: 1 }); a.root.position.y = -.2;
+      const b = npc(PX + .45, PD - .35, -Math.PI * .3, { fl: .4, fr: .4, noBlock: 1 }); b.root.position.y = -.55;
+      icon("🤸", PX - .45, 1.35, PD + .3, .38); bubble("sini masuk!!", PX + .45, 1.05, PD - .35); }
+    // mesin jackpot
+    const SLOT = { x: -22.75, d: 96.7 };
+    { const g = new THREE.Group(); g.position.set(SLOT.x, 0, -SLOT.d); g.rotation.y = -Math.PI / 2; add(g);
+      const red = new THREE.MeshStandardMaterial({ color: "#d7263d", roughness: .35, metalness: .3 });
+      const bodyS = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.5, .6), red); bodyS.position.y = .75; g.add(bodyS);
+      const topS = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .6, 20, 1, false, 0, Math.PI), goldB); topS.rotation.set(0, 0, Math.PI / 2); topS.position.y = 1.5; g.add(topS);
+      const scrS = new THREE.Mesh(new THREE.PlaneGeometry(.72, .32), new THREE.MeshBasicMaterial({ map: cvTex(256, 112, (gg, w, h) => { gg.fillStyle = "#fff8e6"; gg.fillRect(0, 0, w, h); gg.font = "64px serif"; gg.textAlign = "center"; gg.textBaseline = "middle"; ["🐧", "🐧", "🐧"].forEach((e, i) => gg.fillText(e, 44 + i * 84, 60)); }) })); scrS.position.set(0, 1.05, .305); g.add(scrS);
+      const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.8, .2), new THREE.MeshBasicMaterial({ map: cvTex(256, 64, (gg, w, h) => { gg.fillStyle = "#d7263d"; gg.fillRect(0, 0, w, h); gg.fillStyle = "#ffd23f"; gg.font = "800 40px Manrope, sans-serif"; gg.textAlign = "center"; gg.textBaseline = "middle"; gg.fillText("JACKPOT", w / 2, h / 2 + 2); }) })); lbl.position.set(0, 1.46, .306); g.add(lbl);
+      const lever = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .55, 8), goldB); lever.position.set(.52, 1.05, 0); g.add(lever);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8), red); knob.position.set(.52, 1.33, 0); g.add(knob);
+      const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.03, 8, 6), new THREE.MeshBasicMaterial({ color: "#fff" }), 16); for (let i = 0; i < 16; i++) { const tt = i / 15; M.makeTranslation(-.42 + tt * .84, .4 + (i % 2) * .02, .305); bulbs.setMatrixAt(i, M); bulbs.setColorAt(i, C.set(i % 2 ? "#ffd23f" : "#ff5f7e")); } g.add(bulbs);
+      SECRET.slot = { g, lever, knob, bulbs }; block(SLOT.x - .4, SLOT.x + .4, SLOT.d - .55, SLOT.d + .55); }
+    bubble("coba jackpot dong!", -23.9, 1.45, 97.6); npc(-23.9, 97.6, -Math.PI / 2 - .5, { fr: 1.6, fl: .3 });
+    // kue ulang tahun dengan lilin di meja gosip
+    { const cake = add(new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, .16, 20), new THREE.MeshStandardMaterial({ color: "#ffe3f0", roughness: .7 }))); cake.position.set(-31.15, .6, -95.85);
+      const fl3 = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.018, 6, 5), new THREE.MeshBasicMaterial({ color: "#ffcf4a" }), 3)); [-.06, 0, .06].forEach((o, i) => { M.makeTranslation(-31.15 + o, .74, -95.85); fl3.setMatrixAt(i, M); }); }
+    // animasi (cuma jalan pas ruangan kelihatan)
+    ANIM.push((t, dt) => { if (!SECRET_G.visible) return;
+      for (let i = 0; i < BAL_N; i++) { const [x, d, y, ph] = balData[i]; M.makeTranslation(x + Math.sin(t * .4 + ph) * .08, y + Math.sin(t * .9 + ph) * .08, -d); balloons.setMatrixAt(i, M); } balloons.instanceMatrix.needsUpdate = true;
+      disco.rotation.y = t * .8;
+      for (let i = 0; i < 18; i++) { const a = t * .7 + i * .35, r = .6 + (i % 4) * .55; Q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); P.set(-24.6 + Math.cos(a) * r, .2 + (r < 1.3 ? .0 : -.18), -(88.6 + Math.sin(a) * r)); M.compose(P, Q, S1); spots.setMatrixAt(i, M); } spots.instanceMatrix.needsUpdate = true;
+      tankFish.forEach((f, i) => { const a = t * (.5 + i * .12) + i * 1.7; f.position.set(-29.5 + Math.cos(a) * .5, 1.0 + i * .08 + Math.sin(t * 1.3 + i) * .04, -(SR.d1 + .3 + Math.sin(a) * .12)); f.rotation.y = -a + (Math.sin(a) > 0 ? Math.PI : 0); });
+      if (SECRET.slot) { const k = Math.floor(t * 6); for (let i = 0; i < 16; i++) SECRET.slot.bulbs.setColorAt(i, C.set((i + k) % 2 ? "#ffd23f" : "#ff5f7e")); SECRET.slot.bulbs.instanceColor.needsUpdate = true;
+        if (SECRET.pull > 0) { SECRET.pull = Math.max(0, SECRET.pull - dt); const e = Math.sin(Math.PI * (1 - SECRET.pull / .5)); SECRET.slot.lever.rotation.x = e * .9; SECRET.slot.knob.position.set(.52, 1.33 - e * .2, e * .25); } } });
+    SECRET.SLOT = SLOT;
     // gabungin semua penguin jadi beberapa mesh aja per bahan (biar ringan dirender)
     const byMat = new Map();
     npcRoots.forEach(r => { r.updateMatrixWorld(true); r.traverse(o => { if (!o.isMesh || !o.visible) return; let vis = true; let q = o; while (q) { if (!q.visible) { vis = false; break; } q = q.parent; } if (!vis) return;
@@ -1065,7 +1132,7 @@ export async function mountGallery(container, opts) {
 
   // pinguin 3D
   const me3 = makePenguin(); scene.add(me3.root);
-  try { me3.crown.visible = localStorage.getItem("casa-galeri-mahkota") === "1"; } catch {}
+  try { me3.crown.visible = localStorage.getItem("casa-galeri-mahkota") === "1"; me3.aura.visible = localStorage.getItem("casa-galeri-aura") === "1"; } catch {}
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.32, 24), new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: .25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1, .6, 1); scene.add(shadow);
 
@@ -1162,7 +1229,7 @@ export async function mountGallery(container, opts) {
       others.set(id, v);
     }
     if ((o.name && o.name !== v.name) || v.adm !== ADMS.has(id)) { v.adm = ADMS.has(id); scene.remove(v.tag); v.tag.material.map.dispose(); v.tag.material.dispose(); v.tag = nameTag(o.name || v.name || "Tamu", v.adm); scene.add(v.tag); v.name = o.name || v.name; }
-    if (!(v.knockUntil > performance.now())) { v.tx = o.x; v.td = o.d; } v.ty = o.y || 0; if (typeof o.dir === "number") v.dir = o.dir; v.moving = !!o.moving; v.seen = performance.now(); v.pg.crown.visible = !!o.cr;
+    if (!(v.knockUntil > performance.now())) { v.tx = o.x; v.td = o.d; } v.ty = o.y || 0; if (typeof o.dir === "number") v.dir = o.dir; v.moving = !!o.moving; v.seen = performance.now(); v.pg.crown.visible = !!o.cr; v.pg.aura.visible = !!o.au;
     if (o.act && o.actT && o.actT !== v.actT) { v.actT = o.actT; if (o.act === "jump" || o.act === "tos") v.jumpT = .6; if (o.act === "dance") v.danceT = 4; if (o.act === "hug") v.hugT = 1.8; if (o.act === "push") v.pushT = .45; if (FX_ACT[o.act]) FX_ACT[o.act]({ x: v.x, d: v.d, y: v.y }, true); }
     v.sit = o.sit || null;
     if (o.note != null && o.noteT && o.noteT !== v.noteT) { v.noteT = o.noteT; onNote && onNote(o.note, Math.hypot(v.x - st.x, v.d - st.d)); popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, "🎵"); }
@@ -1244,9 +1311,9 @@ export async function mountGallery(container, opts) {
     return null;
   }
   // titik teleport tiap ruangan
-  const SPOTS = [["Lobi", "⛲", 0, 1.6, 0], ["Balkon", "🏛️", 20, 5.6, Math.PI], ["Biru Malam", "💙", 0, 13.4, 0], ["Senja", "🌅", 6, 25.4, 0], ["Taman Mint", "🌿", 0, 37.4, 0], ["Salju", "❄️", -11, 51.4, 0], ["Sakura", "🌸", -4, 63.4, 0], ["Langit Malam", "🌙", -9, 75.4, 0], ["Lavender", "💜", 11, 87.4, 0], ["Ruang Penghargaan", "🏆", 0, DEPTH + 1.4, 0], ["Ruang Rahasia", "🗝️", -24.2, 94, -Math.PI / 2]];
+  const SPOTS = [["Lobi", "⛲", 0, 1.6, 0], ["Balkon", "🏛️", 20, 5.6, Math.PI], ["Biru Malam", "💙", 0, 13.4, 0], ["Senja", "🌅", 6, 25.4, 0], ["Taman Mint", "🌿", 0, 37.4, 0], ["Salju", "❄️", -11, 51.4, 0], ["Sakura", "🌸", -4, 63.4, 0], ["Langit Malam", "🌙", -9, 75.4, 0], ["Lavender", "💜", 11, 87.4, 0], ["Ruang Penghargaan", "🏆", 0, DEPTH + 1.4, 0], ["Ruang Rahasia", "🗝️", -23.1, 94, -Math.PI / 2]];
   let SHOW_SECRET = false;
-  function goSpot(name) { const sp = SPOTS.find(q => q[0] === name); if (!sp) return; if (name === "Ruang Rahasia" && !SECRET.open) { if (!SHOW_SECRET) return; SECRET.open = true; SECRET.t = 1; SECRET.shelf.position.z = -(SR.door + 2.4); }
+  function goSpot(name) { const sp = SPOTS.find(q => q[0] === name); if (!sp) return; if (name === "Ruang Rahasia" && !SECRET.open) { if (!SHOW_SECRET && !SECRET.guest) return; SECRET.open = true; SECRET.t = 1; SECRET.shelf.position.z = -(SR.door + 2.4); }
     if (st.sitting) standUp(); st.target = null; st.vx = st.vd = 0; st.x = sp[2]; st.d = sp[3]; st.y = groundAt(st.x, st.d); st.yaw = sp[4]; st.wdir = sp[4]; st.pitch = 0;
     st.cx = st.x - Math.sin(st.yaw) * 4.6; st.cd = st.d - Math.cos(st.yaw) * 4.6; st.cdist = null; stream(st.x, st.d); }
   function jumpTo(i) {
@@ -1356,11 +1423,14 @@ export async function mountGallery(container, opts) {
       if (bo !== st.nearOther) { st.nearOther = bo; onNearOther && onNearOther(bo ? { id: bo, name: others.get(bo).name } : null); }
       const low = st.y < 1;
       const sp = !low ? null : Math.hypot(PIANO.x - st.x, PIANO.d - st.d) < 2.3 ? "piano" : Math.hypot(FOUNT.x - st.x, FOUNT.d - st.d) < 3.9 ? "fountain" : Math.hypot(POND.x - st.x, POND.d - st.d) < 4.3 ? "pond"
-        : Math.hypot(SAKURA.x - st.x, SAKURA.d - st.d) < 3.7 ? "sakura" : (st.d > NIGHT.d1 + .5 && st.d < NIGHT.d2 - .5) ? "lantern" : (!SECRET.open && st.x < -19.3 && Math.abs(st.d - SR.door) < 2.4) ? "shelf" : null;
+        : Math.hypot(SAKURA.x - st.x, SAKURA.d - st.d) < 3.7 ? "sakura" : (st.d > NIGHT.d1 + .5 && st.d < NIGHT.d2 - .5) ? "lantern" : (!SECRET.open && st.x < -19.3 && Math.abs(st.d - SR.door) < 2.4) ? "shelf" : (SECRET.open && SECRET.SLOT && Math.hypot(SECRET.SLOT.x - st.x, SECRET.SLOT.d - st.d) < 1.9) ? "jackpot" : null;
       if (sp !== st.spot) { st.spot = sp; onSpot && onSpot(sp); } }
     // pintu rahasia kebuka kalau semua ikan udah ketemu
     if (!SECRET.open && st.spot === "shelf" && FISH.every(f => f.got)) { SECRET.open = true; SECRET.t = 0; confetti(-21, 1.6, SR.door, 60); onSecret && onSecret("open"); }
     if (SECRET.open && SECRET.t < 1) { SECRET.t = Math.min(1, SECRET.t + dt / 1.6); const e = 1 - Math.pow(1 - SECRET.t, 3); SECRET.shelf.position.z = -(SR.door + 2.4 * e); }
+    // tamu undangan admin: begitu keluar dari ruang rahasia, lemari nutup lagi (kecuali udah punya 9 ikan / admin)
+    if (SECRET.guest) { if (st.x < -HALL_W / 2 - 1) SECRET.guestIn = true; else if (SECRET.guestIn && st.x > -HALL_W / 2 + 1.2) { SECRET.guest = false; SECRET.guestIn = false; if (!FISH.every(f => f.got) && !SHOW_SECRET) { SECRET.open = false; SECRET.closeT = 1; onSecret && onSecret("closed"); } } }
+    if (!SECRET.open && SECRET.closeT > 0) { SECRET.closeT = Math.max(0, SECRET.closeT - dt / 1.2); const e = Math.pow(SECRET.closeT, 2); SECRET.shelf.position.z = -(SR.door + 2.4 * e); }
     if (SECRET.open && !SECRET.chestOpen && Math.hypot(SECRET.chest.x - st.x, SECRET.chest.d - st.d) < 1.9) { SECRET.chestOpen = true; SECRET.ct = 0; confetti(SECRET.chest.x, 1.2, SECRET.chest.d, 120); me3.crown.visible = true; try { localStorage.setItem("casa-galeri-mahkota", "1"); } catch {} onSecret && onSecret("crown"); }
     if (SECRET.chestOpen && SECRET.ct < 1) { SECRET.ct = Math.min(1, SECRET.ct + dt / 1.2); SECRET.lid.rotation.x = -1.9 * (1 - Math.pow(1 - SECRET.ct, 3)); SECRET.chestGlow.material.opacity = .85 * SECRET.ct; }
     SECRET_G.visible = st.x < -16 && st.d > 80;
@@ -1392,7 +1462,9 @@ export async function mountGallery(container, opts) {
     look(dx, dy) { st.yaw += dx * .0055; st.pitch = Math.max(-.25, Math.min(.7, st.pitch + dy * .003)); if (!st.lock) st.basis = st.yaw; },
     setDragging(v) { st.dragging = v; },
     removeOther,
-    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), y: +st.y.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0, cr: me3.crown.visible ? 1 : 0 }; },
+    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), y: +st.y.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0, cr: me3.crown.visible ? 1 : 0, au: me3.aura.visible ? 1 : 0 }; },
+    pullSlot() { SECRET.pull = .5; },
+    setAura(v) { me3.aura.visible = !!v; try { localStorage.setItem("casa-galeri-aura", v ? "1" : "0"); } catch {} confetti(st.x, 1.4, st.d, 90); },
     goSpot,
     // grafik: "rendah" | "sedang" | "tinggi"
     setQuality(q) { QUALITY = q; const dpr = window.devicePixelRatio || 1;
@@ -1403,6 +1475,8 @@ export async function mountGallery(container, opts) {
       camera.far = q === "rendah" ? 32 : 60; scene.fog.near = q === "rendah" ? 9 : 14; scene.fog.far = q === "rendah" ? 26 : 34; camera.updateProjectionMatrix(); },
     // efek dorong langsung kelihatan di layar yang ngedorong (posisi aslinya nyusul dari HP dia)
     knockOther(id, dx, dd) { const v = others.get(id); if (!v) return; v.kx = dx * 9; v.kd = dd * 9; v.jumpT = .6; v.spinT = .9; v.knockUntil = performance.now() + 1300; popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, "💫"); },
+    // dipanggil admin ke ruang rahasia (akses sementara)
+    adminInvite() { SECRET.guest = true; SECRET.guestIn = false; SECRET.closeT = 0; if (!SECRET.open) { SECRET.open = true; SECRET.t = 1; SECRET.shelf.position.z = -(SR.door + 2.4); } },
     adminSecret(v) { SHOW_SECRET = !!v; },
     openSecret() { if (!SECRET.open) { SECRET.open = true; SECRET.t = 0; onSecret && onSecret("open"); } },
     otherPos(id) { const v = others.get(id); return v ? { x: v.x, d: v.d, y: v.y } : null; },
