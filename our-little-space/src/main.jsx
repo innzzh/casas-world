@@ -648,21 +648,44 @@ function startCrowd(a,{setCrowd,nameRef,outbox,onChat}){
     return { stop:()=>clearInterval(iv), sendChat:t=>{ onChat({id:"me",name:nameRef.current,text:t,t:Date.now(),me:true}); a.say("me",t); } };
   }
   const me="g"+Math.random().toString(36).slice(2,10); const nm=()=>(nameRef?.current||galleryName()); let n=0;
+  // rt = realtime jalan; fb = mode cadangan lewat database (buat HP yang websocket-nya keblokir)
+  let rt=false, fb=false, rtN=0, tbN=0; const tbIds=new Set(), seenEv=new Map(), seenChat=new Map();
+  const count=()=>{ n=fb?tbN:rtN+tbN; setCrowd(n); };
   const ch=supabase.channel("galeri-kenangan",{config:{broadcast:{self:false},presence:{key:me}}});
-  ch.on("broadcast",{event:"pos"},({payload:p})=>{ if(!p||p.id===me) return; apply(p.id,p); })
-    .on("broadcast",{event:"act"},({payload:p})=>{ if(!p||p.id===me) return; apply(p.id,p); })
-    .on("broadcast",{event:"chat"},({payload:p})=>{ if(!p||p.id===me||!p.text) return; const text=cleanChat(p.text); onChat({id:p.id,name:p.name||"Tamu",text,t:Date.now()}); a.say(p.id,text); })
-    .on("presence",{event:"sync"},()=>{ const keys=Object.keys(ch.presenceState()).filter(k=>k!==me); lastPos.forEach((_,id)=>{ if(!keys.includes(id)){ a.removeOther(id); lastPos.delete(id); } }); n=keys.length; setCrowd(n); })
-    .subscribe(st=>{ if(st==="SUBSCRIBED") ch.track({name:nm(),at:Date.now()}); });
+  ch.on("broadcast",{event:"pos"},({payload:p})=>{ if(!p||p.id===me||tbIds.has(p.id)) return; apply(p.id,p); })
+    .on("broadcast",{event:"act"},({payload:p})=>{ if(!p||p.id===me||tbIds.has(p.id)) return; apply(p.id,p); })
+    .on("broadcast",{event:"chat"},({payload:p})=>{ if(!p||p.id===me||!p.text||tbIds.has(p.id)) return; const text=cleanChat(p.text); onChat({id:p.id,name:p.name||"Tamu",text,t:Date.now()}); a.say(p.id,text); })
+    .on("presence",{event:"sync"},()=>{ const keys=Object.keys(ch.presenceState()).filter(k=>k!==me); lastPos.forEach((_,id)=>{ if(!tbIds.has(id)&&!keys.includes(id)){ a.removeOther(id); lastPos.delete(id); } }); rtN=keys.length; count(); })
+    .subscribe(st=>{ if(st==="SUBSCRIBED"){ rt=true; fb=false; ch.track({name:nm(),at:Date.now()}); } else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"||st==="CLOSED"){ rt=false; fb=true; } });
+  const fbTimer=setTimeout(()=>{ if(!rt) fb=true; },7000);
+  // jalur database: semua orang lapor posisi (pelan kalau realtime jalan), yang realtime-nya keblokir dapet semua dari sini
+  let pend={ev:null,chat:null}, busy=false, lastPing=0, alive=true;
+  const ping=async(leave)=>{ if(busy&&!leave) return; busy=true; lastPing=Date.now();
+    const ev=pend.ev, chat=pend.chat; pend={ev:null,chat:null};
+    try{ const {data,error}=await supabase.rpc("galeri_ping",{p_id:me,p_rt:!fb,p_info:{name:nm(),...a.me()},p_ev:ev,p_chat:chat,p_leave:!!leave});
+      if(error||!data||leave||!alive) return;
+      const list=(data.list||[]).filter(r=>fb||!r.rt); const ids=new Set(list.map(r=>r.id));
+      tbIds.forEach(id=>{ if(!ids.has(id)){ tbIds.delete(id); a.removeOther(id); lastPos.delete(id); seenEv.delete(id); seenChat.delete(id); } });
+      list.forEach(r=>{ const fresh=!tbIds.has(r.id); tbIds.add(r.id); const i=r.info||{}; const now=Date.now();
+        const p={name:i.name||"Tamu",x:i.x,d:i.d,dir:i.dir,moving:i.moving,sit:i.sit};
+        if(fresh){ seenEv.set(r.id,r.ev_at||0); seenChat.set(r.id,r.chat_at||0); }
+        if(r.ev&&r.ev_at>(seenEv.get(r.id)||0)){ seenEv.set(r.id,r.ev_at); const e=r.ev; if(e.act) Object.assign(p,{act:e.act,actT:now}); if(e.em) Object.assign(p,{em:e.em,emT:now}); }
+        apply(r.id,p);
+        if(r.chat&&r.chat_at>(seenChat.get(r.id)||0)){ seenChat.set(r.id,r.chat_at); const text=cleanChat(r.chat); onChat({id:r.id,name:p.name,text,t:now}); a.say(r.id,text); } });
+      tbN=list.length; count();
+    }catch{} finally{ busy=false; } };
   // hemat kuota: posisi dikirim maks ~3x/detik pas jalan (makin rame makin jarang), pas diem cuma tanda online tiap 5 detik
   let last="", lastT=0, lastName="";
   const iv=setInterval(()=>{ const now=Date.now(); const m=a.me(); const name=nm();
-    while(outbox.current.length){ const ev=outbox.current.shift(); ch.send({type:"broadcast",event:"act",payload:{id:me,name,...m,...ev}}); lastT=now; }
-    const gap=m.moving?Math.max(320,320*Math.max(1,n/3)):5000; const key=`${m.x},${m.d},${m.sit},${name}`;
-    if((key!==last&&now-lastT>gap*(m.moving?1:.06))||now-lastT>gap){ last=key; lastT=now; if(name!==lastName&&lastName){ try{ ch.track({name,at:now}); }catch{} } lastName=name; ch.send({type:"broadcast",event:"pos",payload:{id:me,name,...m}}); } },120);
+    while(outbox.current.length){ const ev=outbox.current.shift(); if(rt) ch.send({type:"broadcast",event:"act",payload:{id:me,name,...m,...ev}}); if(ev.act||ev.em) pend.ev={act:ev.act,em:ev.em}; lastT=now; }
+    const gap=fb?(m.moving?900:2500):4000;
+    if(now-lastPing>gap||((pend.ev||pend.chat)&&now-lastPing>400)) ping();
+    if(!rt) return;
+    const g2=m.moving?Math.max(320,320*Math.max(1,n/3)):5000; const key=`${m.x},${m.d},${m.sit},${name}`;
+    if((key!==last&&now-lastT>g2*(m.moving?1:.06))||now-lastT>g2){ last=key; lastT=now; if(name!==lastName&&lastName){ try{ ch.track({name,at:now}); }catch{} } lastName=name; ch.send({type:"broadcast",event:"pos",payload:{id:me,name,...m}}); } },120);
   let lastChat=0;
-  return { stop:()=>{ clearInterval(iv); try{ ch.untrack(); }catch{} supabase.removeChannel(ch); },
-    sendChat:t=>{ const now=Date.now(); if(now-lastChat<2000) return false; lastChat=now; ch.send({type:"broadcast",event:"chat",payload:{id:me,name:nm(),text:t}}); onChat({id:"me",name:nm(),text:t,t:now,me:true}); a.say("me",t); return true; } };
+  return { stop:()=>{ alive=false; clearInterval(iv); clearTimeout(fbTimer); ping(true); try{ ch.untrack(); }catch{} supabase.removeChannel(ch); },
+    sendChat:t=>{ const now=Date.now(); if(now-lastChat<2000) return false; lastChat=now; if(rt) ch.send({type:"broadcast",event:"chat",payload:{id:me,name:nm(),text:t}}); pend.chat=t; onChat({id:"me",name:nm(),text:t,t:now,me:true}); a.say("me",t); return true; } };
 }
 
 // Galeri 3D: satu aula besar (sampai 500 bingkai). Kalau WebGL nggak ada, pakai versi lorong (CSS).
