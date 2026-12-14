@@ -722,11 +722,15 @@ export async function mountGallery(container, opts) {
     // 4) bukpus: nanya bukpus, ditabok
     npc(-31.2, 88.4, Math.PI / 2, { fl: .2, fr: .9, hz: .25, tilt: -.15 }); bubble("bukpus jam berapa?", -31.2, 1.45, 88.4, 1.2); icon("💥", -30.85, 1.05, 88.4, .45);
     npc(-30.3, 88.4, -Math.PI / 2, { fl: .3, fr: 2.4, lean: .15 }); bubble("BUKAN BULAN PUASA 😤", -30.3, 1.75, 88.4, 1.4);
-    // 5) berantem
-    npc(-34.8, 92.6, Math.PI / 2, { fl: 2.2, fr: 2.2, lean: .2 }); npc(-33.8, 92.6, -Math.PI / 2, { fl: 2.4, fr: 1.8, lean: .2 });
-    icon("💢", -34.8, 1.5, 92.6); icon("💢", -33.8, 1.55, 92.6);
-    { const dust = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(230,225,215,1)"), transparent: true, depthWrite: false, opacity: .55 })); dust.scale.set(1.7, .7, 1); dust.position.set(-34.3, .3, -92.6); add(dust); }
-    npc(-34.3, 91.5, 0, { fl: 1.4, fr: 1.4 }); bubble("udah woi udah", -34.3, 1.45, 91.5, 1.1);
+    // 5) perang bantal (bercanda, bukan berantem beneran)
+    { const pilM = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .95 }), pilM2 = new THREE.MeshStandardMaterial({ color: "#ffd1e3", roughness: .95 });
+      const pillow = (p, m, side = 1) => { const pl = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), m); pl.scale.set(.27, .1, .19); pl.position.set(side * .03, -.45, .06); pl.rotation.z = .3; (side > 0 ? p.flipR : p.flipL).add(pl); };
+      const a1 = npc(-35.0, 92.6, Math.PI / 2, { fl: .4, fr: 2.6, lean: .12 }); pillow(a1, pilM);
+      const a2 = npc(-33.9, 92.6, -Math.PI / 2, { fl: 2.2, fr: .5, lean: -.15, tilt: .15 }); pillow(a2, pilM2, -1);
+      const a3 = npc(-35.4, 91.3, Math.PI / 2 + .5, { fl: .3, fr: 2.3 }); pillow(a3, pilM2);
+      bubble("rasakan nih! 😆", -35.0, 1.5, 92.6); bubble("ampun ampun 😂", -33.9, 1.8, 92.6); bubble("aku ikutan!!", -35.4, 1.5, 91.3);
+      const feathers = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(.06, .025), new THREE.MeshBasicMaterial({ color: "#ffffff", side: THREE.DoubleSide }), 24));
+      for (let i = 0; i < 24; i++) { Q.setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3)); P.set(-34.45 + (Math.random() - .5) * 1.4, .5 + Math.random() * 1.2, -(92.4 + (Math.random() - .5) * 1.2)); M.compose(P, Q, S1); feathers.setMatrixAt(i, M); } }
     // 6) tidur
     // kasur kecil: kasur + bantal di kepala + selimut, pinguin tidur telentang
     const bed = (x, d, ry, col) => { const G = new THREE.Group(); G.position.set(x, 0, -d); G.rotation.y = ry;
