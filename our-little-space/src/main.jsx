@@ -659,12 +659,12 @@ function Museum(props){
 function Gallery3D({photos,onOpen,onClose}){
   const box=useRef(null), api=useRef(null), knob=useRef(null), joyRef=useRef(null);
   const n=photos.length;
-  const [cap,setCap]=useState(500); const [crowd,setCrowd]=useState(0);
+  const [cap,setCap]=useState(500); const [crowd,setCrowd]=useState(0); const [award,setAward]=useState(-1); const [mapOpen,setMapOpen]=useState(false); const [md,setMd]=useState(null);
   const [myName,setMyName]=useState(()=>{ try{ return localStorage.getItem("casa-gallery-name")||""; }catch{ return ""; } }); const nameRef=useRef(myName||galleryName());
   const [askName,setAskName]=useState(()=>!myName); const [nameDraft,setNameDraft]=useState(()=>myName||(()=>{ try{ return localStorage.getItem("casa-comment-name")||""; }catch{ return ""; } })());
   const saveName=e=>{ e.preventDefault(); const v=nameDraft.trim().replace(/\s+/g," ").slice(0,16); if(!v) return; try{ localStorage.setItem("casa-gallery-name",v); }catch{} setMyName(v); nameRef.current=v; setAskName(false); }; const [zone,setZone]=useState(""); const [ready,setReady]=useState(false); const [err,setErr]=useState(""); const [near,setNear]=useState(-1); const [hint,setHint]=useState(true); const [jump,setJump]=useState(false); const [jv,setJv]=useState("");
   useEffect(()=>{ let dead=false, stopNet=null; const prev=document.body.style.overflow; document.body.style.overflow="hidden"; document.body.classList.add("mus-open");
-    import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onZone:z=>setZone(z),onReady:()=>setReady(true)}); if(dead){ a.destroy(); return; } api.current=a; setCap(a.capacity); a.setPhotos(photos.map((ph,i)=>({src:thumbOf(ph.src),fallback:ph.src,index:i}))); stopNet=startCrowd(a,setCrowd,nameRef); })
+    import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onZone:z=>setZone(z),onReady:()=>setReady(true),onAward:i=>setAward(i),onMap:()=>setMapOpen(true),awards:awardsData.awards,awardsTitle:awardsData.event,awardsClosing:awardsData.closing}); if(dead){ a.destroy(); return; } api.current=a; setCap(a.capacity); a.setPhotos(photos.map((ph,i)=>({src:thumbOf(ph.src),fallback:ph.src,index:i}))); stopNet=startCrowd(a,setCrowd,nameRef); })
       .catch(e=>{ console.warn(e); if(!dead) setErr(String(e?.message||e).slice(0,140)); });
     const kd=e=>{ if(document.querySelector(".gal-view")||e.target?.tagName==="INPUT") return; if(e.key==="Escape"){ onClose(); return; } const st=api.current?.state; if(!st) return;
       if(e.key==="Enter"||e.key==="e"){ if(st.near>=0){ e.preventDefault(); onOpen(st.near); } return; }
@@ -677,6 +677,8 @@ function Gallery3D({photos,onOpen,onClose}){
   const jDown=e=>{ e.stopPropagation(); try{e.currentTarget.setPointerCapture(e.pointerId);}catch{} jMove(e); };
   const jUp=e=>{ e.stopPropagation(); if(api.current) api.current.state.input={x:0,y:0}; if(knob.current) knob.current.style.transform=""; };
   const doJump=e=>{ e.preventDefault(); const k=parseInt(jv,10); if(!k||k<1||k>Math.min(n,cap)) return; api.current?.jumpTo(k-1); setJump(false); setJv(""); setHint(false); };
+  useEffect(()=>{ if(!mapOpen) return; const f=()=>{ if(api.current) setMd(api.current.mapData()); }; f(); const iv=setInterval(f,400); return ()=>clearInterval(iv); },[mapOpen]);
+  const inAwards=zone==="Ruang Penghargaan";
   const down=useRef(null);
   if(err) return <MuseumCss photos={photos} onOpen={onOpen} onClose={onClose} note={err}/>;
   return createPortal(<div className="mus g3" data-lenis-prevent>
@@ -685,15 +687,36 @@ function Gallery3D({photos,onOpen,onClose}){
     <div className="mus-hud">
       <div className="mus-room"><small>Galeri Kenangan{zone?` · ${zone}`:""}</small><b>{Math.min(n,cap)} foto · {cap} bingkai</b>{crowd>0&&<em className="g3-crowd">🐧 {crowd} orang lagi di sini</em>}<button type="button" className="g3-me" onClick={()=>setAskName(true)}>kamu: {myName||nameRef.current} ✎</button></div>
       <span style={{flex:1}}/>
-      <button type="button" className="mus-x" onClick={()=>setJump(j=>!j)} aria-label="Lompat ke foto">Cari foto</button>
+      <button type="button" className="mus-x" onClick={()=>{ if(inAwards) api.current?.goHall(); else api.current?.goAwards(); setHint(false); }}>{inAwards?"↩ Aula":"🏆 Penghargaan"}</button><button type="button" className="mus-x" onClick={()=>setJump(j=>!j)} aria-label="Lompat ke foto">Cari foto</button>
       <button type="button" className="mus-x" onClick={onClose} aria-label="Keluar galeri">Keluar</button>
     </div>
     {askName&&<form className="g3-name" onSubmit={saveName}><b>Nama kamu siapa?</b><small>Biar yang lain tahu pinguin ini kamu</small><input value={nameDraft} onChange={e=>setNameDraft(e.target.value)} maxLength={16} placeholder="nama panggilan" autoFocus/><div><button type="submit" disabled={!nameDraft.trim()}>Masuk</button>{myName&&<button type="button" className="ghost" onClick={()=>setAskName(false)}>Batal</button>}</div></form>}
     {jump&&<form className="g3-jump" onSubmit={doJump}><label>Lompat ke foto nomor</label><div><input type="number" inputMode="numeric" min="1" max={Math.min(n,cap)} value={jv} onChange={e=>setJv(e.target.value)} placeholder={`1–${Math.min(n,cap)}`} autoFocus/><button type="submit">Pergi</button></div></form>}
     {ready&&zone&&<div className="mus-toast" key={"z"+zone}><small>Galeri Kenangan</small><b>{zone}</b><i>{Math.min(n,cap)} dari {cap} bingkai udah keisi</i></div>}
     <div className="mus-joy" ref={joyRef} onPointerDown={jDown} onPointerMove={e=>{ if(e.buttons||e.pointerType!=="mouse") jMove(e); }} onPointerUp={jUp} onPointerCancel={jUp} aria-label="Analog buat jalan"><span ref={knob}/></div>
+    {award>=0&&awardsData.awards[award]&&<div className="g3-award"><small>🏆 {awardsData.awards[award].title}</small><b>{awardsData.awards[award].winner||"—"}</b>{awardsData.awards[award].note&&<i>{awardsData.awards[award].note}</i>}</div>}
+    {mapOpen&&md&&(()=>{ const T=md.depth+md.AD, W=md.W, sc=1, X=x=>x+W/2, Y=d=>T-d; const people=[{name:(myName||nameRef.current)+" (kamu)",x:md.me.x,d:md.me.d,me:true},...md.others];
+      const where=p=>p.d>md.depth?"Ruang Penghargaan":"Aula";
+      return <div className="g3-bigmap" onClick={()=>setMapOpen(false)}>
+        <div className="g3-bigmap-card" onClick={e=>e.stopPropagation()}>
+          <div className="g3-bigmap-head"><b>Peta Galeri</b><span>{people.length} orang di sini</span><button type="button" onClick={()=>setMapOpen(false)}>Tutup</button></div>
+          <svg viewBox={`-1 -1 ${W+2} ${T+2}`} className="g3-bigmap-svg">
+            <rect x={X(-md.AW/2)} y={0} width={md.AW} height={md.AD} rx=".6" fill="#3a3366" stroke="#d8b46a" strokeWidth=".25"/>
+            <text x={W/2} y={md.AD/2} textAnchor="middle" fontSize="1.3" fill="#f3d38f">Ruang Penghargaan</text>
+            {md.awards.map((a,i)=><circle key={"a"+i} cx={X(a.x)} cy={Y(a.d)} r=".35" fill="#f3d38f"/>)}
+            <rect x={0} y={md.AD} width={W} height={md.depth} rx=".6" fill="#23264a" stroke="#ffffff33" strokeWidth=".2"/>
+            <rect x={X(-md.door)} y={md.AD-.3} width={md.door*2} height=".6" fill="#d8b46a"/>
+            {md.parts.map((p,i)=><rect key={"p"+i} x={X(p.x-p.len/2)} y={Y(p.d)-.2} width={p.len} height=".4" fill="#8c90c8"/>)}
+            <rect x={X(md.lounge.x1)} y={Y(md.lounge.d2)} width={md.lounge.x2-md.lounge.x1} height={md.lounge.d2-md.lounge.d1} rx=".5" fill="#d8b46a55"/>
+            {md.photos.map((p,i)=><rect key={"f"+i} x={X(p.x)-.2} y={Y(p.d)-.2} width=".4" height=".4" fill="#fff6d6"/>)}
+            <text x={W/2} y={T+.2} textAnchor="middle" fontSize="1.1" fill="#cfd2f5">pintu masuk</text>
+            {people.map((p,i)=><g key={"u"+i}><circle cx={X(p.x)} cy={Y(p.d)} r={p.me?.75:.6} fill={p.me?"#ff8fb1":"#7fe0ff"} stroke="#fff" strokeWidth=".15"/><text x={X(p.x)} y={Y(p.d)-1} textAnchor="middle" fontSize="1.05" fill="#fff" fontWeight="700">{p.name}</text></g>)}
+          </svg>
+          <ul className="g3-people">{people.map((p,i)=><li key={i} className={p.me?"me":""}><span/>{p.name}<em>{where(p)}</em></li>)}</ul>
+        </div>
+      </div>; })()}
     <div className="g3-acts">{near>=0&&<button type="button" className="mus-look" onClick={()=>onOpen(near)}>Lihat foto No. {String(near+1).padStart(3,"0")}</button>}</div>
-    {hint&&ready&&<div className="mus-hint">analog buat jalan · geser layar buat lihat sekeliling</div>}
+    {hint&&ready&&<div className="mus-hint">analog buat jalan · geser layar buat muter pandangan</div>}
   </div>,document.body);
 }
 

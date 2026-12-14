@@ -2780,3 +2780,21 @@ body.mus-open .party,body.mus-open .parade,body.mus-open .egg-fab,body.mus-open 
 .g3-name button{padding:11px 26px;border:0;border-radius:999px;background:#fff6d6;color:#23264a;font:800 14px Manrope,sans-serif;cursor:pointer}
 .g3-name button:disabled{opacity:.5}
 .g3-name button.ghost{background:transparent;color:#fff;border:1px solid #ffffff55}
+.g3-map{pointer-events:auto;cursor:pointer}
+.g3-award{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 22px;border-radius:16px;background:#fffaf0;border:2px solid #d8b46a;box-shadow:0 14px 30px #0006;text-align:center;max-width:86vw;animation:musIn .3s ease}
+.g3-award small{font:800 12px Manrope,sans-serif;color:#a07a2c;letter-spacing:.04em}
+.g3-award b{font:800 22px Manrope,sans-serif;color:#c2416a}
+.g3-award i{font:italic 12px Georgia,serif;color:#6b6f99}
+.g3-bigmap{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:#0c0e22cc;padding:16px}
+.g3-bigmap-card{width:min(520px,94vw);max-height:92%;overflow:auto;padding:14px;border-radius:20px;background:#1b1e40;color:#fff;box-shadow:0 20px 50px #0008}
+.g3-bigmap-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.g3-bigmap-head b{font:600 24px 'Cormorant Garamond',serif}
+.g3-bigmap-head span{flex:1;font:700 12.5px Manrope,sans-serif;color:#ffd9e6}
+.g3-bigmap-head button{padding:7px 14px;border:1px solid #ffffff44;border-radius:999px;background:transparent;color:#fff;font:700 13px Manrope,sans-serif;cursor:pointer}
+.g3-bigmap-svg{display:block;width:100%;max-height:58vh;margin:0 auto}
+.g3-people{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.g3-people li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:#ffffff0d;font:700 13.5px Manrope,sans-serif}
+.g3-people li span{width:10px;height:10px;border-radius:50%;background:#7fe0ff}
+.g3-people li.me span{background:#ff8fb1}
+.g3-people li em{margin-left:auto;font:600 12px Manrope,sans-serif;font-style:normal;color:#b9bce0}
+@media (max-width:700px){.g3-award{bottom:160px}}
