@@ -594,13 +594,19 @@ export async function mountGallery(container, opts) {
     const SH = 5, cx = (SR.x1 + SR.x2) / 2, cd = (SR.d1 + SR.d2) / 2, sw = SR.x2 - SR.x1, sl = SR.d2 - SR.d1;
     const fT = parquetTexture(); fT.repeat.set(4, 4);
     const fl = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, sl), new THREE.MeshStandardMaterial({ map: fT, roughness: .5, color: "#e8c9a6" }))); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0, -cd);
-    const wm = new THREE.MeshStandardMaterial({ color: "#f6e3ec", roughness: .9 });
+    // wallpaper langit: awan, bintang, hati, pinguin kecil
+    const wpT = cvTex(512, 512, (g, W) => { const gr = g.createLinearGradient(0, 0, 0, W); gr.addColorStop(0, "#8fc9f3"); gr.addColorStop(1, "#b9dff9"); g.fillStyle = gr; g.fillRect(0, 0, W, W);
+      let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      g.fillStyle = "rgba(255,255,255,.75)"; for (let i = 0; i < 7; i++) { const x = rnd() * W, y = rnd() * W; [[0, 0, 34], [28, 6, 26], [-28, 8, 24], [12, -12, 22]].forEach(([a, b, r]) => { g.beginPath(); g.ellipse((x + a + W) % W, (y + b + W) % W, r, r * .8, 0, 0, 7); g.fill(); }); }
+      g.font = "26px serif"; g.textAlign = "center"; g.textBaseline = "middle"; for (let i = 0; i < 10; i++) g.fillText(["⭐", "💛", "✨", "🩷"][i % 4], rnd() * W, rnd() * W);
+      for (let i = 0; i < 5; i++) { const x = 40 + rnd() * (W - 80), y = 40 + rnd() * (W - 80); g.fillStyle = "#2c2f3d"; g.beginPath(); g.ellipse(x, y, 13, 17, 0, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.ellipse(x, y + 3, 8, 11, 0, 0, 7); g.fill(); g.fillStyle = "#8eb0dc"; g.beginPath(); g.ellipse(x, y - 13, 12, 7, 0, Math.PI, 0); g.fill(); g.fillStyle = "#f4a23a"; g.beginPath(); g.arc(x, y - 4, 2.5, 0, 7); g.fill(); } }, [1, 1]);
+    const wm = new THREE.MeshStandardMaterial({ map: wpT, roughness: .9 });
     const ceil = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, sl), new THREE.MeshStandardMaterial({ color: "#fff6ee", roughness: .9, emissive: "#5a4a45", emissiveIntensity: .5 }))); ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, SH, -cd);
     const back = add(new THREE.Mesh(new THREE.PlaneGeometry(sl, SH), wm)); back.position.set(SR.x1, SH / 2, -cd); back.rotation.y = Math.PI / 2;
     [[SR.d1, Math.PI], [SR.d2, 0]].forEach(([d, ry]) => { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, SH), wm)); w.position.set(cx, SH / 2, -d); w.rotation.y = ry; });
     [[SR.d1, SR.door - SR.dw], [SR.door + SR.dw, SR.d2]].forEach(([a, b]) => { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(b - a, SH), wm)); w.position.set(SR.x2 - .01, SH / 2, -(a + b) / 2); w.rotation.y = -Math.PI / 2; });
     { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(SR.dw * 2, SH - 2.6), wm)); w.position.set(SR.x2 - .01, 2.6 + (SH - 2.6) / 2, -SR.door); w.rotation.y = -Math.PI / 2; }
-    const sign = add(new THREE.Mesh(new THREE.PlaneGeometry(5, 1.07), new THREE.MeshBasicMaterial({ map: cvTex(1024, 220, g => { g.shadowColor = "#ffffff"; g.shadowBlur = 20; g.fillStyle = "#b23a76"; g.font = "italic 600 96px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Hai, penjelajah ✦", 512, 100); g.shadowBlur = 0; g.fillStyle = "#7a4a8a"; g.font = "600 40px Manrope, sans-serif"; g.fillText("kamu udah nemu semua ikan emas", 512, 182); }), transparent: true })));
+    const sign = add(new THREE.Mesh(new THREE.PlaneGeometry(5, 1.07), new THREE.MeshBasicMaterial({ map: cvTex(1024, 220, g => { g.shadowColor = "#ffffff"; g.shadowBlur = 20; g.fillStyle = "#2f4f9a"; g.font = "italic 600 96px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Hai, penjelajah ✦", 512, 100); g.shadowBlur = 0; g.fillStyle = "#7a4a8a"; g.font = "600 40px Manrope, sans-serif"; g.fillText("kamu udah nemu semua ikan emas", 512, 182); }), transparent: true })));
     sign.position.set(SR.x1 + .02, 3.1, -cd); sign.rotation.y = Math.PI / 2;
     // lampu kerlip
     const fairy = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.045, 8, 6), new THREE.MeshBasicMaterial({ color: "#fff" }), 200)); let fi = 0;
@@ -610,12 +616,27 @@ export async function mountGallery(container, opts) {
     fairy.count = fi;
     { const pl = new THREE.PointLight("#fff0dc", 16, 28, 1.1); pl.position.set(cx, SH - .6, -cd); scene.add(pl); }
     // lis dinding bawah warna pink biar nggak polos
-    { const wz = new THREE.MeshStandardMaterial({ color: "#e7b8cf", roughness: .85 });
+    { const wz = new THREE.MeshStandardMaterial({ color: "#4a8fd0", roughness: .85 });
       const wsc = (w, x, d, ry) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, 1.1), wz)); m.position.set(x, .55, -d); m.rotation.y = ry; };
       wsc(sl, SR.x1 + .01, cd, Math.PI / 2); wsc(sw, cx, SR.d1 + .01, 0); wsc(sw, cx, SR.d2 - .01, Math.PI);
       [[SR.d1, SR.door - SR.dw], [SR.door + SR.dw, SR.d2]].forEach(([a2, b2]) => wsc(b2 - a2, SR.x2 - .02, (a2 + b2) / 2, -Math.PI / 2));
       const lamps = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(.5, .5, .05, 24), new THREE.MeshBasicMaterial({ color: "#fff3dd" }), 9)); let li2 = 0;
       [-1, 0, 1].forEach(i => [-1, 0, 1].forEach(j => { M.makeTranslation(cx + i * 7, SH - .03, -(cd + j * 6.5)); lamps.setMatrixAt(li2++, M); })); }
+    // wallpaper diulang tiap 2,6 meter
+    SECRET_G.children.forEach(o => { if (o.material === wm && o.geometry.parameters) { const { width, height } = o.geometry.parameters; const uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * width / 2.6, uv.getY(i) * height / 2.6); uv.needsUpdate = true; } });
+    // bingkai foto anak Casa di dinding (fotonya dimuat pas ruangan dibuka)
+    SECRET.frames = [];
+    { const fwood = new THREE.MeshStandardMaterial({ color: "#f3e6cf", roughness: .5 });
+      [[SR.x2 - .03, 86.4, 2.3, -Math.PI / 2], [SR.x2 - .03, 89.2, 2.5, -Math.PI / 2], [SR.x2 - .03, 100.1, 2.5, -Math.PI / 2], [SR.x2 - .03, 103.2, 2.3, -Math.PI / 2],
+       [SR.x1 + .03, 85.0, 2.6, Math.PI / 2], [SR.x1 + .03, 90.6, 2.7, Math.PI / 2], [SR.x1 + .03, 98.2, 2.7, Math.PI / 2], [SR.x1 + .03, 101.6, 3.35, Math.PI / 2]].forEach(([x, d, y, ry], i) => {
+        const g = new THREE.Group(); g.position.set(x, y, -d); g.rotation.y = ry; g.rotation.z = (i % 3 - 1) * .03; add(g);
+        const fr = new THREE.Mesh(new THREE.BoxGeometry(1.3, .95, .05), fwood); g.add(fr);
+        const ph = new THREE.Mesh(new THREE.PlaneGeometry(1.14, .79), new THREE.MeshBasicMaterial({ color: "#dfe9f3" })); ph.position.z = .03; g.add(ph);
+        const heart = new THREE.Mesh(new THREE.PlaneGeometry(.22, .22), new THREE.MeshBasicMaterial({ map: cvTex(64, 64, gg => { gg.font = "48px serif"; gg.textAlign = "center"; gg.textBaseline = "middle"; gg.fillText(["💙", "⭐", "🩷", "✨"][i % 4], 32, 36); }), transparent: true })); heart.position.set(.55, .4, .04); g.add(heart);
+        SECRET.frames.push(ph); }); }
+    // tulisan neon
+    { const neon = add(new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: cvTex(1024, 256, g => { g.shadowColor = "#ff6fb5"; g.shadowBlur = 40; g.strokeStyle = "#ffd1ea"; g.lineWidth = 10; g.font = "italic 700 150px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.strokeText("Casa ♡", 512, 128); g.shadowBlur = 0; g.fillStyle = "#fff5fb"; g.fillText("Casa ♡", 512, 128); }), transparent: true, depthWrite: false })));
+      neon.position.set(-40.2, 3.75, -(SR.d1 + .03)); }
     // ---- isi ruangan: ditulis di koordinat lama lalu disebar ke ruangan yang lebih luas ----
     const S0 = { x1: -38, x2: -22, d1: 86, d2: 102 }; const SRN = SR;
     const T = (x, d) => [-22 + (x + 22) * 1.5, 94 + (d - 94) * 1.375];
@@ -1462,6 +1483,10 @@ export async function mountGallery(container, opts) {
     if (SECRET.open && !SECRET.chestOpen && Math.hypot(SECRET.chest.x - st.x, SECRET.chest.d - st.d) < 1.9) { SECRET.chestOpen = true; SECRET.ct = 0; confetti(SECRET.chest.x, 1.2, SECRET.chest.d, 120); me3.crown.visible = true; try { localStorage.setItem("casa-galeri-mahkota", "1"); } catch {} onSecret && onSecret("crown"); }
     if (SECRET.chestOpen && SECRET.ct < 1) { SECRET.ct = Math.min(1, SECRET.ct + dt / 1.2); SECRET.lid.rotation.x = -1.9 * (1 - Math.pow(1 - SECRET.ct, 3)); SECRET.chestGlow.material.opacity = .85 * SECRET.ct; }
     SECRET_G.visible = st.x < -16 && st.d > 80;
+    if (SECRET_G.visible && !SECRET.photosLoaded && photos.length) { SECRET.photosLoaded = true; const list = photos.filter(Boolean); const n2 = SECRET.frames.length;
+      SECRET.frames.forEach((ph, i) => { const pp = list[Math.floor((i + .5) * list.length / n2) % list.length]; if (!pp) return; texLoader.load(pp.src, t => { t.colorSpace = THREE.SRGBColorSpace; const ia = t.image.width / t.image.height, fa = 1.14 / .79; if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); } ph.material.map = t; ph.material.color.set("#fff"); ph.material.needsUpdate = true; }); }); }
+    // di ruang rahasia kabutnya dijauhin biar warna dinding tetap cerah
+    { const inS = st.x < -HALL_W / 2 - .5; if (inS !== st.inSecFog) { st.inSecFog = inS; if (inS) { st.fogN = scene.fog.near; st.fogF = scene.fog.far; scene.fog.near = 40; scene.fog.far = 80; } else if (st.fogN != null) { scene.fog.near = st.fogN; scene.fog.far = st.fogF; } } }
     stepPlay(dt, now / 1000);
     if (st.d > DEPTH - 6) { const t = now / 1000; TROPHIES.forEach((c, i) => { c.rotation.y = t * .6 + i; c.position.y = .95 + Math.sin(t * 1.6 + i) * .025; });
       BEAMS.forEach((b, i) => { b.material.opacity = .08 + Math.sin(t * 1.3 + i) * .03; }); if (TROPHIES.chand) TROPHIES.chand.rotation.y = t * .12;
