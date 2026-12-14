@@ -678,10 +678,11 @@ export async function mountGallery(container, opts) {
     // ---- penguin-penguin (dibikin satu-satu lalu digabung biar ringan) ----
     const npcRoots = [];
     const bubbles = [];
-    const bubble = (text, x, y, d, w = 1.1) => { const c = document.createElement("canvas"); c.width = 512; c.height = 160; const g = c.getContext("2d"); g.font = "700 46px Manrope, sans-serif";
-      const tw = Math.min(490, g.measureText(text).width + 56); g.fillStyle = "rgba(255,255,255,.97)"; g.beginPath(); rrect(g, (512 - tw) / 2, 10, tw, 104, 34); g.fill(); g.beginPath(); g.moveTo(236, 112); g.lineTo(276, 112); g.lineTo(256, 146); g.fill();
-      g.fillStyle = "#23264a"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 256, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(w, w * 160 / 512, 1); sp.center.set(.5, 0); sp.position.set(x, y, -d); add(sp); bubbles.push(sp); return sp; };
+    const bubble = (text, x, y, d) => { const c = document.createElement("canvas"); const g0 = c.getContext("2d"); g0.font = "700 46px Manrope, sans-serif";
+      const tw = Math.ceil(g0.measureText(text).width) + 64; c.width = Math.max(180, tw + 8); c.height = 160; const g = c.getContext("2d"); g.font = "700 46px Manrope, sans-serif"; const W2 = c.width;
+      g.fillStyle = "rgba(255,255,255,.97)"; g.beginPath(); rrect(g, 4, 10, W2 - 8, 104, 34); g.fill(); g.beginPath(); g.moveTo(W2 / 2 - 20, 112); g.lineTo(W2 / 2 + 20, 112); g.lineTo(W2 / 2, 146); g.fill();
+      g.fillStyle = "#23264a"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, W2 / 2, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      const w = W2 / 512 * 1.05; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(w, w * 160 / W2, 1); sp.center.set(.5, 0); sp.position.set(x, y, -d); add(sp); bubbles.push(sp); return sp; };
     const icon = (e, x, y, d, s = .42) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cvTex(128, 128, g => { g.font = "96px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(e, 64, 72); }), transparent: true, depthWrite: false })); sp.scale.set(s, s, 1); sp.position.set(x, y, -d); add(sp); return sp; };
     // ry: arah hadap. 0 = ke -d, PI = ke +d, PI/2 = ke +x, -PI/2 = ke -x
     const face = (x, d, tx, td) => Math.atan2(tx - x, -(td - d)) ;
@@ -690,9 +691,9 @@ export async function mountGallery(container, opts) {
       if (pose.fxr != null) p.flipR.rotation.x = pose.fxr; if (pose.fxl != null) p.flipL.rotation.x = pose.fxl;
       if (pose.hx) p.head.rotation.x = pose.hx; if (pose.hz) p.head.rotation.z = pose.hz; if (pose.lean) p.body.rotation.x = pose.lean; if (pose.tilt) p.body.rotation.z = pose.tilt;
       if (pose.sit) { p.footL.position.set(-.12, .06, .22); p.footR.position.set(.12, .06, .22); }
-      if (pose.phone) { const ph = new THREE.Mesh(new THREE.BoxGeometry(.12, .2, .02), PG_MAT.black || dark); ph.position.set(0, .62, .33); ph.rotation.x = -.6; p.body.add(ph); }
+      if (pose.phone) { const ph = new THREE.Mesh(new THREE.BoxGeometry(.12, .2, .02), PG_MAT.black || dark); ph.position.set(0, .46, .42); ph.rotation.x = -1.0; p.body.add(ph); }
       if (pose.pad) { const pd = new THREE.Mesh(new THREE.BoxGeometry(.2, .06, .12), PG_MAT.black || dark); pd.position.set(0, .5, .3); p.body.add(pd); }
-      if (pose.book) { const bk = new THREE.Mesh(new THREE.BoxGeometry(.26, .2, .03), new THREE.MeshStandardMaterial({ color: pose.book })); bk.position.set(0, .58, .33); bk.rotation.x = -.5; p.body.add(bk); }
+      if (pose.book) { const bk = new THREE.Mesh(new THREE.BoxGeometry(.26, .2, .03), new THREE.MeshStandardMaterial({ color: pose.book })); bk.position.set(0, .48, .4); bk.rotation.x = -.9; p.body.add(bk); }
       if (pose.cr) p.crown.visible = true;
       scene.add(p.root); npcRoots.push(p.root); if (!pose.noBlock) block(x - .32, x + .32, d - .32, d + .32); return p; };
     const lie = (x, d, ry, y = .6) => { const p = npc(x, d, 0, { fl: .1, fr: .1 }); p.root.position.y = y; p.root.rotation.set(0, ry, Math.PI / 2 - .2); return p; };
@@ -709,9 +710,9 @@ export async function mountGallery(container, opts) {
     // 3) pojok baca AU (5 pembaca + 2 yang debat Tim Siena vs Tim Gel)
     npc(-27.6, 99.0, Math.PI, { sit: true, phone: 1, fx: -1.4, fl: .1, fr: .1, hx: .3, y: .25, noBlock: 1 }); bubble("AU part 37 😳", -27.6, 1.65, 99.0);
     npc(-26.4, 99.0, Math.PI, { sit: true, book: "#c0392b", fx: -1.3, fl: .1, fr: .1, hx: .35, y: .25, noBlock: 1 }); bubble("JANGAN SPOILER!", -26.4, 1.9, 99.0, 1.15);
-    npc(-24, 100.2, Math.PI * .85, { sit: true, phone: 1, fx: -1.4, fl: .1, fr: .1, hx: .3, lean: -.2, y: .32, noBlock: 1 }); bubble("nangis baca endingnya 😭", -24, 1.65, 100.2, 1.4);
+    npc(-24, 100.2, Math.PI * .85, { sit: true, phone: 1, fx: -1.4, fl: .1, fr: .1, hx: .3, lean: -.2, y: .32, noBlock: 1 }); 
     npc(-29.8, 100.6, Math.PI * 1.1, { sit: true, book: "#2f6f9f", fx: -1.3, fl: .1, fr: .1, hx: .35, y: .32, noBlock: 1 }); icon("📖", -29.8, 1.45, 100.6, .35);
-    npc(-23.6, 98.2, -Math.PI / 2 - .4, { phone: 1, fx: -1.4, fl: .1, fr: .1, hx: .25 }); bubble("update kapan thor?", -23.6, 1.45, 98.2, 1.2);
+
     npc(-27.6, 96.9, Math.PI / 2 - .3, { fl: 2.2, fr: .3, lean: .12 }); bubble("TIM SIENA!!", -27.6, 1.45, 96.9, 1.1);
     npc(-26.5, 96.9, -Math.PI / 2 + .3, { fl: .3, fr: 2.3, lean: .12 }); bubble("TIM GEL lah!", -26.5, 1.75, 96.9, 1.1); icon("⚡", -27.05, 1.1, 96.9, .38);
     // 4) bukpus: nanya bukpus, ditabok
@@ -725,7 +726,7 @@ export async function mountGallery(container, opts) {
     // 6) tidur
     lie(-37, 89.6, Math.PI / 2, .62); lie(-35.6, 88.4, Math.PI / 2 + .4, .62); icon("💤", -36.8, 1.25, 89.6, .4); icon("💤", -35.5, 1.15, 88.4, .35);
     // 7) karaoke + penonton + yang joget
-    npc(-24.6, 88.3, 0, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2 }); bubble("🎶 nyanyi lagu idol kesayangan~", -24.6, 1.65, 88.3, 1.45);
+    npc(-24.6, 88.3, Math.PI, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2 }); bubble("🎶 nyanyi lagu idol kesayangan~", -24.6, 1.65, 88.3, 1.45);
     { const p1 = npc(-25.6, 90.6, Math.PI, { fl: 2.5, fr: 2.5 }); const p2 = npc(-23.8, 90.9, Math.PI * .9, { fl: 2.6, fr: 2.2 });
       const lsM = new THREE.MeshBasicMaterial({ color: "#7fe8ff" });
       [p1, p2].forEach(p => [p.flipL, p.flipR].forEach((f, k) => { const ls = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .34, 8), lsM); ls.position.set(k ? .03 : -.03, -.4, 0); f.add(ls); })); }
@@ -744,7 +745,7 @@ export async function mountGallery(container, opts) {
     npc(-27.8, 91.6, -Math.PI / 2, { fl: .25, fr: 1.4 }); bubble("mie.", -27.8, 1.45, 91.6, .7);
     npc(-28.8, 92.7, 0, { fx: -1.4, fl: .1, fr: .1, hx: .3 }); bubble("mie terus 🍜", -28.8, 1.75, 92.7, .95);
     // 11) selfie
-    npc(-23.4, 93.0, -Math.PI / 2, { fr: 2.4, fl: .3, tilt: .1, phone: 0 }); npc(-23.4, 92.2, -Math.PI / 2, { fl: 2.2, fr: .3, tilt: -.1 }); icon("📸", -23.1, 1.5, 92.6, .35);
+    npc(-32.6, 90.3, 0, { fr: 2.4, fl: .3, tilt: .1 }); npc(-31.8, 90.3, 0, { fl: 2.2, fr: .3, tilt: -.1 }); icon("📸", -32.2, 1.5, 90.0, .35);
     // 12) yang baru dateng & nyapa
     npc(-36.4, 92.0, Math.PI / 2, { fr: 2.3, fl: .3 }); bubble("halo semuaa 👋", -36.4, 1.45, 92.0, 1.1);
 
