@@ -1422,8 +1422,8 @@ function NightSky({notify,isAdmin,onDelete}){
     try{localStorage.setItem("casa-star",String(Date.now()));localStorage.setItem("casa-comment-named",named?"1":"0");localStorage.setItem("casa-comment-name",name);}catch{}
     setBusy(false); setText(""); missionHit("star"); celebrate(.3); notify("Bintangmu udah nyala di langit Casa ✨"); };
   // bintang yang posisinya numpuk digeser dikit biar semuanya kelihatan
-  const pos=useMemo(()=>{ const m=new Map(), placed=[]; [...stars].reverse().forEach(st=>{ let x=Number(st.x)||.5, y=Number(st.y)||.5;
-      for(let k=1;k<40&&placed.some(p=>Math.abs(p[0]-x)<.045&&Math.abs(p[1]-y)<.08);k++){ const a=k*2.4, r=.03+k*.006; x=Math.min(.95,Math.max(.05,(Number(st.x)||.5)+Math.cos(a)*r)); y=Math.min(.9,Math.max(.08,(Number(st.y)||.5)+Math.sin(a)*r*1.6)); }
+  const pos=useMemo(()=>{ const m=new Map(), placed=[]; [...stars].reverse().forEach(st=>{ const cx=v=>Math.min(.95,Math.max(.05,Number.isFinite(+v)?+v:.5)), cy=v=>Math.min(.9,Math.max(.08,Number.isFinite(+v)?+v:.5)); let x=cx(st.x), y=cy(st.y);
+      for(let k=1;k<40&&placed.some(p=>Math.abs(p[0]-x)<.045&&Math.abs(p[1]-y)<.08);k++){ const a=k*2.4, r=.03+k*.006; x=cx(cx(st.x)+Math.cos(a)*r); y=cy(cy(st.y)+Math.sin(a)*r*1.6); }
       placed.push([x,y]); m.set(st.id,{x,y}); }); return m; },[stars]);
   const P=st=>pos.get(st.id)||{x:st.x,y:st.y};
   const cur0=stars.find(s=>s.id===open); const cur=cur0&&{...cur0,...P(cur0)};
