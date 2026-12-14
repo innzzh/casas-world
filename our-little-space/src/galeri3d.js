@@ -1,35 +1,75 @@
-// Galeri Kenangan versi 3D (three.js). Dimuat terpisah (dynamic import) biar halaman utama tetap ringan.
+// Galeri Kenangan: satu aula besar (sampai 500 bingkai) + pinguin yang dijalanin pakai analog.
+// Dimuat terpisah (dynamic import) biar halaman utama tetap ringan.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-// Posisi bingkai di room.glb (satuan meter, sumbu model: x kiri-kanan, y kedalaman, z tinggi)
-const SLOTS = [
-  { x: -4.8, d: 3.0, side: "l" }, { x: 4.8, d: 3.0, side: "r" },
-  { x: -4.8, d: 5.7, side: "l" }, { x: 4.8, d: 5.7, side: "r" },
-  { x: -4.8, d: 8.4, side: "l" }, { x: 4.8, d: 8.4, side: "r" },
-  { x: 0, d: 11.7, side: "b" },
-];
-export const PER_ROOM = SLOTS.length;
-const FRAME_H = 2.05; // tinggi tengah bingkai
-// area yang nggak bisa dilewatin pinguin (x1,x2,d1,d2)
-const BLOCKS = [
-  [-1.6, 1.6, 6.55, 7.7],   // sofa
-  [-1.0, 1.0, 4.4, 5.6],    // meja
-  [-1.6, 1.6, 10.45, 11.2], // konsol
-  [-4.5, -3.3, 1.75, 2.65], // tanaman kiri
-  [3.3, 4.5, 8.95, 9.85],   // tanaman kanan
-];
+export const CAPACITY = 500;
+const HALL_W = 44;            // lebar aula (x: -22..22)
+const PH_W = .94, PH_H = .62; // ukuran foto
+const FR_W = 1.12, FR_H = .8; // ukuran bingkai
+const FRAME_Y = 1.6;          // tinggi tengah bingkai
+const PART_LEN = 9, PART_H = 2.7, PART_T = .22; // sekat pameran
+const COLS = [-16.5, -5.5, 5.5, 16.5];
+const ROW_GAP = 4.6, ROW0 = 6;
+const LOUNGE = { x1: -4.8, x2: 4.8, d1: 0, d2: 0 }; // diisi setelah aula dihitung
 const DIRS = ["front", "back", "right", "left"];
+// suasana tiap bagian aula (dari pintu masuk ke belakang)
+export const ZONES = [
+  { name: "Biru Malam", panel: "#2f3474", trim: "#d8b46a", rug: "#3d4390" },
+  { name: "Senja", panel: "#c9786a", trim: "#e7b56a", rug: "#e3a07f", fx: "dust" },
+  { name: "Mint", panel: "#5f9c84", trim: "#d8c690", rug: "#8cc3a8", fx: "leaf" },
+  { name: "Salju", panel: "#8fb3d9", trim: "#e6edf6", rug: "#dbe8f7", fx: "snow" },
+  { name: "Sakura", panel: "#d98aa5", trim: "#f1c7a0", rug: "#f2b9cb", fx: "petal" },
+  { name: "Langit Malam", panel: "#1d2048", trim: "#c9b06b", rug: "#3b3570", fx: "firefly" },
+  { name: "Lavender", panel: "#9b8bd6", trim: "#e2cf9d", rug: "#cfc3f2", fx: "bubble" },
+];
 
-// Model disimpan sebagai glTF JSON (buffer base64). Dirakit jadi GLB di memori,
-// biar nggak ada request "data:" yang suka diblokir sebagian browser/WebView.
+// ---------- tata letak aula ----------
+function buildLayout() {
+  // jumlah baris sekat ditambah sampai total bingkai >= CAPACITY
+  for (let rows = 6; rows < 40; rows++) {
+    const depth = ROW0 + (rows - 1) * ROW_GAP + 5;
+    const lm = depth / 2; LOUNGE.d1 = lm - 5.4; LOUNGE.d2 = lm + 5.4;
+    const parts = [];
+    for (let r = 0; r < rows; r++) {
+      const d = ROW0 + r * ROW_GAP;
+      COLS.forEach(x => {
+        const x1 = x - PART_LEN / 2, x2 = x + PART_LEN / 2;
+        const hitLounge = x2 > LOUNGE.x1 - .8 && x1 < LOUNGE.x2 + .8 && d > LOUNGE.d1 - 1.2 && d < LOUNGE.d2 + 1.2;
+        if (!hitLounge) parts.push({ x, d, r });
+      });
+    }
+    const slots = [];
+    const per = 6, step = PART_LEN / per;
+    parts.forEach(p => {
+      for (let k = 0; k < per; k++) {
+        const x = p.x - PART_LEN / 2 + step * (k + .5);
+        slots.push({ x, d: p.d - PART_T / 2 - .02, rot: 0, face: "f", zd: p.d });           // sisi yang ngadep pintu masuk
+        slots.push({ x, d: p.d + PART_T / 2 + .02, rot: Math.PI, face: "b", zd: p.d });     // sisi belakang
+      }
+    });
+    const wallStep = 1.5;
+    for (let d = 3; d < depth - 1.2; d += wallStep) {
+      slots.push({ x: -HALL_W / 2 + .14, d, rot: Math.PI / 2, face: "l", zd: d });
+      slots.push({ x: HALL_W / 2 - .14, d, rot: -Math.PI / 2, face: "r", zd: d });
+    }
+    for (let x = -HALL_W / 2 + 1.5; x <= HALL_W / 2 - 1.5; x += wallStep) slots.push({ x, d: depth - .14, rot: 0, face: "w", zd: depth });
+    if (slots.length >= CAPACITY) {
+      // urutan foto: dari pintu masuk ke dalam, kiri ke kanan
+      slots.sort((a, b) => (Math.round(a.zd * 2) - Math.round(b.zd * 2)) || (a.x - b.x) || (a.face < b.face ? -1 : 1));
+      return { depth, parts, slots: slots.slice(0, CAPACITY), rows };
+    }
+  }
+}
+
+// model ruangan lama dipakai buat furnitur area duduk di tengah aula
 async function loadRoom(url) {
   const res = await fetch(url); if (!res.ok) throw new Error("room " + res.status);
   const j = await res.json(); const buf = j.buffers[0];
   const b64 = buf.uri.slice(buf.uri.indexOf(",") + 1); const raw = atob(b64);
   const bin = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
   delete buf.uri; buf.byteLength = bin.length;
-  let js = new TextEncoder().encode(JSON.stringify(j));
+  const js = new TextEncoder().encode(JSON.stringify(j));
   const jl = Math.ceil(js.length / 4) * 4, bl = Math.ceil(bin.length / 4) * 4;
   const out = new Uint8Array(12 + 8 + jl + 8 + bl); const dv = new DataView(out.buffer);
   dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
@@ -37,92 +77,303 @@ async function loadRoom(url) {
   const o = 20 + jl; dv.setUint32(o, bl, true); dv.setUint32(o + 4, 0x004E4942, true); out.set(bin, o + 8);
   return new GLTFLoader().parseAsync(out.buffer, "");
 }
+const KEEP = /sofa|coffee_table|table_|rug_|plant_|ottoman|console/;
+
+function rrect(g, x, y, w, h, r) { if (g.roundRect) g.roundRect(x, y, w, h, r); else { g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); } }
+
+function tileTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = "#e3cfae"; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "#d7c09b"; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128);
+  g.strokeStyle = "#c2a57c"; g.lineWidth = 3; g.strokeRect(0, 0, 256, 256); g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 
 export async function mountGallery(container, opts) {
-  const { base = "./", onNear, onReady, onBack } = opts;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const { base = "./", onNear, onReady, onZone } = opts;
+  const L = buildLayout(); const DEPTH = L.depth, SLOTS = L.slots;
+  const mobile = window.matchMedia("(max-width: 700px)").matches || window.innerWidth < 700;
+  const renderer = new THREE.WebGLRenderer({ antialias: !mobile, alpha: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(mobile ? 1.25 : 1.6, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
   container.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#1a1c3a");
-  scene.fog = new THREE.Fog("#1a1c3a", 16, 30);
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 80);
+  scene.background = new THREE.Color("#25294d");
+  scene.fog = new THREE.Fog("#25294d", 13, 30);
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 60);
+  scene.add(new THREE.HemisphereLight("#fff7ee", "#555078", 1.5));
+  const sun = new THREE.DirectionalLight("#fff1df", 1.2); sun.position.set(-6, 14, 8); scene.add(sun);
 
-  scene.add(new THREE.HemisphereLight("#fff6ea", "#5a4a6e", 1.25));
-  const sun = new THREE.DirectionalLight("#fff2dd", 1.1); sun.position.set(3, 8, 2); scene.add(sun);
-  const warm = [[-4.4, 4.4], [-4.4, 8], [4.4, 4.4], [4.4, 8]];
-  warm.forEach(([x, d]) => { const l = new THREE.PointLight("#ffd9a0", 2.2, 6, 1.6); l.position.set(x, 2.5, -d); scene.add(l); });
+  const zoneOf = d => Math.min(ZONES.length - 1, Math.max(0, Math.floor((d - 2) / ((DEPTH - 2) / ZONES.length))));
 
-  // ruangan
-  const room = new THREE.Group(); room.rotation.x = -Math.PI / 2; scene.add(room);
-  const gltf = await loadRoom(base + "galeri/room.json");
-  gltf.scene.traverse(o => {
-    if (!o.isMesh) return;
-    if (/lamp_glow/.test(o.name)) { o.material = new THREE.MeshBasicMaterial({ color: "#fff1c4" }); }
-    if (/window_glass/.test(o.name)) { o.material = new THREE.MeshBasicMaterial({ color: "#9fb4ff", transparent: true, opacity: .55 }); }
-    if (o.material && o.material.isMeshStandardMaterial) { o.material.roughness = Math.max(.55, o.material.roughness ?? 1); o.material.metalness = 0; }
+  // lantai, dinding luar
+  const tex = tileTexture(); tex.repeat.set(HALL_W / 2, DEPTH / 2);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, DEPTH + 6), new THREE.MeshStandardMaterial({ map: tex, roughness: .9 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -(DEPTH - 6) / 2 - 3); scene.add(floor);
+  const wallMat = new THREE.MeshStandardMaterial({ color: "#f3ede3", roughness: .95 });
+  const WH = 4.2;
+  const mkWall = (w, x, d, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, WH), wallMat); m.position.set(x, WH / 2, -d); m.rotation.y = ry; scene.add(m); return m; };
+  mkWall(DEPTH, -HALL_W / 2, DEPTH / 2, Math.PI / 2); mkWall(DEPTH, HALL_W / 2, DEPTH / 2, -Math.PI / 2); mkWall(HALL_W, 0, DEPTH, 0);
+  // pita warna zona di dinding luar
+  ZONES.forEach((z, i) => {
+    const d1 = 2 + i * (DEPTH - 2) / ZONES.length, len = (DEPTH - 2) / ZONES.length;
+    const mat = new THREE.MeshStandardMaterial({ color: z.panel, roughness: .9 });
+    [-1, 1].forEach(s => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 2.3), mat); m.position.set(s * (HALL_W / 2 - .02), 1.55, -(d1 + len / 2)); m.rotation.y = -s * Math.PI / 2; scene.add(m); });
   });
-  room.add(gltf.scene);
+  const backBand = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, 2.3), new THREE.MeshStandardMaterial({ color: ZONES[ZONES.length - 1].panel })); backBand.position.set(0, 1.55, -(DEPTH - .02)); scene.add(backBand);
 
-  // bingkai foto
+  // sekat pameran (instanced)
+  const partGeo = new THREE.BoxGeometry(PART_LEN, PART_H, PART_T);
+  const partMesh = new THREE.InstancedMesh(partGeo, new THREE.MeshStandardMaterial({ roughness: .85 }), L.parts.length);
+  const capGeo = new THREE.BoxGeometry(PART_LEN + .1, .08, PART_T + .08);
+  const capMesh = new THREE.InstancedMesh(capGeo, new THREE.MeshStandardMaterial({ roughness: .5 }), L.parts.length);
+  const M = new THREE.Matrix4(), C = new THREE.Color();
+  L.parts.forEach((p, i) => {
+    const z = ZONES[zoneOf(p.d)];
+    M.makeTranslation(p.x, PART_H / 2, -p.d); partMesh.setMatrixAt(i, M); partMesh.setColorAt(i, C.set(z.panel));
+    M.makeTranslation(p.x, PART_H + .04, -p.d); capMesh.setMatrixAt(i, M); capMesh.setColorAt(i, C.set(z.trim));
+  });
+  scene.add(partMesh, capMesh);
+
+  // bingkai + alas kosong (instanced)
+  const frameMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(FR_W, FR_H, .05), new THREE.MeshStandardMaterial({ roughness: .5 }), SLOTS.length);
+  const plateMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(PH_W, PH_H), new THREE.MeshStandardMaterial({ color: "#f1ebe1", roughness: 1 }), SLOTS.length);
+  const Q = new THREE.Quaternion(), S1 = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  SLOTS.forEach((s, i) => {
+    Q.setFromAxisAngle(UP, s.rot);
+    const n = new THREE.Vector3(0, 0, 1).applyQuaternion(Q);
+    P.set(s.x, FRAME_Y, -s.d); M.compose(P, Q, S1); frameMesh.setMatrixAt(i, M); frameMesh.setColorAt(i, C.set(ZONES[zoneOf(s.zd)].trim));
+    P.set(s.x, FRAME_Y, -s.d).addScaledVector(n, .03); M.compose(P, Q, S1); plateMesh.setMatrixAt(i, M);
+    s.nx = n.x; s.nz = n.z; // arah hadap (koordinat three)
+  });
+  scene.add(frameMesh, plateMesh);
+
+
+  // ---------- dekorasi ----------
+  const zoneLen = (DEPTH - 2) / ZONES.length;
+  // karpet panjang di lorong tengah, warnanya ikut zona
+  ZONES.forEach((z, i) => {
+    const d1 = 2 + i * zoneLen; const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, zoneLen - .2), new THREE.MeshStandardMaterial({ color: z.rug, roughness: 1 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(0, .006, -(d1 + zoneLen / 2)); scene.add(m);
+  });
+  // papan nama zona yang ngegantung di atas lorong tengah
+  ZONES.forEach((z, i) => {
+    const c = document.createElement("canvas"); c.width = 512; c.height = 128; const g = c.getContext("2d");
+    g.fillStyle = z.panel; g.beginPath(); rrect(g, 4, 4, 504, 120, 28); g.fill(); g.strokeStyle = z.trim; g.lineWidth = 8; g.stroke();
+    g.fillStyle = "#fff"; g.font = "600 58px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(z.name, 256, 68);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .65), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
+    const d = 2 + i * zoneLen + .6; sign.position.set(0, 4.05, -d); scene.add(sign);
+    [-1.1, 1.1].forEach(x => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.01, .01, 2.2, 4), new THREE.MeshBasicMaterial({ color: "#c9c3b5" })); w.position.set(x, 5.45, -d); scene.add(w); });
+  });
+  // lampu gantung di atas lorong (instanced)
+  const lampPos = [];
+  for (let d = 4; d < DEPTH - 1; d += ROW_GAP) [-11, 0, 11].forEach(x => lampPos.push([x, d + ROW_GAP / 2]));
+  const bulb = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 12, 8), new THREE.MeshBasicMaterial({ color: "#fff1c9" }), lampPos.length);
+  const shade = new THREE.InstancedMesh(new THREE.ConeGeometry(.34, .3, 14, 1, true), new THREE.MeshStandardMaterial({ color: "#d8b46a", side: THREE.DoubleSide, roughness: .5 }), lampPos.length);
+  const cord = new THREE.InstancedMesh(new THREE.CylinderGeometry(.012, .012, 2.6, 4), new THREE.MeshBasicMaterial({ color: "#6b6577" }), lampPos.length);
+  lampPos.forEach(([x, d], i) => {
+    M.makeTranslation(x, 4.25, -d); bulb.setMatrixAt(i, M);
+    M.makeTranslation(x, 4.42, -d); shade.setMatrixAt(i, M);
+    M.makeTranslation(x, 5.8, -d); cord.setMatrixAt(i, M);
+  });
+  scene.add(bulb, shade, cord);
+  // pot tanaman kecil di atas sekat
+  const potM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .12, .22, 10), new THREE.MeshStandardMaterial({ color: "#f1ebe1", roughness: .8 }), L.parts.length * 2);
+  const bushM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.24, 0), new THREE.MeshStandardMaterial({ color: "#6fa57f", roughness: .9, flatShading: true }), L.parts.length * 2);
+  L.parts.forEach((p, i) => [-1, 1].forEach((sd, k) => {
+    const x = p.x + sd * (PART_LEN / 2 - .4);
+    M.makeTranslation(x, PART_H + .19, -p.d); potM.setMatrixAt(i * 2 + k, M);
+    M.makeTranslation(x, PART_H + .42, -p.d); bushM.setMatrixAt(i * 2 + k, M); bushM.setColorAt(i * 2 + k, C.set(["#6fa57f", "#88b98d", "#5e9a7d", "#c98aa5"][(i + k) % 4]));
+  }));
+  scene.add(potM, bushM);
+  // bangku di lorong antar baris (setiap baris kedua), dapet tabrakan
+  const benchSpots = [];
+  L.parts.forEach(p => { if (p.r % 2 === 0 && p.d + ROW_GAP < DEPTH - 2) benchSpots.push([p.x, p.d + ROW_GAP / 2]); });
+  const seat = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, .1, .5), new THREE.MeshStandardMaterial({ color: "#b98a5e", roughness: .7 }), benchSpots.length);
+  const legs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.7, .4, .38), new THREE.MeshStandardMaterial({ color: "#2f3474", roughness: .8 }), benchSpots.length);
+  const cushion = new THREE.InstancedMesh(new THREE.BoxGeometry(1.7, .06, .42), new THREE.MeshStandardMaterial({ roughness: 1 }), benchSpots.length);
+  benchSpots.forEach(([x, d], i) => {
+    M.makeTranslation(x, .45, -d); seat.setMatrixAt(i, M);
+    M.makeTranslation(x, .2, -d); legs.setMatrixAt(i, M);
+    M.makeTranslation(x, .53, -d); cushion.setMatrixAt(i, M); cushion.setColorAt(i, C.set(ZONES[zoneOf(d)].rug));
+  });
+  scene.add(seat, legs, cushion);
+  const DECOR_BLOCKS = benchSpots.map(([x, d]) => [x - .95, x + .95, d - .25, d + .25]);
+  // patung Pinguin Imup di ujung aula
+  const statue = new THREE.Group();
+  const navy = new THREE.MeshStandardMaterial({ color: "#2f3474", roughness: .45 }), white = new THREE.MeshStandardMaterial({ color: "#fdfbf6", roughness: .5 }), orange = new THREE.MeshStandardMaterial({ color: "#f2a13a", roughness: .5 }), pink = new THREE.MeshStandardMaterial({ color: "#e2709b", roughness: .6 }), stone = new THREE.MeshStandardMaterial({ color: "#e9e1d4", roughness: .9 });
+  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); statue.add(m); return m; };
+  add(new THREE.CylinderGeometry(.95, 1.05, .6, 24), stone, 0, .3, 0);
+  add(new THREE.SphereGeometry(.62, 24, 16), navy, 0, 1.35, 0, 1, 1.12, .9);
+  add(new THREE.SphereGeometry(.46, 24, 16), white, 0, 1.25, .22, 1, 1.05, .8);
+  add(new THREE.SphereGeometry(.5, 24, 16), navy, 0, 2.2, 0);
+  add(new THREE.SphereGeometry(.22, 16, 12), white, -.17, 2.22, .33, 1, 1.1, .6);
+  add(new THREE.SphereGeometry(.22, 16, 12), white, .17, 2.22, .33, 1, 1.1, .6);
+  add(new THREE.SphereGeometry(.055, 10, 8), navy, -.15, 2.26, .48); add(new THREE.SphereGeometry(.055, 10, 8), navy, .15, 2.26, .48);
+  add(new THREE.ConeGeometry(.09, .2, 10), orange, 0, 2.1, .52).rotation.x = Math.PI / 2;
+  add(new THREE.TorusGeometry(.5, .09, 10, 24), pink, 0, 1.82, 0).rotation.x = Math.PI / 2;
+  add(new THREE.SphereGeometry(.15, 12, 8), orange, -.22, .66, .2, 1, .4, 1.4); add(new THREE.SphereGeometry(.15, 12, 8), orange, .22, .66, .2, 1, .4, 1.4);
+  const sd = DEPTH - 2.4; statue.position.set(0, 0, -sd); scene.add(statue);
+  DECOR_BLOCKS.push([-1.1, 1.1, sd - 1.1, sd + 1.1]);
+
+  // furnitur area duduk di tengah
+  const lounge = new THREE.Group(); lounge.rotation.x = -Math.PI / 2; const LD = (LOUNGE.d1 + LOUNGE.d2) / 2 - 6; lounge.position.z = -LD; scene.add(lounge);
+  const BLOCKS = [];
+  try {
+    const gltf = await loadRoom(base + "galeri/room.json");
+    gltf.scene.traverse(o => { if (o.isMesh) { o.visible = KEEP.test(o.name); if (o.material?.isMeshStandardMaterial) { o.material.roughness = Math.max(.55, o.material.roughness ?? 1); o.material.metalness = 0; } } });
+    lounge.add(gltf.scene);
+    [[-1.75, 1.75, 6.85, 8.15], [-1.12, 1.12, 4.25, 5.55], [-1.75, 1.75, 10.35, 11.2], [-4.55, -3.35, 1.0, 2.05], [3.35, 4.55, 9.2, 10.25], [-4.3, -3.0, 4.0, 5.0], [3.0, 4.3, 7.9, 8.9]]
+      .forEach(([x1, x2, d1, d2]) => BLOCKS.push([x1, x2, d1 + LD, d2 + LD]));
+  } catch (e) { console.warn("furnitur gagal dimuat", e); }
+  L.parts.forEach(p => BLOCKS.push([p.x - PART_LEN / 2 - .1, p.x + PART_LEN / 2 + .1, p.d - PART_T / 2 - .3, p.d + PART_T / 2 + .3]));
+  DECOR_BLOCKS.forEach(b => BLOCKS.push(b));
+
+  // foto: cuma dimuat kalau deket pinguin
   const texLoader = new THREE.TextureLoader(); texLoader.setCrossOrigin("anonymous");
-  const plates = SLOTS.map((s, i) => {
-    const w = s.side === "b" ? 2.1 : 1.1, h = s.side === "b" ? 1.1 : .8;
-    const mat = new THREE.MeshBasicMaterial({ color: "#efe9df" });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    m.position.set(s.side === "b" ? 0 : s.x, FRAME_H + (s.side === "b" ? .1 : 0), -(s.side === "b" ? 11.68 : s.d));
-    if (s.side === "l") m.rotation.y = Math.PI / 2;
-    if (s.side === "r") m.rotation.y = -Math.PI / 2;
-    m.userData = { slot: i, w, h };
-    scene.add(m);
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(w + .22, h + .22), new THREE.MeshBasicMaterial({ color: "#fff6d6", transparent: true, opacity: 0 }));
-    glow.position.copy(m.position); glow.rotation.copy(m.rotation); glow.translateZ(-.005); scene.add(glow);
-    m.userData.glow = glow;
-    return m;
-  });
-  let photoIdx = []; let token = 0;
-  function setPhotos(list) { // list: [{src, index}]
-    const my = ++token; photoIdx = list.map(p => p ? p.index : -1);
-    plates.forEach((m, i) => {
-      const p = list[i];
-      if (m.material.map) { m.material.map.dispose(); m.material.map = null; }
-      m.material.color.set(p ? "#d9d3c8" : "#efe9df"); m.material.needsUpdate = true; m.visible = true;
-      if (!p) return;
-      texLoader.load(p.src, tex => {
-        if (my !== token) { tex.dispose(); return; }
-        tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-        const ia = tex.image.width / tex.image.height, fa = m.userData.w / m.userData.h;
-        if (ia > fa) { tex.repeat.set(fa / ia, 1); tex.offset.set((1 - fa / ia) / 2, 0); } else { tex.repeat.set(1, ia / fa); tex.offset.set(0, (1 - ia / fa) / 2); }
-        m.material.map = tex; m.material.color.set("#ffffff"); m.material.needsUpdate = true;
-      }, undefined, () => { if (p.fallback && p.fallback !== p.src) texLoader.load(p.fallback, tex => { if (my !== token) return; tex.colorSpace = THREE.SRGBColorSpace; m.material.map = tex; m.material.color.set("#fff"); m.material.needsUpdate = true; }); });
-    });
+  const photoGeo = new THREE.PlaneGeometry(PH_W, PH_H);
+  let photos = []; // [{src,fallback,index}] sesuai urutan slot
+  const live = new Map(); // slot -> {mesh}
+  function setPhotos(list) { photos = list.slice(0, SLOTS.length); live.forEach(v => dropSlot(v)); live.clear(); }
+  function dropSlot(v) { if (v.mesh) { scene.remove(v.mesh); v.mesh.material.map?.dispose(); v.mesh.material.dispose(); } v.dead = true; }
+  function loadSlot(i) {
+    const p = photos[i]; if (!p) return; const s = SLOTS[i];
+    const mat = new THREE.MeshBasicMaterial({ color: "#d9d3c8" });
+    const mesh = new THREE.Mesh(photoGeo, mat); mesh.position.set(s.x + s.nx * .045, FRAME_Y, -s.d + s.nz * .045); mesh.rotation.y = s.rot; mesh.userData.slot = i;
+    scene.add(mesh); const v = { mesh }; live.set(i, v);
+    const apply = t => {
+      if (v.dead) { t.dispose(); return; }
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const ia = t.image.width / t.image.height, fa = PH_W / PH_H;
+      if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); }
+      mat.map = t; mat.color.set("#fff"); mat.needsUpdate = true;
+    };
+    texLoader.load(p.src, apply, undefined, () => { if (p.fallback && p.fallback !== p.src) texLoader.load(p.fallback, apply); });
   }
+  const NEAR_LOAD = mobile ? 11 : 14, FAR_DROP = NEAR_LOAD + 5;
+  let streamT = 0;
+  function stream(px, pd) {
+    for (let i = 0; i < photos.length; i++) {
+      if (!photos[i]) continue; const s = SLOTS[i]; const dd = Math.hypot(s.x - px, s.d - pd);
+      const v = live.get(i);
+      if (!v && dd < NEAR_LOAD) loadSlot(i);
+      else if (v && dd > FAR_DROP) { dropSlot(v); live.delete(i); }
+    }
+  }
+
+  // sorotan bingkai terdekat
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(FR_W + .18, FR_H + .18), new THREE.MeshBasicMaterial({ color: "#fff6d6", transparent: true, opacity: 0, depthWrite: false }));
+  scene.add(glow);
 
   // pinguin (sprite 4 arah)
   const ptex = {}; DIRS.forEach(d => { ptex[d] = [0, 1, 2, 3].map(i => { const t = texLoader.load(`${base}galeri/pg_${d}_${i}.webp`); t.colorSpace = THREE.SRGBColorSpace; return t; }); });
-  const pmat = new THREE.SpriteMaterial({ map: ptex.back[0], transparent: true });
-  const peng = new THREE.Sprite(pmat); peng.scale.set(.95 * .79, .95, 1); peng.center.set(.5, 0); scene.add(peng);
+  const pmat = new THREE.SpriteMaterial({ map: ptex.back[0], transparent: true, alphaTest: .025, depthWrite: false });
+  pmat.depthTest = false; const peng = new THREE.Sprite(pmat); peng.scale.set(.9, 1.08, 1); peng.center.set(.5, 0); peng.renderOrder = 10; scene.add(peng);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.32, 24), new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: .25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1, .6, 1); scene.add(shadow);
 
-  const st = { x: 0, d: .9, dir: "back", f: 0, ft: 0, idle: 0, cx: 0, cd: -3.6, input: { x: 0, y: 0 }, keys: {}, near: -1 };
-  const blocked = (x, d) => x < -4.45 || x > 4.45 || d < .5 || d > 11.25 || BLOCKS.some(([x1, x2, d1, d2]) => x > x1 - .28 && x < x2 + .28 && d > d1 - .28 && d < d2 + .28);
+  const START = { x: 0, d: 1.6 };
+  const st = { x: START.x, d: START.d, dir: "back", f: 0, ft: 0, idle: 0, cx: 0, cd: START.d - 4.6, input: { x: 0, y: 0 }, keys: {}, near: -1, bob: 0, zone: -1, yaw: 0, basis: 0, lock: false, pitch: 0, dragging: false };
+  const blocked = (x, d) => x < -HALL_W / 2 + .45 || x > HALL_W / 2 - .45 || d < .4 || d > DEPTH - .45 ||
+    BLOCKS.some(([x1, x2, d1, d2]) => x > x1 - .26 && x < x2 + .26 && d > d1 - .26 && d < d2 + .26);
 
-  function resize() { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 78 : 55; camera.updateProjectionMatrix(); }
+
+  // partikel suasana sesuai zona (ngikutin pinguin)
+  const dotTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.45, "rgba(255,255,255,.85)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const PN = mobile ? 90 : 150, BX = 14, BY = 3.6, BZ = 14;
+  const pgeo = new THREE.BufferGeometry(); const ppos = new Float32Array(PN * 3); const pseed = new Float32Array(PN);
+  for (let i = 0; i < PN; i++) { ppos[i * 3] = (Math.random() - .5) * BX; ppos[i * 3 + 1] = Math.random() * BY; ppos[i * 3 + 2] = (Math.random() - .5) * BZ; pseed[i] = Math.random() * 100; }
+  pgeo.setAttribute("position", new THREE.BufferAttribute(ppos, 3));
+  const fxMat = new THREE.PointsMaterial({ map: dotTex, size: .08, transparent: true, depthWrite: false, opacity: .9 });
+  const fxPts = new THREE.Points(pgeo, fxMat); fxPts.visible = false; fxPts.frustumCulled = false; scene.add(fxPts);
+  const FX = { snow: ["#ffffff", .09, 1, THREE.NormalBlending], petal: ["#f6a9c2", .11, .95, THREE.NormalBlending], leaf: ["#7fbf8f", .1, .9, THREE.NormalBlending], dust: ["#ffd79a", .06, .85, THREE.AdditiveBlending], firefly: ["#fff1a0", .13, 1, THREE.AdditiveBlending], bubble: ["#ffffff", .13, .45, THREE.NormalBlending] };
+  let fx = null;
+  function setFx(kind) { fx = kind || null; fxPts.visible = !!fx; if (fx) { const [c, sz, op, bl] = FX[fx]; fxMat.color.set(c); fxMat.size = sz; fxMat.opacity = op; fxMat.blending = bl; fxMat.needsUpdate = true; } }
+  function stepFx(dt, now) {
+    if (!fx) return; fxPts.position.set(st.x, 0, -st.d - 3); const a = pgeo.attributes.position.array, t = now / 1000;
+    for (let i = 0; i < PN; i++) { const k = i * 3, sd = pseed[i];
+      if (fx === "snow" || fx === "petal" || fx === "leaf") { a[k + 1] -= dt * (fx === "snow" ? .55 : .4) * (.7 + (sd % 1)); a[k] += Math.sin(t * 1.3 + sd) * dt * (fx === "snow" ? .15 : .45); if (a[k + 1] < 0) { a[k + 1] = BY; a[k] = (Math.random() - .5) * BX; } }
+      else if (fx === "bubble") { a[k + 1] += dt * .35 * (.6 + (sd % 1)); a[k] += Math.sin(t + sd) * dt * .2; if (a[k + 1] > BY) { a[k + 1] = 0; a[k] = (Math.random() - .5) * BX; } }
+      else { a[k] += Math.sin(t * .5 + sd) * dt * .18; a[k + 1] = ((a[k + 1] + Math.cos(t * .4 + sd * 1.7) * dt * .12) + BY) % BY; a[k + 2] += Math.sin(t * .3 + sd * 2.3) * dt * .18; }
+    }
+    pgeo.attributes.position.needsUpdate = true; if (fx === "firefly") fxMat.opacity = .65 + Math.sin(t * 3) * .3;
+  }
+
+  // pengunjung lain (pinguin teman)
+  const others = new Map();
+  function nameTag(text) {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 64; const g = c.getContext("2d");
+    g.font = "700 30px Manrope, sans-serif"; const w = Math.min(244, g.measureText(text).width + 34);
+    g.fillStyle = "rgba(35,38,74,.86)"; g.beginPath(); rrect(g, (256 - w) / 2, 8, w, 48, 24); g.fill();
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 128, 33);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(1.1, .275, 1); sp.center.set(.5, 0); return sp;
+  }
+  function upsertOther(id, o) {
+    let v = others.get(id);
+    if (!v) {
+      const mat = new THREE.SpriteMaterial({ map: ptex.front[0], transparent: true, alphaTest: .025, depthWrite: false });
+      const sp = new THREE.Sprite(mat); sp.scale.set(.9, 1.08, 1); sp.center.set(.5, 0); scene.add(sp);
+      const sh = new THREE.Mesh(shadow.geometry, shadow.material); sh.rotation.x = -Math.PI / 2; sh.scale.set(1, .6, 1); scene.add(sh);
+      const tag = nameTag(o.name || "Tamu"); scene.add(tag);
+      v = { sp, mat, sh, tag, x: o.x, d: o.d, tx: o.x, td: o.d, dir: typeof o.dir === "number" ? o.dir : Math.PI, f: 0, ft: 0, name: o.name, seen: performance.now() };
+      others.set(id, v);
+    }
+    if (o.name && o.name !== v.name) { scene.remove(v.tag); v.tag.material.map.dispose(); v.tag.material.dispose(); v.tag = nameTag(o.name); scene.add(v.tag); v.name = o.name; }
+    v.tx = o.x; v.td = o.d; if (typeof o.dir === "number") v.dir = o.dir; v.moving = !!o.moving; v.seen = performance.now();
+  }
+  function removeOther(id) { const v = others.get(id); if (!v) return; scene.remove(v.sp, v.sh, v.tag); v.mat.dispose(); v.tag.material.map.dispose(); v.tag.material.dispose(); others.delete(id); }
+  function stepOthers(dt, now) {
+    others.forEach((v, id) => {
+      if (now - v.seen > 9000) { removeOther(id); return; }
+      v.x += (v.tx - v.x) * Math.min(1, dt * 6); v.d += (v.td - v.d) * Math.min(1, dt * 6);
+      const mv = v.moving || Math.hypot(v.tx - v.x, v.td - v.d) > .05;
+      if (mv) { v.ft += dt; if (v.ft > .1) { v.ft = 0; v.f = (v.f + 1) % 4; } } else v.f = 0;
+      // arah sprite dilihat dari kamera kita
+      let ang = "front";
+      if (typeof v.dir === "number") { let rel = v.dir - st.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); ang = Math.abs(rel) < Math.PI / 4 ? "back" : Math.abs(rel) > Math.PI * 3 / 4 ? "front" : rel > 0 ? "right" : "left"; }
+      v.mat.map = ptex[ang][v.f];
+      v.sp.position.set(v.x, mv ? Math.abs(Math.sin(now * .018)) * .03 : 0, -v.d); v.sh.position.set(v.x, .011, -v.d); v.tag.position.set(v.x, 1.2, -v.d);
+    });
+  }
+  // arah hadap dunia (buat dikirim ke orang lain) -> arah sprite dilihat dari kamera
+  function worldDir() { return st.wdir || 0; }
+
+  function resize() { const w = container.clientWidth, h = container.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 68 : 53; camera.updateProjectionMatrix(); }
   resize(); const ro = new ResizeObserver(resize); ro.observe(container);
+
+  // peta kecil
+  const map = document.createElement("canvas"); map.className = "g3-map"; const MW = 92, MH = Math.round(MW * DEPTH / HALL_W);
+  map.width = MW * 2; map.height = MH * 2; map.style.width = MW + "px"; map.style.height = MH + "px"; container.appendChild(map);
+  const mg = map.getContext("2d"); const sx = x => (x + HALL_W / 2) / HALL_W * MW * 2, sy = d => (1 - d / DEPTH) * MH * 2;
+  function drawMap() {
+    mg.clearRect(0, 0, map.width, map.height);
+    mg.fillStyle = "rgba(20,22,46,.72)"; mg.fillRect(0, 0, map.width, map.height);
+    mg.fillStyle = "rgba(255,255,255,.28)"; L.parts.forEach(p => mg.fillRect(sx(p.x - PART_LEN / 2), sy(p.d) - 1.5, PART_LEN / HALL_W * MW * 2, 3));
+    mg.fillStyle = "rgba(255,214,150,.5)"; mg.fillRect(sx(LOUNGE.x1), sy(LOUNGE.d2), (LOUNGE.x2 - LOUNGE.x1) / HALL_W * MW * 2, (LOUNGE.d2 - LOUNGE.d1) / DEPTH * MH * 2);
+    mg.fillStyle = "#fff6d6"; for (let i = 0; i < photos.length; i++) if (photos[i]) { const s = SLOTS[i]; mg.fillRect(sx(s.x) - 1.5, sy(s.d) - 1.5, 3, 3); }
+    mg.fillStyle = "#ff8fb1"; mg.beginPath(); mg.arc(sx(st.x), sy(st.d), 5, 0, Math.PI * 2); mg.fill();
+  }
 
   const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
   function pick(clientX, clientY) {
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(plates)[0];
-    return hit ? photoIdx[hit.object.userData.slot] : -1;
+    ray.setFromCamera(ndc, camera); const ms = []; live.forEach(v => v.mesh && ms.push(v.mesh));
+    const hit = ray.intersectObjects(ms)[0]; return hit ? photos[hit.object.userData.slot]?.index ?? -1 : -1;
+  }
+  function jumpTo(i) {
+    const s = SLOTS[i]; if (!s) return;
+    let x = s.x + s.nx * 1.6, d = s.d - s.nz * 1.6;
+    if (blocked(x, d)) { x = s.x + s.nx * 2.2; d = s.d - s.nz * 2.2; }
+    st.x = x; st.d = d; st.yaw = Math.atan2(-s.nx, s.nz); st.dir = "back";
+    st.cx = x - Math.sin(st.yaw) * 4.6; st.cd = d - Math.cos(st.yaw) * 4.6;
+    stream(st.x, st.d);
   }
 
-  let raf, last = performance.now(), running = true;
+  let raf, last = performance.now(), running = true, mapT = 0;
   const tick = now => {
     if (!running) return;
     const dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -130,29 +381,52 @@ export async function mountGallery(container, opts) {
     let ix = st.input.x + ((k.ArrowRight || k.d) ? 1 : 0) - ((k.ArrowLeft || k.a) ? 1 : 0);
     let iy = st.input.y + ((k.ArrowUp || k.w) ? 1 : 0) - ((k.ArrowDown || k.s) ? 1 : 0);
     ix = Math.max(-1, Math.min(1, ix)); iy = Math.max(-1, Math.min(1, iy));
+    const mag = Math.hypot(ix, iy); if (mag > 1) { ix /= mag; iy /= mag; }
     const moving = Math.abs(ix) > .12 || Math.abs(iy) > .12;
     if (moving) {
-      const sp = 2.6 * dt; const nx = st.x + ix * sp, nd = st.d + iy * sp;
+      // arah gerak relatif ke kamera (dikunci selama analog ditahan, biar nggak muter-muter)
+      if (!st.lock) { st.lock = true; st.basis = st.yaw; }
+      const fb = [Math.sin(st.basis), Math.cos(st.basis)], rb = [Math.cos(st.basis), -Math.sin(st.basis)];
+      const mx = ix * rb[0] + iy * fb[0], md = ix * rb[1] + iy * fb[1];
+      const sp = 3.1 * dt; const nx = st.x + mx * sp, nd = st.d + md * sp;
       if (!blocked(nx, st.d)) st.x = nx; if (!blocked(st.x, nd)) st.d = nd;
-      st.dir = Math.abs(iy) >= Math.abs(ix) ? (iy > 0 ? "back" : "front") : (ix > 0 ? "right" : "left");
+      // kamera pelan-pelan muter ke arah jalan
+      st.wdir = Math.atan2(mx, md);
+      const target = Math.atan2(mx, md); let dy = target - st.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      st.yaw += dy * Math.min(1, dt * 1.7);
+      const fc = [Math.sin(st.yaw), Math.cos(st.yaw)], rc = [Math.cos(st.yaw), -Math.sin(st.yaw)];
+      const fx = mx * rc[0] + md * rc[1], fy = mx * fc[0] + md * fc[1];
+      st.dir = Math.abs(fy) >= Math.abs(fx) ? (fy > 0 ? "back" : "front") : (fx > 0 ? "right" : "left");
       st.ft += dt; if (st.ft > .1) { st.ft = 0; st.f = (st.f + 1) % 4; } st.idle = 0;
-    } else { st.f = 0; st.idle += dt; if (st.idle > 4) st.dir = "front"; }
+      st.bob = Math.sin(now * .018) * .035;
+    } else { st.lock = false; st.f = 0; st.idle += dt; st.bob = Math.sin(now * .0018) * .012; if (st.idle > 4) st.dir = "front"; }
     pmat.map = ptex[st.dir][st.f];
-    peng.position.set(st.x, 0, -st.d); shadow.position.set(st.x, .012, -st.d);
+    peng.position.set(st.x, st.bob, -st.d); shadow.position.set(st.x, .012, -st.d);
+    peng.scale.y = moving ? 1.08 + Math.abs(Math.sin(now * .018)) * .035 : 1.08;
     // kamera ngikutin dari belakang
-    const tall = camera.aspect < .85;
-    const tx = st.x * (tall ? .85 : .55), td = st.d - (tall ? 4.3 : 4.1);
-    st.cx += (tx - st.cx) * Math.min(1, dt * 4); st.cd += (td - st.cd) * Math.min(1, dt * 4);
-    if (tall) { camera.position.set(st.cx, 4.3, -st.cd); camera.lookAt(st.cx, .55, -(st.cd + 5.4)); }
-    else { camera.position.set(st.cx, 2.35, -st.cd); camera.lookAt(st.cx * .9, 1.05, -(st.cd + 6)); }
-    // foto terdekat
-    let best = -1, bd = 2.3;
-    SLOTS.forEach((s, i) => { if (photoIdx[i] < 0 || photoIdx[i] == null) return; const dd = Math.hypot((s.side === "b" ? 0 : s.x) - st.x, s.d - st.d); if (dd < bd) { bd = dd; best = i; } });
-    plates.forEach((m, i) => { const g = m.userData.glow.material; const t = i === best ? .9 : 0; g.opacity += (t - g.opacity) * Math.min(1, dt * 8); });
-    const ni = best >= 0 ? photoIdx[best] : -1;
+    const tall = camera.aspect < .85; const back = (tall ? 4.9 : 4.6) * (1 - st.pitch * .25);
+    const fwd = [Math.sin(st.yaw), Math.cos(st.yaw)];
+    const tx = st.x - fwd[0] * back, td = st.d - fwd[1] * back;
+    const ck = st.dragging ? 1 : Math.min(1, dt * 3.5);
+    st.cx += (tx - st.cx) * ck; st.cd += (td - st.cd) * ck;
+    const camY = (tall ? 3.7 : 3.2) + st.pitch * 2.2;
+    camera.position.set(st.cx, camY, -st.cd);
+    camera.lookAt(st.x + fwd[0] * (tall ? .5 : 1.2), tall ? .8 : .95, -(st.d + fwd[1] * (tall ? .5 : 1.2)));
+    // muat/lepas foto
+    streamT += dt; if (streamT > .25) { streamT = 0; stream(st.x, st.d); }
+    // foto terdekat (yang ada di depan pinguin)
+    let best = -1, bd = 2.4;
+    for (let i = 0; i < photos.length; i++) {
+      if (!photos[i]) continue; const s = SLOTS[i]; const dd = Math.hypot(s.x - st.x, s.d - st.d);
+      if (dd < bd) { const front = (st.x - s.x) * s.nx + (s.d - st.d) * s.nz; if (front > 0) { bd = dd; best = i; } }
+    }
+    if (best >= 0) { const s = SLOTS[best]; glow.position.set(s.x + s.nx * .01, FRAME_Y, -s.d + s.nz * .01); glow.rotation.y = s.rot; }
+    glow.material.opacity += ((best >= 0 ? .9 : 0) - glow.material.opacity) * Math.min(1, dt * 8);
+    const ni = best >= 0 ? photos[best].index : -1;
     if (ni !== st.near) { st.near = ni; onNear && onNear(ni); }
-    const atBack = st.d > 9.9 && Math.abs(st.x) < 2.6;
-    if (atBack !== st.atBack) { st.atBack = atBack; onBack && onBack(atBack); }
+    const zn = zoneOf(st.d); if (zn !== st.zone) { st.zone = zn; setFx(ZONES[zn].fx); onZone && onZone(ZONES[zn].name, zn); }
+    stepFx(dt, now); stepOthers(dt, now);
+    mapT += dt; if (mapT > .12) { mapT = 0; drawMap(); }
     renderer.render(scene, camera);
     raf = requestAnimationFrame(tick);
   };
@@ -160,11 +434,18 @@ export async function mountGallery(container, opts) {
   onReady && onReady();
 
   return {
+    capacity: SLOTS.length,
     setPhotos,
     state: st,
     pick,
-    reset() { st.x = 0; st.d = .9; st.dir = "back"; st.cx = 0; st.cd = -3.6; },
-    destroy() { running = false; cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); scene.traverse(o => { o.geometry && o.geometry.dispose(); const m = o.material; if (m) { (Array.isArray(m) ? m : [m]).forEach(x => { x.map && x.map.dispose(); x.dispose(); }); } }); renderer.domElement.remove(); },
+    jumpTo,
+    upsertOther,
+    look(dx, dy) { st.yaw -= dx * .0065; st.pitch = Math.max(-.35, Math.min(1, st.pitch + dy * .004)); if (!st.lock) st.basis = st.yaw; },
+    setDragging(v) { st.dragging = v; },
+    removeOther,
+    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !st.lock ? false : true }; },
+    reset() { st.x = START.x; st.d = START.d; st.dir = "back"; st.yaw = 0; st.cx = START.x; st.cd = START.d - 4.6; st.keys = {}; st.input = { x: 0, y: 0 }; },
+    destroy() { running = false; cancelAnimationFrame(raf); ro.disconnect(); live.forEach(v => dropSlot(v)); [...others.keys()].forEach(removeOther); renderer.dispose(); scene.traverse(o => { o.geometry && o.geometry.dispose(); const m = o.material; if (m) { (Array.isArray(m) ? m : [m]).forEach(x => { x.map && x.map.dispose(); x.dispose(); }); } }); renderer.domElement.remove(); map.remove(); },
   };
 }
 

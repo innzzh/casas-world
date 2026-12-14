@@ -576,7 +576,7 @@ function MuseumCss({photos,onOpen,onClose,note}){
       else { st.f=0; st.idle+=dt; if(st.idle>4&&st.dir!=="front"){ st.dir="front"; } }
       st.cz+=((st.pz-MUS_D)-st.cz)*Math.min(1,dt*6);
       if(world.current) world.current.style.transform=`translateZ(${st.cz}px)`;
-      const el=root.current; if(el&&peng.current){ const W=el.clientWidth, H=el.clientHeight; const d=st.pz-st.cz; const sc=P/(P+d); const h=230*sc, w=h*.79; const sx=W/2+st.px*sc, sy=H*.45+260*sc;
+      const el=root.current; if(el&&peng.current){ const W=el.clientWidth, H=el.clientHeight; const d=st.pz-st.cz; const sc=P/(P+d); const h=230*sc, w=h*.833; const sx=W/2+st.px*sc, sy=H*.45+260*sc;
         peng.current.style.transform=`translate(${sx-w/2}px,${sy-h+4}px)`; peng.current.style.width=`${w}px`; peng.current.style.height=`${h}px`;
         const src=pgSrc(st.dir,st.f); if(peng.current.dataset.src!==src){ peng.current.dataset.src=src; peng.current.src=src; }
         if(shadow.current){ shadow.current.style.transform=`translate(${sx-w*.36}px,${sy-h*.06}px)`; shadow.current.style.width=`${w*.72}px`; shadow.current.style.height=`${h*.12}px`; } }
@@ -630,49 +630,66 @@ function MuseumCss({photos,onOpen,onClose,note}){
     {done&&<button type="button" className="mus-again" onClick={()=>{ const st=S.current; st.pz=MUS_D; st.px=0; st.dir="back"; }}>Keliling lagi</button>}
   </div>,document.body);
 }
-// Galeri 3D pakai model ruangan (three.js, dimuat terpisah). Kalau WebGL nggak ada, pakai versi CSS.
-const G3_PER=7;
+// Pengunjung lain di galeri: posisi dikirim lewat Supabase Realtime (broadcast, nggak disimpan di database).
+function galleryName(){ try{ const n=(localStorage.getItem("casa-comment-name")||"").trim(); if(n) return n.slice(0,16); let g=localStorage.getItem("casa-guest"); if(!g){ g="Tamu "+(10+Math.floor(Math.random()*89)); localStorage.setItem("casa-guest",g); } return g; }catch{ return "Tamu"; } }
+function startCrowd(a,setCrowd){
+  const count=()=>setCrowd(a.__n||0);
+  if(DEMO||!supabase){
+    // mode demo: 3 pinguin contoh jalan-jalan
+    const bots=[["Mima",-3,9],["Keju",8,14],["Jet",-12,20]].map(([name,x,d],i)=>({id:"bot"+i,name,x,d,dir:0,t:0}));
+    a.__n=bots.length; count();
+    const iv=setInterval(()=>{ bots.forEach(b=>{ b.t-=.15; if(b.t<=0){ b.dir=Math.random()*Math.PI*2; b.t=1+Math.random()*2.5; b.moving=Math.random()>.3; } if(b.moving){ const nx=b.x+Math.sin(b.dir)*.35, nd=b.d+Math.cos(b.dir)*.35; if(nx>-20&&nx<20&&nd>1&&nd<40){ b.x=nx; b.d=nd; } else b.t=0; } a.upsertOther(b.id,{name:b.name,x:b.x,d:b.d,dir:b.dir,moving:b.moving}); }); },150);
+    return ()=>clearInterval(iv);
+  }
+  const me="g"+Math.random().toString(36).slice(2,10); const name=galleryName(); const seen=new Map();
+  const ch=supabase.channel("galeri-kenangan",{config:{broadcast:{self:false},presence:{key:me}}});
+  ch.on("broadcast",{event:"pos"},({payload:p})=>{ if(!p||p.id===me) return; seen.set(p.id,Date.now()); a.upsertOther(p.id,p); })
+    .on("presence",{event:"sync"},()=>{ const keys=Object.keys(ch.presenceState()).filter(k=>k!==me); seen.forEach((_,id)=>{ if(!keys.includes(id)){ a.removeOther(id); seen.delete(id); } }); a.__n=keys.length; count(); })
+    .subscribe(st=>{ if(st==="SUBSCRIBED") ch.track({name,at:Date.now()}); });
+  let last="", lastT=0;
+  const iv=setInterval(()=>{ const m=a.me(); const key=`${m.x},${m.d},${m.moving}`; const now=Date.now(); if(key!==last||now-lastT>2500){ last=key; lastT=now; ch.send({type:"broadcast",event:"pos",payload:{id:me,name,...m}}); } },160);
+  return ()=>{ clearInterval(iv); try{ ch.untrack(); }catch{} supabase.removeChannel(ch); };
+}
+
+// Galeri 3D: satu aula besar (sampai 500 bingkai). Kalau WebGL nggak ada, pakai versi lorong (CSS).
 function Museum(props){
   const [ok]=useState(()=>{ try{ const c=document.createElement("canvas"); return !!(c.getContext("webgl2")||c.getContext("webgl")); }catch{ return false; } });
   return ok?<Gallery3D {...props}/>:<MuseumCss {...props}/>;
 }
 function Gallery3D({photos,onOpen,onClose}){
   const box=useRef(null), api=useRef(null), knob=useRef(null), joyRef=useRef(null);
-  const n=photos.length, rooms=Math.max(1,Math.ceil(n/G3_PER));
-  const [room,setRoom]=useState(0); const [ready,setReady]=useState(false); const [err,setErr]=useState(""); const [near,setNear]=useState(-1); const [atBack,setAtBack]=useState(false); const [fade,setFade]=useState(false); const [hint,setHint]=useState(true);
-  const roomPhotos=r=>[...Array(G3_PER)].map((_,k)=>{ const i=r*G3_PER+k; const ph=photos[i]; return ph?{src:thumbOf(ph.src),fallback:ph.src,index:i}:null; });
-  useEffect(()=>{ let dead=false; const prev=document.body.style.overflow; document.body.style.overflow="hidden"; document.body.classList.add("mus-open");
-    import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onBack:b=>setAtBack(b),onReady:()=>setReady(true)}); if(dead){ a.destroy(); return; } api.current=a; a.setPhotos(roomPhotos(0)); })
+  const n=photos.length;
+  const [cap,setCap]=useState(500); const [crowd,setCrowd]=useState(0); const [zone,setZone]=useState(""); const [ready,setReady]=useState(false); const [err,setErr]=useState(""); const [near,setNear]=useState(-1); const [hint,setHint]=useState(true); const [jump,setJump]=useState(false); const [jv,setJv]=useState("");
+  useEffect(()=>{ let dead=false, stopNet=null; const prev=document.body.style.overflow; document.body.style.overflow="hidden"; document.body.classList.add("mus-open");
+    import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onZone:z=>setZone(z),onReady:()=>setReady(true)}); if(dead){ a.destroy(); return; } api.current=a; setCap(a.capacity); a.setPhotos(photos.map((ph,i)=>({src:thumbOf(ph.src),fallback:ph.src,index:i}))); stopNet=startCrowd(a,setCrowd); })
       .catch(e=>{ console.warn(e); if(!dead) setErr(String(e?.message||e).slice(0,140)); });
-    const kd=e=>{ if(document.querySelector(".gal-view")) return; if(e.key==="Escape"){ onClose(); return; } const st=api.current?.state; if(!st) return;
+    const kd=e=>{ if(document.querySelector(".gal-view")||e.target?.tagName==="INPUT") return; if(e.key==="Escape"){ onClose(); return; } const st=api.current?.state; if(!st) return;
       if(e.key==="Enter"||e.key==="e"){ if(st.near>=0){ e.preventDefault(); onOpen(st.near); } return; }
       if(/^(Arrow|w$|a$|s$|d$)/.test(e.key)){ e.preventDefault(); st.keys[e.key]=true; setHint(false); } };
     const ku=e=>{ const st=api.current?.state; if(st) st.keys[e.key]=false; };
     window.addEventListener("keydown",kd); window.addEventListener("keyup",ku);
-    return ()=>{ dead=true; window.removeEventListener("keydown",kd); window.removeEventListener("keyup",ku); api.current?.destroy(); api.current=null; document.body.style.overflow=prev; document.body.classList.remove("mus-open"); };
+    return ()=>{ dead=true; stopNet&&stopNet(); window.removeEventListener("keydown",kd); window.removeEventListener("keyup",ku); api.current?.destroy(); api.current=null; document.body.style.overflow=prev; document.body.classList.remove("mus-open"); };
   },[]);
-  const goRoom=r=>{ if(r<0||r>=rooms) return; setFade(true); setTimeout(()=>{ setRoom(r); api.current?.setPhotos(roomPhotos(r)); api.current?.reset(); setTimeout(()=>setFade(false),120); },350); };
   const jMove=e=>{ const b=joyRef.current?.getBoundingClientRect(); if(!b) return; const R=b.width/2; let dx=e.clientX-(b.left+R), dy=e.clientY-(b.top+R); const m=Math.hypot(dx,dy); if(m>R){ dx=dx/m*R; dy=dy/m*R; } if(api.current) api.current.state.input={x:dx/R,y:-dy/R}; if(knob.current) knob.current.style.transform=`translate(${dx}px,${dy}px)`; setHint(false); };
   const jDown=e=>{ e.stopPropagation(); try{e.currentTarget.setPointerCapture(e.pointerId);}catch{} jMove(e); };
   const jUp=e=>{ e.stopPropagation(); if(api.current) api.current.state.input={x:0,y:0}; if(knob.current) knob.current.style.transform=""; };
+  const doJump=e=>{ e.preventDefault(); const k=parseInt(jv,10); if(!k||k<1||k>Math.min(n,cap)) return; api.current?.jumpTo(k-1); setJump(false); setJv(""); setHint(false); };
   const down=useRef(null);
   if(err) return <MuseumCss photos={photos} onOpen={onOpen} onClose={onClose} note={err}/>;
   return createPortal(<div className="mus g3" data-lenis-prevent>
-    <div className="g3-canvas" ref={box} onPointerDown={e=>{down.current={x:e.clientX,y:e.clientY};}} onPointerUp={e=>{ const d=down.current; down.current=null; if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>8||!api.current) return; const i=api.current.pick(e.clientX,e.clientY); if(i>=0) onOpen(i); }}/>
-    {(!ready||fade)&&<div className={`g3-veil${ready?" soft":""}`}>{!ready?"Nyiapin ruangan…":""}</div>}
+    <div className="g3-canvas" ref={box} onPointerDown={e=>{ down.current={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:0}; try{e.currentTarget.setPointerCapture(e.pointerId);}catch{} }} onPointerMove={e=>{ const d=down.current; if(!d||!api.current) return; const dx=e.clientX-d.lx, dy=e.clientY-d.ly; d.lx=e.clientX; d.ly=e.clientY; d.moved+=Math.abs(dx)+Math.abs(dy); if(d.moved>8){ api.current.look(dx,dy); setHint(false); } }} onPointerUp={e=>{ const d=down.current; down.current=null; if(!d||d.moved>8||!api.current) return; const i=api.current.pick(e.clientX,e.clientY); if(i>=0) onOpen(i); }} onPointerCancel={()=>{down.current=null;}}/>
+    {!ready&&<div className="g3-veil">Nyiapin aula…</div>}
     <div className="mus-hud">
-      <div className="mus-room"><small>Galeri Kenangan</small><b>Ruang {room+1} dari {rooms}</b></div>
-      <div className="mus-bar"><i style={{width:`${(room+1)/rooms*100}%`}}/></div>
-      {room>0&&<button type="button" className="mus-x" onClick={()=>goRoom(room-1)} aria-label="Ruang sebelumnya">←</button>}
+      <div className="mus-room"><small>Galeri Kenangan{zone?` · ${zone}`:""}</small><b>{Math.min(n,cap)} foto · {cap} bingkai</b>{crowd>0&&<em className="g3-crowd">🐧 {crowd} orang lagi di sini</em>}</div>
+      <span style={{flex:1}}/>
+      <button type="button" className="mus-x" onClick={()=>setJump(j=>!j)} aria-label="Lompat ke foto">Cari foto</button>
       <button type="button" className="mus-x" onClick={onClose} aria-label="Keluar galeri">Keluar</button>
     </div>
-    {ready&&!fade&&<div className="mus-toast" key={"room"+room}><small>Galeri Kenangan</small><b>Ruang {room+1}</b><i>foto {room*G3_PER+1}–{Math.min(n,(room+1)*G3_PER)} dari {n}</i></div>}
+    {jump&&<form className="g3-jump" onSubmit={doJump}><label>Lompat ke foto nomor</label><div><input type="number" inputMode="numeric" min="1" max={Math.min(n,cap)} value={jv} onChange={e=>setJv(e.target.value)} placeholder={`1–${Math.min(n,cap)}`} autoFocus/><button type="submit">Pergi</button></div></form>}
+    {ready&&zone&&<div className="mus-toast" key={"z"+zone}><small>Galeri Kenangan</small><b>{zone}</b><i>{Math.min(n,cap)} dari {cap} bingkai udah keisi</i></div>}
     <div className="mus-joy" ref={joyRef} onPointerDown={jDown} onPointerMove={e=>{ if(e.buttons||e.pointerType!=="mouse") jMove(e); }} onPointerUp={jUp} onPointerCancel={jUp} aria-label="Analog buat jalan"><span ref={knob}/></div>
-    <div className="g3-acts">
-      {atBack&&(room<rooms-1?<button type="button" className="mus-look next" onClick={()=>goRoom(room+1)}>Ruang berikutnya →</button>:<button type="button" className="mus-look next" onClick={()=>goRoom(0)}>Balik ke ruang pertama</button>)}
-      {near>=0&&<button type="button" className="mus-look" onClick={()=>onOpen(near)}>Lihat foto No. {String(near+1).padStart(3,"0")}</button>}
-    </div>
-    {hint&&ready&&<div className="mus-hint">geser analog buat jalanin pinguin · jalan ke ujung ruangan buat pindah ruang</div>}
+    <div className="g3-acts">{near>=0&&<button type="button" className="mus-look" onClick={()=>onOpen(near)}>Lihat foto No. {String(near+1).padStart(3,"0")}</button>}</div>
+    {hint&&ready&&<div className="mus-hint">analog buat jalan · geser layar buat lihat sekeliling</div>}
   </div>,document.body);
 }
 

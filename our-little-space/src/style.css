@@ -2754,7 +2754,7 @@ body.mus-open .party,body.mus-open .parade,body.mus-open .egg-fab,body.mus-open 
 /* Galeri 3D */
 .mus.g3{background:#1a1c3a}
 .g3-canvas{position:absolute;inset:0;z-index:0}
-.g3-canvas canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
+.g3-canvas canvas:not(.g3-map){display:block;width:100%!important;height:100%!important;touch-action:none}
 .g3-veil{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#1a1c3a;color:#d7d9f5;font:600 14px Manrope,sans-serif;transition:opacity .3s}
 .g3-veil.soft{background:#1a1c3aee}
 .g3-acts{position:absolute;right:20px;bottom:40px;z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
@@ -2763,3 +2763,11 @@ body.mus-open .party,body.mus-open .parade,body.mus-open .egg-fab,body.mus-open 
 .mus-hud .mus-x+.mus-x{margin-left:-6px}
 @media (max-width:700px){.g3-acts{right:14px;bottom:34px}}
 .mus-note{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:6;max-width:90%;font:500 10px Manrope,sans-serif;color:#ffffff88;text-align:center;pointer-events:none}
+/* aula besar */
+.g3-map{position:absolute;right:16px;top:86px;z-index:6;border-radius:10px;border:1px solid #ffffff33;box-shadow:0 8px 20px #0005;pointer-events:none}
+.g3-jump{position:absolute;right:16px;top:86px;z-index:7;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:#23264af2;color:#fff;box-shadow:0 14px 30px #0006;font:600 13px Manrope,sans-serif}
+.g3-jump div{display:flex;gap:8px}
+.g3-jump input{width:110px;padding:9px 12px;border-radius:10px;border:1px solid #ffffff44;background:#ffffff14;color:#fff;font:700 15px Manrope,sans-serif}
+.g3-jump button{padding:9px 14px;border:0;border-radius:10px;background:#fff6d6;color:#23264a;font:800 13px Manrope,sans-serif;cursor:pointer}
+@media (max-width:700px){.g3-map{top:78px;right:12px}.g3-jump{top:78px;right:12px}.mus-hud .mus-x{padding:0 12px;font-size:13px}}
+.g3-crowd{display:block;margin-top:3px;font:700 11.5px Manrope,sans-serif;font-style:normal;color:#ffd9e6}
