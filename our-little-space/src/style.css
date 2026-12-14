@@ -2929,3 +2929,14 @@ body.mus-open .party,body.mus-open .parade,body.mus-open .egg-fab,body.mus-open 
 .g3-admin-row select{background:#ffffff1c;color:#fff;max-width:120px}
 .g3-admin-row select option{color:#23264a}
 .g3-admin-msg{margin:8px 0 0;color:#ffe39a;font:700 12px Manrope,sans-serif}
+.g3-who div button{display:inline-flex;flex-direction:column;align-items:center;gap:1px;min-width:52px}
+.g3-who div button small{font:700 10px Manrope,sans-serif;color:inherit;opacity:.8}
+.g3-emo{flex-wrap:wrap;max-width:min(330px,90vw)}
+.g3-set{position:absolute;right:14px;top:64px;z-index:12;width:min(320px,92vw);padding:14px;border-radius:20px;background:rgba(22,20,36,.95);color:#fff;box-shadow:0 18px 40px #0007;animation:musIn .2s ease}
+.g3-set-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.g3-set-head b{font:800 15px Manrope,sans-serif}
+.g3-set-head button{border:0;width:28px;height:28px;border-radius:50%;background:#ffffff1c;color:#fff;cursor:pointer}
+.g3-set label{display:block;margin:10px 0 6px;color:#b9bce0;font:800 11px Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.g3-seg{display:flex;gap:6px}
+.g3-seg button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 6px;border-radius:14px;border:1px solid #ffffff22;background:#ffffff10;color:#fff;cursor:pointer}
+.g3-seg button b{font:800 12.5px Manrope,sans-serif}.g3-seg button small{font:600 10px Manrope,sans-serif;color:#b9bce0;text-align:center}
+.g3-seg button.on{background:#fff6d6;color:#23264a;border-color:#fff6d6}.g3-seg button.on small{color:#6b6577}

@@ -232,6 +232,8 @@ function animPenguin(p, o, dt, t) {
   else { const b = Math.sin(t * 2); fl = fr = .22 + b * .04; headT = Math.sin(t * .7) * .05; }
   if (o.dance) { wad = Math.sin(t * 9) * .22; fl = 1.2 + Math.sin(t * 12) * .6; fr = 1.2 + Math.cos(t * 12) * .6; lift = Math.abs(Math.sin(t * 9)) * .1; }
   if (o.jump >= 0) { fl = fr = 1.5; }
+  let fx2 = 0; if (o.hug) { fl = fr = .15; fx2 = -1.25; } if (o.push) { fl = fr = .3; fx2 = -1.5; }
+  p.flipL.rotation.x += (fx2 - p.flipL.rotation.x) * k; p.flipR.rotation.x += (fx2 - p.flipR.rotation.x) * k;
   p.body.rotation.z += (wad - p.body.rotation.z) * k;
   p.flipL.rotation.z += (-fl - p.flipL.rotation.z) * k; p.flipR.rotation.z += (fr - p.flipR.rotation.z) * k;
   p.footL.position.z = .1 + footA * .07; p.footR.position.z = .1 - footA * .07;
@@ -263,13 +265,14 @@ export async function mountGallery(container, opts) {
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 60);
   scene.add(new THREE.HemisphereLight("#fff7ee", "#5a5070", 1.15));
   const sun = new THREE.DirectionalLight("#fff1df", 1.2); sun.position.set(-6, 14, 8); scene.add(sun);
-  if (!mobile) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const sc = sun.shadow.camera; sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 1; sc.far = 50; sun.shadow.bias = -.0008; scene.add(sun.target); }
+  { renderer.shadowMap.type = THREE.PCFShadowMap; sun.shadow.mapSize.set(1024, 1024); const sc = sun.shadow.camera; sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 1; sc.far = 50; sun.shadow.bias = -.0008; scene.add(sun.target); }
 
   const zoneOf = L.zoneOf;
   const M = new THREE.Matrix4(), C = new THREE.Color();
   const Q = new THREE.Quaternion(), S1 = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const DECOR_BLOCKS = [];
   const ANIM = []; // fungsi animasi dekorasi: f(t, dt)
+  let AO_MESH = null;
   let SAK_TREE = null;
   const cvTex = (w, hh, draw, rep) => { const c = document.createElement("canvas"); c.width = w; c.height = hh; draw(c.getContext("2d"), w, hh); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
   const noise = (g, w, hh, n, cols, a = .08, r = 2) => { g.globalAlpha = a; for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); g.arc(Math.random() * w, Math.random() * hh, Math.random() * r + .5, 0, 7); g.fill(); } g.globalAlpha = 1; };
@@ -360,7 +363,7 @@ export async function mountGallery(container, opts) {
       Q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); if (!horiz) Q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
       P.set(cx, .009, -cd); SC.set((horiz ? w.x2 - w.x1 : w.d2 - w.d1) + .5, 1.3, 1); M.compose(P, Q, SC); ao.setMatrixAt(i, M); });
     [-1, 1].forEach((sg, k) => { Q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2)); P.set(sg * HALL_W / 2, .009, -DEPTH / 2); SC.set(DEPTH, 1.6, 1); M.compose(P, Q, SC); ao.setMatrixAt(W.length + k, M); });
-    ao.renderOrder = 1; scene.add(ao); }
+    ao.renderOrder = 1; scene.add(ao); AO_MESH = ao; }
 
   // ---------- bingkai foto ----------
   const frameMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(FR_W, FR_H, .06), new THREE.MeshStandardMaterial({ roughness: .3, metalness: .65 }), SLOTS.length);
@@ -881,7 +884,7 @@ export async function mountGallery(container, opts) {
     };
     texLoader.load(p.src, apply, undefined, () => { if (p.fallback && p.fallback !== p.src) texLoader.load(p.fallback, apply); });
   }
-  const NEAR_LOAD = mobile ? 11 : 14, FAR_DROP = NEAR_LOAD + 5;
+  let NEAR_LOAD = mobile ? 11 : 14, FAR_DROP = NEAR_LOAD + 5;
   let streamT = 0;
   function stream(px, pd) {
     for (let i = 0; i < photos.length; i++) {
@@ -926,7 +929,7 @@ export async function mountGallery(container, opts) {
   const fxPts = new THREE.Points(pgeo, fxMat); fxPts.visible = false; fxPts.frustumCulled = false; scene.add(fxPts);
   const FX = { snow: ["#ffffff", .09, 1, THREE.NormalBlending], petal: ["#f6a9c2", .11, .95, THREE.NormalBlending], leaf: ["#7fbf8f", .1, .9, THREE.NormalBlending], dust: ["#ffd79a", .06, .85, THREE.AdditiveBlending], firefly: ["#fff1a0", .13, 1, THREE.AdditiveBlending], bubble: ["#ffffff", .13, .45, THREE.NormalBlending] };
   let fx = null;
-  function setFx(kind) { fx = kind || null; fxPts.visible = !!fx; if (fx) { const [c, sz, op, bl] = FX[fx]; fxMat.color.set(c); fxMat.size = sz; fxMat.opacity = op; fxMat.blending = bl; fxMat.needsUpdate = true; } }
+  function setFx(kind) { fx = kind || null; fxPts.visible = !!fx && QUALITY !== "rendah"; if (fx) { const [c, sz, op, bl] = FX[fx]; fxMat.color.set(c); fxMat.size = sz; fxMat.opacity = op; fxMat.blending = bl; fxMat.needsUpdate = true; } }
   function stepFx(dt, now) {
     if (!fx) return; fxPts.position.set(st.x, 0, -st.d - 3); const a = pgeo.attributes.position.array, t = now / 1000;
     for (let i = 0; i < PN; i++) { const k = i * 3, sd = pseed[i];
@@ -975,7 +978,7 @@ export async function mountGallery(container, opts) {
   }
 
   // pengunjung lain (pinguin teman)
-  const others = new Map(); const ADMS = new Set();
+  const others = new Map(); const ADMS = new Set(); let QUALITY = "tinggi";
   function nameTag(text, adm) {
     if (adm) text = "👑 " + text;
     const c = document.createElement("canvas"); c.width = 256; c.height = 64; const g = c.getContext("2d");
@@ -996,7 +999,7 @@ export async function mountGallery(container, opts) {
     }
     if ((o.name && o.name !== v.name) || v.adm !== ADMS.has(id)) { v.adm = ADMS.has(id); scene.remove(v.tag); v.tag.material.map.dispose(); v.tag.material.dispose(); v.tag = nameTag(o.name || v.name || "Tamu", v.adm); scene.add(v.tag); v.name = o.name || v.name; }
     v.tx = o.x; v.td = o.d; v.ty = o.y || 0; if (typeof o.dir === "number") v.dir = o.dir; v.moving = !!o.moving; v.seen = performance.now(); v.pg.crown.visible = !!o.cr;
-    if (o.act && o.actT && o.actT !== v.actT) { v.actT = o.actT; if (o.act === "jump") v.jumpT = .6; if (o.act === "dance") v.danceT = 4; if (FX_ACT[o.act]) FX_ACT[o.act]({ x: v.x, d: v.d, y: v.y }, true); }
+    if (o.act && o.actT && o.actT !== v.actT) { v.actT = o.actT; if (o.act === "jump" || o.act === "tos") v.jumpT = .6; if (o.act === "dance") v.danceT = 4; if (o.act === "hug") v.hugT = 1.8; if (o.act === "push") v.pushT = .45; if (FX_ACT[o.act]) FX_ACT[o.act]({ x: v.x, d: v.d, y: v.y }, true); }
     v.sit = o.sit || null;
     if (o.note != null && o.noteT && o.noteT !== v.noteT) { v.noteT = o.noteT; onNote && onNote(o.note, Math.hypot(v.x - st.x, v.d - st.d)); popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, "🎵"); }
     if (o.em && o.emT && o.emT !== v.emT) { v.emT = o.emT; popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, o.em); if (o.em === "🎉") confetti(v.x, 1.4, v.d, 40); }
@@ -1011,7 +1014,8 @@ export async function mountGallery(container, opts) {
       if (v.jumpT > 0) v.jumpT = Math.max(0, v.jumpT - dt);
       if (v.danceT > 0) v.danceT = Math.max(0, v.danceT - dt);
       const y = v.sit ? v.sit - .22 : v.y;
-      animPenguin(v.pg, { x: v.x, y, d: v.d, dir: v.dir, moving: mv && !v.sit, speed: 3, jump: v.jumpT > 0 ? 1 - v.jumpT / .6 : -1, dance: v.danceT > 0, sit: !!v.sit }, dt, now / 1000);
+      if (v.hugT > 0) v.hugT -= dt; if (v.pushT > 0) v.pushT -= dt;
+      animPenguin(v.pg, { x: v.x, y, d: v.d, dir: v.dir, moving: mv && !v.sit, speed: 3, jump: v.jumpT > 0 ? 1 - v.jumpT / .6 : -1, dance: v.danceT > 0, sit: !!v.sit, hug: v.hugT > 0, push: v.pushT > 0 }, dt, now / 1000);
       v.sh.position.set(v.x, .011 + v.y, -v.d); v.sh.visible = !v.sit; v.tag.position.set(v.x, 1.32 + y + (v.jumpT > 0 ? Math.sin(Math.PI * (1 - v.jumpT / .6)) * .6 : 0), -v.d);
     });
   }
@@ -1112,7 +1116,9 @@ export async function mountGallery(container, opts) {
     st.vx += (wx * vmax - st.vx) * Math.min(1, dt * acc); st.vd += (wd * vmax - st.vd) * Math.min(1, dt * acc);
     if (!st.sitting) {
       const nx = st.x + st.vx * dt, nd = st.d + st.vd * dt;
-      const okH = (x, d) => Math.abs(groundAt(x, d) - st.y) < .5;
+      // pinguin nggak bisa nembus pinguin lain (tapi kalau udah keburu nempel, boleh menjauh)
+      const okH = (x, d) => { if (Math.abs(groundAt(x, d) - st.y) >= .5) return false;
+        for (const v of others.values()) { if (v.sit || Math.abs((v.y || 0) - st.y) > 1) continue; const dn = Math.hypot(v.x - x, v.d - d); if (dn < .62 && dn < Math.hypot(v.x - st.x, v.d - st.d)) return false; } return true; };
       if (!blocked(nx, st.d) && okH(nx, st.d)) st.x = nx; else st.vx = 0;
       if (!blocked(st.x, nd) && okH(st.x, nd)) st.d = nd; else st.vd = 0;
       st.y = groundAt(st.x, st.d);
@@ -1130,7 +1136,8 @@ export async function mountGallery(container, opts) {
     if (st.danceT > 0) st.danceT = Math.max(0, st.danceT - dt);
     if (st.sitting) { st.x = st.sitting.x; st.d = st.sitting.d; }
     const y = st.sitting ? st.sitting.y - .22 : st.y;
-    animPenguin(me3, { x: st.x, y, d: st.d, dir: st.wdir || 0, moving, speed, run, jump: st.jumpT > 0 ? 1 - st.jumpT / .6 : -1, dance: st.danceT > 0, sit: !!st.sitting }, dt, now / 1000);
+    if (st.hugT > 0) st.hugT -= dt; if (st.pushT > 0) st.pushT -= dt;
+    animPenguin(me3, { x: st.x, y, d: st.d, dir: st.wdir || 0, moving, speed, run, jump: st.jumpT > 0 ? 1 - st.jumpT / .6 : -1, dance: st.danceT > 0, sit: !!st.sitting, hug: st.hugT > 0, push: st.pushT > 0 }, dt, now / 1000);
     shadow.position.set(st.x, .012 + st.y, -st.d); shadow.visible = !st.sitting;
     // tempat duduk terdekat
     let seat = null, sdist = 1.4; if (!st.sitting) SEATS.forEach(sp => { const dd = Math.hypot(sp.x - st.x, sp.d - st.d); if (dd < sdist) { sdist = dd; seat = sp; } });
@@ -1173,7 +1180,7 @@ export async function mountGallery(container, opts) {
     // penghargaan terdekat
     let ba = -1, bad = 2.2; if (st.d > DEPTH) AWARD_SPOTS.forEach(sp => { const dd = Math.hypot(sp.x - st.x, sp.d - st.d); if (dd < bad) { bad = dd; ba = sp.i; } });
     if (ba !== st.award) { st.award = ba; onAward && onAward(ba); if (ba >= 0) { const sp = AWARD_SPOTS.find(q => q.i === ba); if (sp) confetti(sp.x, 1.6, sp.d, 60); } }
-    if (!mobile) { sun.position.set(st.x - 6, 14, -st.d + 8); sun.target.position.set(st.x, 0, -st.d); }
+    if (sun.castShadow) { sun.position.set(st.x - 6, 14, -st.d + 8); sun.target.position.set(st.x, 0, -st.d); }
     stepFx(dt, now); stepOthers(dt, now); stepFish(dt, now); { const tt = now / 1000; for (let i = 0; i < ANIM.length; i++) ANIM[i](tt, dt); }
     // pinguin lain yang paling deket (buat tombol sapa) & tempat spesial (piano)
     { let bo = null, bdist = 2; others.forEach((v, id) => { const dd = Math.hypot(v.x - st.x, v.d - st.d); if (dd < bdist) { bdist = dd; bo = id; } });
@@ -1217,6 +1224,19 @@ export async function mountGallery(container, opts) {
     removeOther,
     me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), y: +st.y.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0, cr: me3.crown.visible ? 1 : 0 }; },
     goSpot,
+    // grafik: "rendah" | "sedang" | "tinggi"
+    setQuality(q) { QUALITY = q; const dpr = window.devicePixelRatio || 1;
+      renderer.setPixelRatio(q === "rendah" ? Math.min(.85, dpr) : q === "sedang" ? Math.min(1.15, dpr) : Math.min(1.6, dpr)); resize();
+      const sh = q === "tinggi"; if (sh !== renderer.shadowMap.enabled) { renderer.shadowMap.enabled = sh; sun.castShadow = sh; scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => x.needsUpdate = true); }); }
+      wash.visible = q !== "rendah"; if (AO_MESH) AO_MESH.visible = q !== "rendah";
+      NEAR_LOAD = q === "rendah" ? 8 : q === "sedang" ? 11 : 15; FAR_DROP = NEAR_LOAD + 4;
+      camera.far = q === "rendah" ? 32 : 60; scene.fog.near = q === "rendah" ? 9 : 14; scene.fog.far = q === "rendah" ? 26 : 34; camera.updateProjectionMatrix(); },
+    otherPos(id) { const v = others.get(id); return v ? { x: v.x, d: v.d, y: v.y } : null; },
+    faceTo(x, d) { st.wdir = Math.atan2(x - st.x, d - st.d); },
+    hug() { if (st.sitting) standUp(); st.hugT = 1.8; },
+    pushAnim() { st.pushT = .45; },
+    push(dx, dd) { if (st.sitting) standUp(); st.target = null; st.vx = dx; st.vd = dd; st.jumpT = Math.max(st.jumpT, .3); },
+    setHidden(v) { me3.root.visible = !v; shadow.visible = !v; },
     goTo(x, d) { if (st.sitting) standUp(); st.target = null; st.vx = st.vd = 0; let tx = x, td = d; for (let k = 0; k < 12 && blocked(tx, td); k++) { tx = x + Math.cos(k) * (.6 + k * .15); td = d + Math.sin(k) * (.6 + k * .15); } if (blocked(tx, td)) return; st.x = tx; st.d = td; st.y = groundAt(tx, td); st.cx = st.x - Math.sin(st.yaw) * 4.6; st.cd = st.d - Math.cos(st.yaw) * 4.6; st.cdist = null; stream(st.x, st.d); },
     setAdmin(id, v) { if (v === ADMS.has(id)) return; v ? ADMS.add(id) : ADMS.delete(id); const o = others.get(id); if (o) { o.adm = v; scene.remove(o.tag); o.tag.material.map.dispose(); o.tag.material.dispose(); o.tag = nameTag(o.name || "Tamu", v); scene.add(o.tag); } },
     play(kind) { if (FX_ACT[kind]) FX_ACT[kind]({ x: st.x, d: st.d, y: st.y }); },
