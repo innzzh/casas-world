@@ -639,6 +639,30 @@ export async function mountGallery(container, opts) {
     // tempat gosip: meja bundar kecil + camilan
     table(-31.4, 95.6, .5);
     const snack = add(new THREE.Mesh(new THREE.SphereGeometry(.22, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#ffb347", roughness: .8 }))); snack.position.set(-31.4, .51, -95.6);
+    // mangkok mie di meja makan
+    const bowlM = new THREE.MeshStandardMaterial({ color: "#f4f1ea", roughness: .35 }), noodleM = new THREE.MeshStandardMaterial({ color: "#f2d27a", roughness: .8 }), stickM = new THREE.MeshStandardMaterial({ color: "#a0703f", roughness: .6 });
+    [[-28.55, 92.05], [-29.25, 91.3], [-28.25, 91.25]].forEach(([x, d], i) => { const bw = add(new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), bowlM)); bw.position.set(x, .65, -d);
+      const nd = add(new THREE.Mesh(new THREE.CircleGeometry(.11, 16), noodleM)); nd.rotation.x = -Math.PI / 2; nd.position.set(x, .63, -d);
+      if (i === 0) [-.02, .02].forEach(o => { const st2 = add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .3, 5), stickM)); st2.position.set(x + o, .75, -(d - .05)); st2.rotation.set(.5, 0, .3); }); });
+    // barang-barang: kaleng, camilan, kotak pizza, kulkas mini, lampu lantai, poster, polaroid, jam, gitar
+    const itemM = new THREE.MeshStandardMaterial({ roughness: .5 });
+    const cans = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(.045, .045, .13, 10), itemM, 26)); let ci2 = 0;
+    const canCols = ["#e84a5f", "#2f8fd8", "#f2c14e", "#4caf50", "#ff8fb1"];
+    [[-35.2, 99.6], [-35.4, 97.9], [-33.2, 95.9], [-33.3, 94.2], [-31.9, 95.2], [-30.9, 96.1], [-30.7, 95.0], [-24.6, 99.6], [-25.3, 101.2], [-27.9, 101.2], [-37.2, 91.0], [-36.0, 89.9], [-30.9, 87.6], [-29.9, 87.9], [-25.5, 92.2], [-22.7, 95.6], [-23.5, 101.4], [-34.9, 101.4], [-29.0, 98.0], [-26.2, 95.8], [-33.0, 92.2], [-35.8, 93.4], [-31.8, 90.4], [-25.0, 96.5], [-37.0, 97.2], [-22.8, 88.0]]
+      .forEach(([x, d], i) => { Q.setFromEuler(new THREE.Euler(i % 4 === 0 ? Math.PI / 2 : 0, i, 0)); P.set(x, i % 4 === 0 ? .045 : .065, -d); M.compose(P, Q, S1); cans.setMatrixAt(ci2, M); cans.setColorAt(ci2++, C.set(canCols[i % 5])); });
+    const bags = add(new THREE.InstancedMesh(new THREE.BoxGeometry(.28, .34, .1), itemM, 10)); let bi2 = 0;
+    [[-33.6, 96.9], [-31.0, 94.0], [-35.1, 100.9], [-26.0, 101.0], [-37.0, 96.4], [-30.4, 97.2], [-24.0, 89.9], [-36.6, 88.8], [-29.6, 93.4], [-23.1, 97.6]].forEach(([x, d], i) => { Q.setFromEuler(new THREE.Euler(-1.3, i * 1.7, .2)); P.set(x, .06, -d); M.compose(P, Q, S1); bags.setMatrixAt(bi2, M); bags.setColorAt(bi2++, C.set(["#ff9f43", "#e84a5f", "#8a6bd6", "#2fb380"][i % 4])); });
+    { const pz = box(.55, .06, .55, new THREE.MeshStandardMaterial({ color: "#d9b38c", roughness: .8 }), -33.5, .03, 97.2, .3); const pzT = add(new THREE.Mesh(new THREE.CircleGeometry(.22, 16, 0, Math.PI * 1.5), new THREE.MeshStandardMaterial({ color: "#e8a14a", roughness: .7 }))); pzT.rotation.x = -Math.PI / 2; pzT.position.set(-33.5, .065, -97.2); }
+    { box(.6, .9, .6, new THREE.MeshStandardMaterial({ color: "#f3f1ec", roughness: .3, metalness: .2 }), -22.7, .45, 100.3); box(.04, .3, .04, dark, -22.42, .65, 100.0); block(-23.0, -22.3, 100.0, 100.6); }
+    [[-37.4, 101.4], [-22.6, 86.6], [-37.4, 86.6], [-22.6, 101.6]].forEach(([x, d]) => { const pole = add(new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, 1.7, 8), dark)); pole.position.set(x + (x < -30 ? .45 : -.45), .85, -d); const shd = add(new THREE.Mesh(new THREE.ConeGeometry(.26, .32, 16, 1, true), new THREE.MeshStandardMaterial({ color: "#ffe3b0", emissive: "#ffcf80", emissiveIntensity: .7, side: THREE.DoubleSide }))); shd.position.set(x + (x < -30 ? .45 : -.45), 1.8, -d); });
+    const poster = (x, d, ry, draw) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.25), new THREE.MeshBasicMaterial({ map: cvTex(256, 356, draw) }))); m.position.set(x, 2.3, -d); m.rotation.y = ry; };
+    poster(-35.5, SR.d1 + .02, 0, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#ff8fb1"); gr.addColorStop(1, "#8a6bd6"); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = "#fff"; g.font = "800 44px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("CASA", w / 2, 150); g.font = "700 26px Manrope, sans-serif"; g.fillText("est. 14.02.2026", w / 2, 195); g.font = "80px serif"; g.fillText("🐧", w / 2, 300); });
+    poster(-33.9, SR.d1 + .02, 0, (g, w, h) => { g.fillStyle = "#23264a"; g.fillRect(0, 0, w, h); g.fillStyle = "#ffd27a"; g.font = "800 34px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("MABAR", w / 2, 120); g.fillText("MALAM INI", w / 2, 160); g.font = "90px serif"; g.fillText("🎮", w / 2, 280); });
+    poster(-32.3, SR.d1 + .02, 0, (g, w, h) => { g.fillStyle = "#7fc8ff"; g.fillRect(0, 0, w, h); g.fillStyle = "#fff"; g.font = "90px serif"; g.textAlign = "center"; g.fillText("⭐", w / 2, 150); g.font = "800 30px Manrope, sans-serif"; g.fillText("oshi corner", w / 2, 250); });
+    { const line = add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 6, 4), dark)); line.rotation.z = Math.PI / 2; line.position.set(-27, 3.15, -(SR.d2 - .05));
+      const pol = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(.32, .38), new THREE.MeshBasicMaterial({ color: "#fff" }), 14)); for (let i = 0; i < 14; i++) { Q.setFromEuler(new THREE.Euler(0, Math.PI, (i % 2 ? .12 : -.1))); P.set(-29.8 + i * .43, 2.92, -(SR.d2 - .06)); M.compose(P, Q, S1); pol.setMatrixAt(i, M); pol.setColorAt(i, C.set(["#ffe3f6", "#e3f2ff", "#fff6d6", "#e8ffe3"][i % 4])); } }
+    { const clk = add(new THREE.Mesh(new THREE.CircleGeometry(.32, 32), new THREE.MeshBasicMaterial({ map: cvTex(128, 128, (g, w) => { g.fillStyle = "#fff"; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = "#23264a"; g.lineWidth = 6; g.stroke(); g.beginPath(); g.moveTo(64, 64); g.lineTo(64, 24); g.moveTo(64, 64); g.lineTo(94, 72); g.stroke(); }) }))); clk.position.set(SR.x1 + .03, 2.1, -89.5); clk.rotation.y = Math.PI / 2; }
+    { const gt = new THREE.Group(); gt.position.set(-22.7, 0, -86.9); gt.rotation.set(0, -.6, .25); add(gt); const bodyG = new THREE.Mesh(new THREE.SphereGeometry(.22, 16, 10), new THREE.MeshStandardMaterial({ color: "#c47a3a", roughness: .4 })); bodyG.scale.set(1, 1.25, .35); bodyG.position.y = .32; gt.add(bodyG); const neck = new THREE.Mesh(new THREE.BoxGeometry(.06, .6, .03), dark); neck.position.y = .82; gt.add(neck); }
     // karaoke: panggung kecil + mic + speaker
     const stage = add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, .18, 32), new THREE.MeshStandardMaterial({ color: "#3a2f45", roughness: .5 }))); stage.position.set(-24.6, .09, -88);
     const mic = add(new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, 1.25, 6), dark)); mic.position.set(-24.6, .8, -88.65);
@@ -701,18 +725,24 @@ export async function mountGallery(container, opts) {
     // 6) tidur
     lie(-37, 89.6, Math.PI / 2, .62); lie(-35.6, 88.4, Math.PI / 2 + .4, .62); icon("💤", -36.8, 1.25, 89.6, .4); icon("💤", -35.5, 1.15, 88.4, .35);
     // 7) karaoke + penonton + yang joget
-    npc(-24.6, 88.3, 0, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2 }); bubble("🎶 aku mah apa atuh~", -24.6, 1.65, 88.3, 1.3);
-    npc(-25.6, 90.6, Math.PI, { fx: -1.3, fl: -.1, fr: -.1 }); icon("👏", -25.6, 1.35, 90.6, .35);
-    npc(-23.8, 90.9, Math.PI * .9, { fl: 2.6, fr: 2.6 }); icon("🙌", -23.8, 1.45, 90.9, .35);
+    npc(-24.6, 88.3, 0, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2 }); bubble("🎶 nyanyi lagu idol kesayangan~", -24.6, 1.65, 88.3, 1.45);
+    { const p1 = npc(-25.6, 90.6, Math.PI, { fl: 2.5, fr: 2.5 }); const p2 = npc(-23.8, 90.9, Math.PI * .9, { fl: 2.6, fr: 2.2 });
+      const lsM = new THREE.MeshBasicMaterial({ color: "#7fe8ff" });
+      [p1, p2].forEach(p => [p.flipL, p.flipR].forEach((f, k) => { const ls = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .34, 8), lsM); ls.position.set(k ? .03 : -.03, -.4, 0); f.add(ls); })); }
+    icon("💙", -25.6, 1.45, 90.6, .32); bubble("oshi-ku cakep bgt 😭", -23.8, 1.5, 90.9, 1.2);
+    npc(-27.9, 90.2, face(-27.9, 90.2, -25.6, 90.6), { fl: .3, fr: .9, hz: .15 }); bubble("dasar wota 🙄", -27.9, 1.45, 90.2, 1.0);
     npc(-26.8, 89.2, Math.PI * 1.1, { fl: 2.2, fr: .6, tilt: .25 }); npc(-22.9, 89.0, Math.PI * .8, { fl: .6, fr: 2.2, tilt: -.25 }); icon("💃", -26.8, 1.35, 89.2, .35);
     // 8) gosip di meja bundar
     [[-31.4, 94.6], [-32.4, 95.6], [-31.4, 96.6], [-30.4, 95.6]].forEach(([x, d], i) => npc(x, d, face(x, d, -31.4, 95.6), { fl: i === 1 ? 1 : .25, fr: i === 3 ? 1.1 : .25, lean: .1, tilt: i === 0 ? .1 : 0 }));
-    bubble("eh tau nggak…", -32.4, 1.45, 95.6, 1.05); bubble("HAH SERIUS?", -30.4, 1.75, 95.6, 1.05); bubble("spill dong", -31.4, 1.45, 96.6, .95);
+    bubble("eh tau nggak…", -32.4, 1.45, 95.6, 1.05); bubble("HAH SERIUS?", -30.4, 1.75, 95.6, 1.05); bubble("fomo banget lu 🙄", -31.4, 1.45, 96.6, 1.1);
+    npc(-32.3, 97.5, face(-32.3, 97.5, -31.4, 95.6), { fl: 2.3, fr: 2.3, lean: .15 }); bubble("ikut dong ikut!!", -32.3, 1.75, 97.5, 1.05);
     // 9) mabar game HP
     [[-34.4, 95.5], [-34.4, 96.4], [-34.4, 94.6]].forEach(([x, d]) => npc(x, d, Math.PI / 2, { sit: true, phone: 1, fx: -1.4, fl: .1, fr: .1, hx: .3 }));
     bubble("push rank gaskeun", -34.4, 1.45, 95.5, 1.15);
     // 10) makan martabak
-    npc(-29.8, 91.6, Math.PI / 2, { fxr: -1.3, fr: .2, fl: .25 }); npc(-27.8, 91.6, -Math.PI / 2, { fxl: -1.3, fl: .2, fr: .25 }); bubble("martabak siapa nih?", -27.8, 1.45, 91.6, 1.2);
+    npc(-29.8, 91.6, Math.PI / 2, { fr: 1.0, fl: .25, hz: .12 }); bubble("maksi apa guys?", -29.8, 1.45, 91.6, 1.1);
+    npc(-27.8, 91.6, -Math.PI / 2, { fl: .25, fr: 1.4 }); bubble("mie.", -27.8, 1.45, 91.6, .7);
+    npc(-28.8, 92.7, 0, { fx: -1.4, fl: .1, fr: .1, hx: .3 }); bubble("mie terus 🍜", -28.8, 1.75, 92.7, .95);
     // 11) selfie
     npc(-23.4, 93.0, -Math.PI / 2, { fr: 2.4, fl: .3, tilt: .1, phone: 0 }); npc(-23.4, 92.2, -Math.PI / 2, { fl: 2.2, fr: .3, tilt: -.1 }); icon("📸", -23.1, 1.5, 92.6, .35);
     // 12) yang baru dateng & nyapa
