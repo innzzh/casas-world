@@ -230,6 +230,7 @@ export async function mountGallery(container, opts) {
   } catch (e) { console.warn("furnitur gagal dimuat", e); }
   L.parts.forEach(p => BLOCKS.push([p.x - PART_LEN / 2 - .1, p.x + PART_LEN / 2 + .1, p.d - PART_T / 2 - .3, p.d + PART_T / 2 + .3]));
   DECOR_BLOCKS.forEach(b => BLOCKS.push(b));
+  const CAM_BLOCKS = L.parts.map(p => [p.x - PART_LEN / 2 - .25, p.x + PART_LEN / 2 + .25, p.d - PART_T / 2 - .35, p.d + PART_T / 2 + .35]);
 
   // foto: cuma dimuat kalau deket pinguin
   const texLoader = new THREE.TextureLoader(); texLoader.setCrossOrigin("anonymous");
@@ -270,7 +271,7 @@ export async function mountGallery(container, opts) {
   // pinguin (sprite 4 arah)
   const ptex = {}; DIRS.forEach(d => { ptex[d] = [0, 1, 2, 3].map(i => { const t = texLoader.load(`${base}galeri/pg_${d}_${i}.webp`); t.colorSpace = THREE.SRGBColorSpace; return t; }); });
   const pmat = new THREE.SpriteMaterial({ map: ptex.back[0], transparent: true, alphaTest: .025, depthWrite: false });
-  pmat.depthTest = false; const peng = new THREE.Sprite(pmat); peng.scale.set(.9, 1.08, 1); peng.center.set(.5, 0); peng.renderOrder = 10; scene.add(peng);
+  const peng = new THREE.Sprite(pmat); peng.scale.set(.9, 1.08, 1); peng.center.set(.5, 0); peng.renderOrder = 10; scene.add(peng);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.32, 24), new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: .25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1, .6, 1); scene.add(shadow);
 
@@ -406,10 +407,17 @@ export async function mountGallery(container, opts) {
     // kamera ngikutin dari belakang
     const tall = camera.aspect < .85; const back = (tall ? 4.9 : 4.6) * (1 - st.pitch * .25);
     const fwd = [Math.sin(st.yaw), Math.cos(st.yaw)];
-    const tx = st.x - fwd[0] * back, td = st.d - fwd[1] * back;
-    const ck = st.dragging ? 1 : Math.min(1, dt * 3.5);
+    // kamera nggak boleh nembus/ketutup sekat: kalau ada sekat di antara pinguin & kamera, kamera maju
+    let tb = back;
+    for (let t = .5; t <= back; t += .25) {
+      const qx = st.x - fwd[0] * t, qd = st.d - fwd[1] * t;
+      if (qx < -HALL_W / 2 + .3 || qx > HALL_W / 2 - .3 || CAM_BLOCKS.some(([x1, x2, d1, d2]) => qx > x1 && qx < x2 && qd > d1 && qd < d2)) { tb = Math.max(.9, t - .45); break; }
+    }
+    const tx = st.x - fwd[0] * tb, td = st.d - fwd[1] * tb;
+    const ck = st.dragging ? 1 : Math.min(1, dt * (tb < back ? 8 : 3.5));
     st.cx += (tx - st.cx) * ck; st.cd += (td - st.cd) * ck;
-    const camY = (tall ? 3.7 : 3.2) + st.pitch * 2.2;
+    const close = 1 - tb / back; // makin deket, kamera makin tinggi biar tetap lihat dari atas
+    const camY = (tall ? 3.7 : 3.2) + st.pitch * 2.2 + close * 1.3;
     camera.position.set(st.cx, camY, -st.cd);
     camera.lookAt(st.x + fwd[0] * (tall ? .5 : 1.2), tall ? .8 : .95, -(st.d + fwd[1] * (tall ? .5 : 1.2)));
     // muat/lepas foto

@@ -631,8 +631,8 @@ function MuseumCss({photos,onOpen,onClose,note}){
   </div>,document.body);
 }
 // Pengunjung lain di galeri: posisi dikirim lewat Supabase Realtime (broadcast, nggak disimpan di database).
-function galleryName(){ try{ const n=(localStorage.getItem("casa-comment-name")||"").trim(); if(n) return n.slice(0,16); let g=localStorage.getItem("casa-guest"); if(!g){ g="Tamu "+(10+Math.floor(Math.random()*89)); localStorage.setItem("casa-guest",g); } return g; }catch{ return "Tamu"; } }
-function startCrowd(a,setCrowd){
+function galleryName(){ try{ const gname=(localStorage.getItem("casa-gallery-name")||"").trim(); if(gname) return gname.slice(0,16); const n=(localStorage.getItem("casa-comment-name")||"").trim(); if(n) return n.slice(0,16); let g=localStorage.getItem("casa-guest"); if(!g){ g="Tamu "+(10+Math.floor(Math.random()*89)); localStorage.setItem("casa-guest",g); } return g; }catch{ return "Tamu"; } }
+function startCrowd(a,setCrowd,nameRef){
   const count=()=>setCrowd(a.__n||0);
   if(DEMO||!supabase){
     // mode demo: 3 pinguin contoh jalan-jalan
@@ -641,13 +641,13 @@ function startCrowd(a,setCrowd){
     const iv=setInterval(()=>{ bots.forEach(b=>{ b.t-=.15; if(b.t<=0){ b.dir=Math.random()*Math.PI*2; b.t=1+Math.random()*2.5; b.moving=Math.random()>.3; } if(b.moving){ const nx=b.x+Math.sin(b.dir)*.35, nd=b.d+Math.cos(b.dir)*.35; if(nx>-20&&nx<20&&nd>1&&nd<40){ b.x=nx; b.d=nd; } else b.t=0; } a.upsertOther(b.id,{name:b.name,x:b.x,d:b.d,dir:b.dir,moving:b.moving}); }); },150);
     return ()=>clearInterval(iv);
   }
-  const me="g"+Math.random().toString(36).slice(2,10); const name=galleryName(); const seen=new Map();
+  const me="g"+Math.random().toString(36).slice(2,10); const seen=new Map(); const nm=()=>(nameRef?.current||galleryName());
   const ch=supabase.channel("galeri-kenangan",{config:{broadcast:{self:false},presence:{key:me}}});
   ch.on("broadcast",{event:"pos"},({payload:p})=>{ if(!p||p.id===me) return; seen.set(p.id,Date.now()); a.upsertOther(p.id,p); })
     .on("presence",{event:"sync"},()=>{ const keys=Object.keys(ch.presenceState()).filter(k=>k!==me); seen.forEach((_,id)=>{ if(!keys.includes(id)){ a.removeOther(id); seen.delete(id); } }); a.__n=keys.length; count(); })
-    .subscribe(st=>{ if(st==="SUBSCRIBED") ch.track({name,at:Date.now()}); });
-  let last="", lastT=0;
-  const iv=setInterval(()=>{ const m=a.me(); const key=`${m.x},${m.d},${m.moving}`; const now=Date.now(); if(key!==last||now-lastT>2500){ last=key; lastT=now; ch.send({type:"broadcast",event:"pos",payload:{id:me,name,...m}}); } },160);
+    .subscribe(st=>{ if(st==="SUBSCRIBED") ch.track({name:nm(),at:Date.now()}); });
+  let last="", lastT=0, lastName="";
+  const iv=setInterval(()=>{ const m=a.me(); const name=nm(); const key=`${m.x},${m.d},${m.moving},${name}`; const now=Date.now(); if(key!==last||now-lastT>2500){ last=key; lastT=now; if(name!==lastName&&lastName){ try{ ch.track({name,at:now}); }catch{} } lastName=name; ch.send({type:"broadcast",event:"pos",payload:{id:me,name,...m}}); } },160);
   return ()=>{ clearInterval(iv); try{ ch.untrack(); }catch{} supabase.removeChannel(ch); };
 }
 
@@ -659,9 +659,12 @@ function Museum(props){
 function Gallery3D({photos,onOpen,onClose}){
   const box=useRef(null), api=useRef(null), knob=useRef(null), joyRef=useRef(null);
   const n=photos.length;
-  const [cap,setCap]=useState(500); const [crowd,setCrowd]=useState(0); const [zone,setZone]=useState(""); const [ready,setReady]=useState(false); const [err,setErr]=useState(""); const [near,setNear]=useState(-1); const [hint,setHint]=useState(true); const [jump,setJump]=useState(false); const [jv,setJv]=useState("");
+  const [cap,setCap]=useState(500); const [crowd,setCrowd]=useState(0);
+  const [myName,setMyName]=useState(()=>{ try{ return localStorage.getItem("casa-gallery-name")||""; }catch{ return ""; } }); const nameRef=useRef(myName||galleryName());
+  const [askName,setAskName]=useState(()=>!myName); const [nameDraft,setNameDraft]=useState(()=>myName||(()=>{ try{ return localStorage.getItem("casa-comment-name")||""; }catch{ return ""; } })());
+  const saveName=e=>{ e.preventDefault(); const v=nameDraft.trim().replace(/\s+/g," ").slice(0,16); if(!v) return; try{ localStorage.setItem("casa-gallery-name",v); }catch{} setMyName(v); nameRef.current=v; setAskName(false); }; const [zone,setZone]=useState(""); const [ready,setReady]=useState(false); const [err,setErr]=useState(""); const [near,setNear]=useState(-1); const [hint,setHint]=useState(true); const [jump,setJump]=useState(false); const [jv,setJv]=useState("");
   useEffect(()=>{ let dead=false, stopNet=null; const prev=document.body.style.overflow; document.body.style.overflow="hidden"; document.body.classList.add("mus-open");
-    import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onZone:z=>setZone(z),onReady:()=>setReady(true)}); if(dead){ a.destroy(); return; } api.current=a; setCap(a.capacity); a.setPhotos(photos.map((ph,i)=>({src:thumbOf(ph.src),fallback:ph.src,index:i}))); stopNet=startCrowd(a,setCrowd); })
+    import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onZone:z=>setZone(z),onReady:()=>setReady(true)}); if(dead){ a.destroy(); return; } api.current=a; setCap(a.capacity); a.setPhotos(photos.map((ph,i)=>({src:thumbOf(ph.src),fallback:ph.src,index:i}))); stopNet=startCrowd(a,setCrowd,nameRef); })
       .catch(e=>{ console.warn(e); if(!dead) setErr(String(e?.message||e).slice(0,140)); });
     const kd=e=>{ if(document.querySelector(".gal-view")||e.target?.tagName==="INPUT") return; if(e.key==="Escape"){ onClose(); return; } const st=api.current?.state; if(!st) return;
       if(e.key==="Enter"||e.key==="e"){ if(st.near>=0){ e.preventDefault(); onOpen(st.near); } return; }
@@ -680,11 +683,12 @@ function Gallery3D({photos,onOpen,onClose}){
     <div className="g3-canvas" ref={box} onPointerDown={e=>{ down.current={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:0}; try{e.currentTarget.setPointerCapture(e.pointerId);}catch{} }} onPointerMove={e=>{ const d=down.current; if(!d||!api.current) return; const dx=e.clientX-d.lx, dy=e.clientY-d.ly; d.lx=e.clientX; d.ly=e.clientY; d.moved+=Math.abs(dx)+Math.abs(dy); if(d.moved>8){ api.current.look(dx,dy); setHint(false); } }} onPointerUp={e=>{ const d=down.current; down.current=null; if(!d||d.moved>8||!api.current) return; const i=api.current.pick(e.clientX,e.clientY); if(i>=0) onOpen(i); }} onPointerCancel={()=>{down.current=null;}}/>
     {!ready&&<div className="g3-veil">Nyiapin aula…</div>}
     <div className="mus-hud">
-      <div className="mus-room"><small>Galeri Kenangan{zone?` · ${zone}`:""}</small><b>{Math.min(n,cap)} foto · {cap} bingkai</b>{crowd>0&&<em className="g3-crowd">🐧 {crowd} orang lagi di sini</em>}</div>
+      <div className="mus-room"><small>Galeri Kenangan{zone?` · ${zone}`:""}</small><b>{Math.min(n,cap)} foto · {cap} bingkai</b>{crowd>0&&<em className="g3-crowd">🐧 {crowd} orang lagi di sini</em>}<button type="button" className="g3-me" onClick={()=>setAskName(true)}>kamu: {myName||nameRef.current} ✎</button></div>
       <span style={{flex:1}}/>
       <button type="button" className="mus-x" onClick={()=>setJump(j=>!j)} aria-label="Lompat ke foto">Cari foto</button>
       <button type="button" className="mus-x" onClick={onClose} aria-label="Keluar galeri">Keluar</button>
     </div>
+    {askName&&<form className="g3-name" onSubmit={saveName}><b>Nama kamu siapa?</b><small>Biar yang lain tahu pinguin ini kamu</small><input value={nameDraft} onChange={e=>setNameDraft(e.target.value)} maxLength={16} placeholder="nama panggilan" autoFocus/><div><button type="submit" disabled={!nameDraft.trim()}>Masuk</button>{myName&&<button type="button" className="ghost" onClick={()=>setAskName(false)}>Batal</button>}</div></form>}
     {jump&&<form className="g3-jump" onSubmit={doJump}><label>Lompat ke foto nomor</label><div><input type="number" inputMode="numeric" min="1" max={Math.min(n,cap)} value={jv} onChange={e=>setJv(e.target.value)} placeholder={`1–${Math.min(n,cap)}`} autoFocus/><button type="submit">Pergi</button></div></form>}
     {ready&&zone&&<div className="mus-toast" key={"z"+zone}><small>Galeri Kenangan</small><b>{zone}</b><i>{Math.min(n,cap)} dari {cap} bingkai udah keisi</i></div>}
     <div className="mus-joy" ref={joyRef} onPointerDown={jDown} onPointerMove={e=>{ if(e.buttons||e.pointerType!=="mouse") jMove(e); }} onPointerUp={jUp} onPointerCancel={jUp} aria-label="Analog buat jalan"><span ref={knob}/></div>
