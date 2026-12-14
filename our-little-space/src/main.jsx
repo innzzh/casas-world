@@ -724,13 +724,21 @@ function Gallery3D({photos,onOpen,onClose}){
   useEffect(()=>{ let dead=false; const prev=document.body.style.overflow; document.body.style.overflow="hidden"; document.body.classList.add("mus-open");
     import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onZone:z=>setZone(z),onReady:()=>setReady(true),onAward:i=>setAward(i),onMap:()=>setMapOpen(true),onSeat:v=>{ setCanSit(v); setSitting(!!api.current?.isSitting?.()); },awards:awardsData.awards,awardsTitle:awardsData.event,awardsClosing:awardsData.closing}); if(dead){ a.destroy(); return; } api.current=a; setCap(a.capacity); a.setPhotos(photos.map((ph,i)=>({src:thumbOf(ph.src),fallback:ph.src,index:i}))); net.current=startCrowd(a,{setCrowd,nameRef,outbox,onChat}); })
       .catch(e=>{ console.warn(e); if(!dead) setErr(String(e?.message||e).slice(0,140)); });
-    const kd=e=>{ if(document.querySelector(".gal-view")||e.target?.tagName==="INPUT") return; if(e.key==="Escape"){ onClose(); return; } const a=api.current; const st=a?.state; if(!st) return;
-      if(e.key==="Enter"||e.key==="e"){ if(st.near>=0){ e.preventDefault(); onOpen(st.near); } return; }
-      if(e.key===" "){ e.preventDefault(); act("jump"); return; } if(e.key==="t"){ e.preventDefault(); setChatOpen(true); return; }
-      if(/^(Arrow|w$|a$|s$|d$|Shift$)/.test(e.key)){ e.preventDefault(); st.keys[e.key]=true; setHint(false); } };
-    const ku=e=>{ const st=api.current?.state; if(st) st.keys[e.key]=false; };
-    window.addEventListener("keydown",kd); window.addEventListener("keyup",ku);
-    return ()=>{ dead=true; net.current?.stop(); window.removeEventListener("keydown",kd); window.removeEventListener("keyup",ku); api.current?.destroy(); api.current=null; document.body.style.overflow=prev; document.body.classList.remove("mus-open"); };
+    // pakai e.code biar tombol nggak "nyangkut" (misal w dilepas pas Shift masih ditekan)
+    const KMAP={KeyW:"w",KeyA:"a",KeyS:"s",KeyD:"d",ArrowUp:"ArrowUp",ArrowDown:"ArrowDown",ArrowLeft:"ArrowLeft",ArrowRight:"ArrowRight",ShiftLeft:"Shift",ShiftRight:"Shift"};
+    const typing=t=>t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable);
+    const kd=e=>{ if(document.querySelector(".gal-view")||typing(e.target)) return; if(e.key==="Escape"){ onClose(); return; } const a=api.current; const st=a?.state; if(!st) return;
+      if(e.repeat&&!KMAP[e.code]) { e.preventDefault(); return; }
+      if(e.key==="Enter"){ e.preventDefault(); if(st.near>=0) onOpen(st.near); return; }
+      if(e.code==="Space"){ e.preventDefault(); act("jump"); return; } if(e.code==="KeyT"){ e.preventDefault(); setChatOpen(true); return; }
+      const k=KMAP[e.code]; if(k){ e.preventDefault(); st.keys[k]=true; setHint(false); } };
+    const ku=e=>{ const st=api.current?.state; const k=KMAP[e.code]; if(st&&k) st.keys[k]=false; };
+    const clearKeys=()=>{ const st=api.current?.state; if(st){ st.keys={}; st.input={x:0,y:0}; } };
+    const visK=()=>{ if(document.visibilityState!=="visible") clearKeys(); };
+    // tombol di layar yang abis diklik dilepas fokusnya, biar Spasi/Enter nggak ngeklik ulang tombol itu
+    const unfocus=e=>{ const b=e.target?.closest?.(".g3 button"); if(b) setTimeout(()=>b.blur(),0); };
+    window.addEventListener("keydown",kd); window.addEventListener("keyup",ku); window.addEventListener("blur",clearKeys); document.addEventListener("visibilitychange",visK); document.addEventListener("pointerup",unfocus,true);
+    return ()=>{ dead=true; net.current?.stop(); window.removeEventListener("keydown",kd); window.removeEventListener("keyup",ku); window.removeEventListener("blur",clearKeys); document.removeEventListener("visibilitychange",visK); document.removeEventListener("pointerup",unfocus,true); api.current?.destroy(); api.current=null; document.body.style.overflow=prev; document.body.classList.remove("mus-open"); };
   },[]);
   const act=k=>{ const a=api.current; if(!a) return; const t=Date.now();
     if(k==="jump"){ a.jump(); outbox.current.push({act:"jump",actT:t}); }
@@ -749,11 +757,11 @@ function Gallery3D({photos,onOpen,onClose}){
   const inAwards=zone==="Ruang Penghargaan";
   // sentuhan layar: geser = muter pandangan, cubit = zoom, ketuk = buka foto / pilih pinguin / jalan ke situ
   const touches=useRef(new Map()), down=useRef(null);
-  const pDown=e=>{ touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY}); try{e.currentTarget.setPointerCapture(e.pointerId);}catch{} if(touches.current.size===1) down.current={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:0}; else { down.current=null; const [p1,p2]=[...touches.current.values()]; touches.current.pinch=Math.hypot(p1.x-p2.x,p1.y-p2.y); } };
+  const pDown=e=>{ if(e.pointerType==="mouse"&&e.button!==0) return; touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY}); try{e.currentTarget.setPointerCapture(e.pointerId);}catch{} if(touches.current.size===1) down.current={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:0,t:Date.now()}; else { down.current=null; const [p1,p2]=[...touches.current.values()]; touches.current.pinch=Math.hypot(p1.x-p2.x,p1.y-p2.y); } };
   const pMove=e=>{ if(!touches.current.has(e.pointerId)) return; touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY}); const a=api.current; if(!a) return;
     if(touches.current.size>=2){ const [p1,p2]=[...touches.current.values()]; const dd=Math.hypot(p1.x-p2.x,p1.y-p2.y); if(touches.current.pinch){ a.zoomBy(touches.current.pinch/dd); } touches.current.pinch=dd; return; }
     const d=down.current; if(!d) return; const dx=e.clientX-d.lx, dy=e.clientY-d.ly; d.lx=e.clientX; d.ly=e.clientY; d.moved+=Math.abs(dx)+Math.abs(dy); if(d.moved>8){ a.look(dx,dy); setHint(false); } };
-  const pUp=e=>{ touches.current.delete(e.pointerId); if(touches.current.size<2) touches.current.pinch=0; const d=down.current; down.current=null; if(!d||d.moved>8||!api.current) return;
+  const pUp=e=>{ touches.current.delete(e.pointerId); if(touches.current.size<2) touches.current.pinch=0; const d=down.current; down.current=null; if(!d||d.moved>(e.pointerType==="mouse"?4:8)||Date.now()-d.t>450||!api.current) return;
     const h=api.current.pick(e.clientX,e.clientY); if(!h){ setWho(null); return; } if(h.type==="photo") onOpen(h.index); else if(h.type==="other") setWho(h); else if(h.type==="floor"){ api.current.walkTo(h.x,h.d); setWho(null); } };
   const wheel=e=>{ api.current?.zoomBy(e.deltaY>0?1.08:.93); };
   if(err) return <MuseumCss photos={photos} onOpen={onOpen} onClose={onClose} note={err}/>;
