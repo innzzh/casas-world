@@ -2867,3 +2867,10 @@ body.mus-open .party,body.mus-open .parade,body.mus-open .egg-fab,body.mus-open 
 @keyframes g3flash{from{opacity:.85}to{opacity:0}}
 .g3-award{bottom:96px}
 @media (max-width:700px){.g3-pad{grid-template-columns:repeat(2,48px);right:10px;bottom:20px}.g3-pad button{width:48px;height:48px}.g3-pad button.big{width:58px;height:58px}.g3-emo{right:118px;bottom:100px;grid-template-columns:repeat(4,40px)}.g3-emo button{width:40px;height:40px}.g3-map{bottom:auto!important;top:96px!important;right:10px!important}.g3-acts{bottom:170px!important}.g3-award{bottom:210px}.mus-hint{bottom:240px!important}}
+
+/* admin: pesan ulang tahun */
+.bday-note-filter{width:100%;margin:0 0 10px;padding:9px 12px;border-radius:12px;border:1px solid var(--line,#ddd);background:var(--card,#fff);color:inherit;font:inherit}
+.bday-note-row span{white-space:nowrap}
+.bday-note-row{align-items:flex-start}
+.bday-note-row b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;display:block;line-height:1.45}
+.bday-note-row b small{font-weight:500}

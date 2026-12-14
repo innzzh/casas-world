@@ -12,7 +12,7 @@ import {
   Home, Heart, Images, Video, CalendarDays, BookHeart, Music2, Search,
   Send, Camera, Plus, LogIn, LogOut, Trash2, Pencil, Play, Pause,
   Sparkles, Clock3, Menu, X, ChevronRight, Shuffle, Star, UploadCloud, Link2, ExternalLink,
-  Trophy, Hourglass, Lock, Unlock, Mail, ArrowRight, ArrowLeft, PlayCircle, Lightbulb, Bug, Palette, RotateCcw, Check, Mic, Users, Dices, MessageCircle, RefreshCw, CalendarPlus, Globe, Zap, Megaphone, Brain, Feather, Crown, Headphones, Gamepad2, Leaf, Flame, Eye, CircleHelp, Smile, Moon, Ghost, Share2, Download, Cake, Sun, SunMoon, Sticker
+  Trophy, Hourglass, Lock, Unlock, Mail, ArrowRight, ArrowLeft, PlayCircle, Lightbulb, Bug, Palette, RotateCcw, Check, Mic, Users, Dices, MessageCircle, RefreshCw, CalendarPlus, Globe, Zap, Megaphone, Brain, Feather, Crown, Headphones, Gamepad2, Leaf, Flame, Eye, CircleHelp, Smile, Moon, Ghost, Share2, Download, Cake, Sun, SunMoon, Sticker, Gift
 } from "lucide-react";
 import awardsData from "./data/awards-1000jam.json";
 import "./style.css";
@@ -1414,6 +1414,22 @@ function CasaPet({notify}){
     {splat>0&&<div className="snow-splat" key={splat} aria-hidden="true"><i/><i/><i/><i/><i/></div>}
   </div>;
 }
+// Admin: lihat semua pesan ulang tahun (termasuk yang belum kebuka)
+function AdminBdayNotes({birthdays}){
+  const [list,setList]=useState(DEMO?DEMO_NOTES.map((body,i)=>({id:"dn"+i,birthday_id:birthdays[0]?.id,year:new Date().getFullYear(),body,author:i===1?"Contoh Bebek":null,created_at:new Date().toISOString()})):null);
+  const [who,setWho]=useState("");
+  const load=useCallback(async()=>{ if(!supabase) return; const {data,error}=await supabase.from("birthday_notes").select("*").order("created_at",{ascending:false}).limit(1000); setList(error?[]:data||[]); },[]);
+  useEffect(()=>{ if(!supabase) return; load(); return onRefresh(load); },[load]);
+  const del=async id=>{ if(!window.confirm("Hapus pesan ini?")) return; if(DEMO){ setList(l=>l.filter(x=>x.id!==id)); return; } const {error}=await supabase.from("birthday_notes").delete().eq("id",id); if(!error) setList(l=>l.filter(x=>x.id!==id)); };
+  const name=id=>birthdays.find(b=>b.id===id)?.name||"(udah dihapus)";
+  const shown=(list||[]).filter(x=>!who||x.birthday_id===who);
+  const opened=x=>{ const b=birthdays.find(v=>v.id===x.birthday_id); if(!b) return true; const now=new Date(); const hday=new Date(x.year,b.month-1,b.day); return now>=hday; };
+  return <div className="panel manage-panel"><h3><Gift size={18}/> Pesan ulang tahun <span className="count">{list?list.length:"…"}</span></h3>
+    <select className="bday-note-filter" value={who} onChange={e=>setWho(e.target.value)} aria-label="Pilih orang"><option value="">Semua orang</option>{[...birthdays].sort((a,b)=>a.name.localeCompare(b.name)).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
+    {list===null?<p className="subtle">Memuat…</p>:shown.length?<div className="manage-scroll" data-lenis-prevent>{shown.map(x=><div className="manage-row bday-note-row" key={x.id}><span>{name(x.birthday_id)} · {x.year}{opened(x)?"":" 🔒"}</span><b className="suggest-body">{x.body}<small className="subtle"> — {x.author||"anonim"}</small></b><small className="suggest-date">{dateLabel(x.created_at)}</small><button onClick={()=>del(x.id)} aria-label="Hapus pesan"><Trash2 size={15}/></button></div>)}</div>:<p className="subtle">Belum ada pesan.</p>}
+  </div>;
+}
+
 // Admin: kelola bintang Night Sky
 function AdminStars({onDelete}){
   const [list,setList]=useState(DEMO?DEMO_STARS:null);
@@ -2643,6 +2659,7 @@ function App(){
           {adminTab==="ultah"&&<div className="admin-split">
             <div className="admin-stack"><form className="panel admin-form" onSubmit={saveBirthday}><h3><Cake/> Tambah Ulang Tahun</h3><input placeholder="Nama (panggilan di Casa)" value={F("bday").title} onChange={e=>setF("bday",{title:e.target.value})} maxLength={40} required/><div className="bday-pick"><select value={F("bday").day||""} onChange={e=>setF("bday",{day:e.target.value})} required aria-label="Tanggal"><option value="">Tanggal</option>{Array.from({length:31},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select><select value={F("bday").month||""} onChange={e=>setF("bday",{month:e.target.value})} required aria-label="Bulan"><option value="">Bulan</option>{BULAN.map((b,i)=><option key={b} value={i+1}>{b}</option>)}</select></div><small className="subtle">Tahun lahir nggak disimpan, jadi umur nggak ikut tampil.</small><button className="button primary"><Cake size={15}/> Simpan ulang tahun</button></form><div className="panel manage-panel bday-admin"><h3><Cake size={18}/> Kiriman ultah <span className="count">{bdayRequests.length}</span></h3>{bdayRequests.length?<div className="manage-scroll" data-lenis-prevent>{bdayRequests.map(r=>{const dup=birthdays.some(b=>b.name.trim().toLowerCase()===r.name.trim().toLowerCase());return <div className="req-row" key={r.id}><div><b>{r.name}</b><small>{r.day} {BULAN[r.month-1]} · dikirim {timeAgo(r.created_at)}{dup?" · nama ini sudah ada di daftar":""}</small></div><button type="button" className="req-ok" onClick={()=>reviewBdayRequest(r,true)}><Check size={15}/> Setujui</button><button type="button" className="req-no" onClick={()=>reviewBdayRequest(r,false)} aria-label={`Tolak ${r.name}`}><X size={15}/></button></div>;})}</div>:<p className="subtle">Belum ada kiriman baru.</p>}</div></div>
             <div className="panel manage-panel"><h3><Cake size={18}/> Daftar ulang tahun <span className="count">{birthdays.length}</span></h3>{birthdays.length?<div className="manage-scroll" data-lenis-prevent>{[...birthdays].sort((a,b)=>a.month-b.month||a.day-b.day).map(x=><div className="manage-row" key={x.id}><span>{x.day} {BULAN[x.month-1].slice(0,3)}</span><b>{x.name}</b><button onClick={()=>deleteRecord("birthdays",x.id)} aria-label={`Hapus ${x.name}`}><Trash2 size={15}/></button></div>)}</div>:<p className="subtle">Belum ada data ulang tahun.</p>}</div>
+            <AdminBdayNotes birthdays={birthdays}/>
           </div>}
           {adminTab==="wish"&&<div className="admin-split">
             <div className="panel manage-panel"><h3><Heart size={18}/> Kelola wish <span className="count">{wishes.length}</span></h3><div className="manage-scroll" data-lenis-prevent>{[...wishes].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(x=><div className="manage-row" key={"w"+x.id}><span>#{wishNumbers[x.id]}</span><b title={x.body}>{excerpt(x.body,70)}</b><button onClick={()=>deleteRecord("wishes",x.id)} aria-label="Hapus wish"><Trash2 size={15}/></button></div>)}</div></div>
