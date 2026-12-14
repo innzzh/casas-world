@@ -222,13 +222,37 @@ export async function mountGallery(container, opts) {
     const b2 = new THREE.Mesh(new THREE.CylinderGeometry(.9, .95, .45, 40), stone); b2.position.y = .575;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.92, .04, 10, 48), goldT); ring.rotation.x = Math.PI / 2; ring.position.y = .8;
     statue.add(b1, b2, ring);
-    const tl = new THREE.TextureLoader();
-    const tf = tl.load(base + "galeri/pg_front_0.webp"), tb = tl.load(base + "galeri/pg_back_0.webp"), tr = tl.load(base + "galeri/pg_right_0.webp"), tlf = tl.load(base + "galeri/pg_left_0.webp");
-    [tf, tb, tr, tlf].forEach(t => t.colorSpace = THREE.SRGBColorSpace);
-    // patung diem di tempat (ngadep pintu masuk). Gambar yang dipakai ngikutin dari sisi mana kita lihat:
-    // dari depan kelihatan muka, dari samping kelihatan samping, dari belakang kelihatan punggung.
-    const big = new THREE.Sprite(new THREE.SpriteMaterial({ map: tf, transparent: true, alphaTest: .05 })); big.center.set(.5, 0); big.scale.set(2.05 * .833, 2.05, 1); big.position.y = .8; statue.add(big);
-    statue.userData.big = big; statue.userData.tex = { front: tf, back: tb, right: tr, left: tlf };
+    // patung: piala emas raksasa + maskot bintang lucu yang duduk di atasnya
+    const gold = new THREE.MeshStandardMaterial({ color: "#f5cd62", metalness: .35, roughness: .28, emissive: "#6b4b12", emissiveIntensity: .3 });
+    const cupPts = [[0, 0], [.55, 0], [.55, .08], [.22, .16], [.14, .5], [.18, .58], [.62, .78], [.74, 1.35], [.7, 1.4], [0, 1.15]].map(([x, y]) => new THREE.Vector2(x, y));
+    const cupM = new THREE.Mesh(new THREE.LatheGeometry(cupPts, 48), gold); cupM.position.y = .8; statue.add(cupM);
+    [-1, 1].forEach(sg => { const h = new THREE.Mesh(new THREE.TorusGeometry(.26, .06, 12, 24, Math.PI * 1.2), gold); h.position.set(sg * .78, 1.95, 0); h.rotation.z = sg > 0 ? -Math.PI * .6 : Math.PI * 1.6; statue.add(h); });
+    const big = new THREE.Group(); big.position.y = 2.25; statue.add(big);
+    // bintang empuk
+    const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? .3 : .68; const x = Math.cos(a) * r, y = Math.sin(a) * r; k ? sh.lineTo(x, y) : sh.moveTo(x, y); } sh.closePath();
+    const starG = new THREE.ExtrudeGeometry(sh, { depth: .26, bevelEnabled: true, bevelThickness: .14, bevelSize: .12, bevelSegments: 6, curveSegments: 8 }); starG.center();
+    const starM = new THREE.MeshStandardMaterial({ color: "#ffd95e", roughness: .45, emissive: "#a8741a", emissiveIntensity: .25 });
+    const star = new THREE.Mesh(starG, starM); star.position.y = .62; big.add(star);
+    const face = new THREE.Group(); face.position.set(0, .6, .27); big.add(face);
+    const black = new THREE.MeshBasicMaterial({ color: "#2b2340" }), white = new THREE.MeshBasicMaterial({ color: "#ffffff" }), blush = new THREE.MeshBasicMaterial({ color: "#ff8fb1", transparent: true, opacity: .85 });
+    [-1, 1].forEach(sg => {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(.075, 16, 12), black); e.position.set(sg * .17, .06, 0); e.scale.z = .5; face.add(e);
+      const hl = new THREE.Mesh(new THREE.SphereGeometry(.025, 8, 6), white); hl.position.set(sg * .17 + .025, .09, .035); face.add(hl);
+      const b = new THREE.Mesh(new THREE.CircleGeometry(.07, 16), blush); b.position.set(sg * .29, -.06, .01); face.add(b);
+    });
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(.07, .018, 8, 16, Math.PI), black); smile.rotation.z = Math.PI; smile.position.set(0, -.05, .01); face.add(smile);
+    // tangan kecil, yang kanan dadah
+    const armM = starM; const armL = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .22, 6, 10), armM); armL.position.set(-.55, .45, .05); armL.rotation.z = -1.1; big.add(armL);
+    const armR = new THREE.Group(); armR.position.set(.5, .55, .05); big.add(armR);
+    const armRM = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .22, 6, 10), armM); armRM.position.y = .16; armR.add(armRM);
+    // kaki kecil nongkrong di bibir piala
+    [-1, 1].forEach(sg => { const leg = new THREE.Mesh(new THREE.CapsuleGeometry(.08, .16, 6, 10), armM); leg.position.set(sg * .2, .05, .3); leg.rotation.x = 1.2; big.add(leg); });
+    // mahkota mini
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(.17, .2, .14, 5, 1, true), gold); crown.position.set(.1, 1.4, 0); crown.rotation.z = -.25; crown.material.side = THREE.DoubleSide; big.add(crown);
+    statue.userData.big = big; statue.userData.armR = armR; statue.userData.star = star;
+    // kilauan di sekitar patung
+    const spk = []; for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(.05), new THREE.MeshBasicMaterial({ color: "#fff3c4" })); m.userData.a = Math.random() * Math.PI * 2; m.userData.r = 1.1 + Math.random() * .6; m.userData.h = 1 + Math.random() * 2.2; statue.add(m); spk.push(m); }
+    statue.userData.spk = spk;
   }
   DECOR_BLOCKS.push([-1.25, 1.25, sd - 1.25, sd + 1.25]);
 
@@ -653,11 +677,9 @@ export async function mountGallery(container, opts) {
     stepFx(dt, now); stepOthers(dt, now);
     if (st.d > DEPTH - 6) { const t = now / 1000; TROPHIES.forEach((c, i) => { c.rotation.y = t * .6 + i; c.position.y = .95 + Math.sin(t * 1.6 + i) * .025; });
       BEAMS.forEach((b, i) => { b.material.opacity = .08 + Math.sin(t * 1.3 + i) * .03; }); if (TROPHIES.chand) TROPHIES.chand.rotation.y = t * .12;
-      const big = statue.userData.big; if (big) { big.position.y = .8 + Math.sin(t * 1.4) * .03;
-        // patung ngadep ke pintu (arah d negatif = yaw π)
-        let rel = Math.PI - st.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-        const side = Math.abs(rel) < Math.PI / 4 ? "back" : Math.abs(rel) > Math.PI * 3 / 4 ? "front" : rel > 0 ? "right" : "left";
-        const tx = statue.userData.tex[side]; if (big.material.map !== tx) { big.material.map = tx; big.material.needsUpdate = true; } } }
+      const big = statue.userData.big; if (big) { big.position.y = 2.25 + Math.sin(t * 1.6) * .05; big.rotation.z = Math.sin(t * 1.1) * .05;
+        statue.userData.armR.rotation.z = -.6 + Math.sin(t * 6) * .55;
+        statue.userData.spk.forEach((m, k) => { const a = m.userData.a + t * .5; m.position.set(Math.cos(a) * m.userData.r, m.userData.h + Math.sin(t * 2 + k) * .15, Math.sin(a) * m.userData.r); m.rotation.y = t * 2; m.scale.setScalar(.6 + Math.abs(Math.sin(t * 3 + k)) * .8); }); } }
     stepConfetti(dt); stepBubbles(dt); stepChat(dt);
     mapT += dt; if (mapT > .12) { mapT = 0; drawMap(); }
     renderer.render(scene, camera);
