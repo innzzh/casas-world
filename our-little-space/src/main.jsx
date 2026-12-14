@@ -1421,13 +1421,18 @@ function NightSky({notify,isAdmin,onDelete}){
     else { const {data,error}=await supabase.from("stars").insert({body,x,y,author}).select().single(); if(error){setBusy(false);notify(/stars/.test(error.message)?"Langit bintang belum aktif. Admin perlu menjalankan add_fun2.sql.":"Bintang belum nyala: "+error.message);return;} setFresh(data.id); load(); }
     try{localStorage.setItem("casa-star",String(Date.now()));localStorage.setItem("casa-comment-named",named?"1":"0");localStorage.setItem("casa-comment-name",name);}catch{}
     setBusy(false); setText(""); missionHit("star"); celebrate(.3); notify("Bintangmu udah nyala di langit Casa ✨"); };
-  const cur=stars.find(s=>s.id===open);
+  // bintang yang posisinya numpuk digeser dikit biar semuanya kelihatan
+  const pos=useMemo(()=>{ const m=new Map(), placed=[]; [...stars].reverse().forEach(st=>{ let x=Number(st.x)||.5, y=Number(st.y)||.5;
+      for(let k=1;k<40&&placed.some(p=>Math.abs(p[0]-x)<.045&&Math.abs(p[1]-y)<.08);k++){ const a=k*2.4, r=.03+k*.006; x=Math.min(.95,Math.max(.05,(Number(st.x)||.5)+Math.cos(a)*r)); y=Math.min(.9,Math.max(.08,(Number(st.y)||.5)+Math.sin(a)*r*1.6)); }
+      placed.push([x,y]); m.set(st.id,{x,y}); }); return m; },[stars]);
+  const P=st=>pos.get(st.id)||{x:st.x,y:st.y};
+  const cur0=stars.find(s=>s.id===open); const cur=cur0&&{...cur0,...P(cur0)};
   return <>
     <PageTitle eyebrow="NIGHT SKY" title="Langit Bintang Casa" subtitle="Tiap bintang di sini dinyalain sama anak Casa. Ketuk buat baca pesannya."/>
     <div className="sky" onClick={()=>setOpen(null)}>
       <span className="sky-moon" aria-hidden="true">🌙</span>
       <span className="sky-count">{stars.length.toLocaleString("id-ID")} bintang menyala</span>
-      {stars.map((st,i)=>{ const h=Math.abs(tilt(st.id)); const size=8+(h%5)*3; return <motion.button type="button" key={st.id} className={`star${open===st.id?" on":""}${fresh===st.id?" fresh":""}`} style={{left:`${st.x*100}%`,top:`${st.y*100}%`,"--s":`${size}px`,"--tw":`${2+(h%30)/10}s`,"--dl":`${-(h%40)/10}s`}} initial={{scale:0,opacity:0}} animate={{scale:1,opacity:1}} transition={{type:"spring",stiffness:180,damping:12,delay:fresh===st.id?0:Math.min(i,40)*.02}} onClick={e=>{e.stopPropagation();setOpen(o=>o===st.id?null:st.id);}} aria-label="Baca pesan bintang"><i/></motion.button>; })}
+      {stars.map((st,i)=>{ const h=Math.abs(tilt(st.id)); const size=8+(h%5)*3; return <motion.button type="button" key={st.id} className={`star${open===st.id?" on":""}${fresh===st.id?" fresh":""}`} style={{left:`${P(st).x*100}%`,top:`${P(st).y*100}%`,"--s":`${size}px`,"--tw":`${2+(h%30)/10}s`,"--dl":`${-(h%40)/10}s`}} initial={{scale:0,opacity:0}} animate={{scale:1,opacity:1}} transition={{type:"spring",stiffness:180,damping:12,delay:fresh===st.id?0:Math.min(i,40)*.02}} onClick={e=>{e.stopPropagation();setOpen(o=>o===st.id?null:st.id);}} aria-label="Baca pesan bintang"><i/></motion.button>; })}
       <AnimatePresence>{cur&&<div className="sky-msg-pos" key={cur.id} style={{left:`clamp(min(150px,40%), ${cur.x*100}%, calc(100% - min(150px,40%)))`,top:`${Math.max(.28,cur.y)*100}%`}}><motion.div className="sky-msg" initial={{opacity:0,y:10,scale:.9}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,scale:.9}} onClick={e=>e.stopPropagation()}>
         <p>“{cur.body}”</p><small>{cur.author?`— ${cur.author}`:"— anonim"} · {timeAgo(cur.created_at)}</small>{isAdmin&&<button type="button" onClick={async()=>{ if(await onDelete(cur.id)){ setStars(s=>s.filter(x=>x.id!==cur.id)); setOpen(null);} }} aria-label="Hapus bintang"><Trash2 size={13}/></button>}
       </motion.div></div>}</AnimatePresence>
