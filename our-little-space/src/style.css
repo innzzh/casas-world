@@ -2874,3 +2874,40 @@ body.mus-open .party,body.mus-open .parade,body.mus-open .egg-fab,body.mus-open 
 .bday-note-row{align-items:flex-start}
 .bday-note-row b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;display:block;line-height:1.45}
 .bday-note-row b small{font-weight:500}
+
+/* galeri: ikan emas, musik, piano, tur */
+.g3-chips{display:flex;gap:6px;align-items:center;max-width:100%}
+.g3-fish{margin-top:3px;padding:3px 9px;border-radius:999px;background:#ffcf4a26;border:1px solid #ffcf4a66;color:#ffe39a;font:800 11.5px Manrope,sans-serif;white-space:nowrap}
+.g3-fish.done{background:#ffcf4a;color:#3b2a00}
+.g3-ic.on{background:#fff6d6!important;color:#23264a!important}
+.g3-acts{flex-direction:column;align-items:center}
+.mus-look.alt{background:#fff;color:#23264a}
+.g3-tour{position:absolute;left:50%;top:86px;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(35,38,74,.88);color:#fff;font:700 13px Manrope,sans-serif;box-shadow:0 10px 24px #0004;backdrop-filter:blur(8px);white-space:nowrap}
+.g3-tour button{border:0;border-radius:999px;padding:7px 14px;background:#fff;color:#23264a;font:800 12px Manrope,sans-serif;cursor:pointer}
+.g3-fade{position:absolute;inset:0;z-index:5;background:#14162e;opacity:.85;pointer-events:none;animation:g3fade .26s ease}
+@keyframes g3fade{from{opacity:0}to{opacity:.85}}
+.g3-piano{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;width:min(560px,94vw);padding:12px 14px 16px;border-radius:22px;background:rgba(22,20,36,.92);box-shadow:0 18px 40px #0007;backdrop-filter:blur(10px);animation:musIn .25s ease}
+.g3-piano-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:#fff}
+.g3-piano-head b{font:800 14px Manrope,sans-serif}.g3-piano-head small{flex:1;color:#b9bce0;font:600 11.5px Manrope,sans-serif}
+.g3-piano-head button{border:0;width:30px;height:30px;border-radius:50%;background:#ffffff1c;color:#fff;cursor:pointer}
+.g3-keys{position:relative;display:flex;height:150px;touch-action:none;user-select:none;-webkit-user-select:none}
+.g3-keys .wk{flex:1;margin:0 2px;border:0;border-radius:0 0 10px 10px;background:linear-gradient(#fff,#efe9dd);box-shadow:inset 0 -6px 0 #d8d0c0,0 3px 8px #0005;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;cursor:pointer;transition:transform .05s}
+.g3-keys .wk small{font:800 11px Manrope,sans-serif;color:#9a93a8}
+.g3-keys .bk{position:absolute;top:0;width:8.4%;height:60%;border:0;border-radius:0 0 7px 7px;background:linear-gradient(#2b2838,#0d0c12);box-shadow:inset 0 -5px 0 #000,0 4px 8px #0008;z-index:2;cursor:pointer}
+.g3-keys .wk.lit{background:linear-gradient(#ffe7a6,#ffd36b);transform:translateY(2px)}
+.g3-keys .bk.lit{background:linear-gradient(#7a5bd6,#4b33a0)}
+@media (max-width:700px){.g3-keys{height:120px}.g3-tour{top:96px;font-size:12px}}
+
+/* galeri: lempar koin & buku cap */
+.g3-wish{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);z-index:9;width:min(360px,90vw);display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:20px;background:rgba(22,20,36,.94);color:#fff;box-shadow:0 18px 40px #0007;animation:musIn .25s ease}
+.g3-wish b{font:800 15px Manrope,sans-serif}.g3-wish small{color:#b9bce0;font:600 12px Manrope,sans-serif}
+.g3-wish input{margin-top:4px;padding:11px 14px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff12;color:#fff;font:600 14px Manrope,sans-serif;outline:none}
+.g3-wish div{display:flex;gap:8px;margin-top:4px}.g3-wish button{flex:1;border:0;border-radius:999px;padding:10px;background:#ffcf4a;color:#3b2a00;font:800 13px Manrope,sans-serif;cursor:pointer}.g3-wish button.ghost{background:#ffffff1c;color:#fff}
+.g3-book{width:min(520px,94vw);max-height:86vh;overflow:auto;padding:16px 16px 20px;border-radius:24px;background:#fbf4e6;color:#3a2f45;box-shadow:0 24px 60px #0008}
+.g3-book .g3-bigmap-head b{color:#3a2f45}.g3-book .g3-bigmap-head span{color:#8a7c6c}.g3-book .g3-bigmap-head button{background:#3a2f45;color:#fff}
+.g3-stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px;margin-top:12px}
+.g3-stamp{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:18px;border:2px dashed #d8c8ad;color:#b4a58f;text-align:center}
+.g3-stamp span{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;border:3px solid currentColor;font-size:26px;font-weight:800}
+.g3-stamp b{font:800 12.5px Manrope,sans-serif}.g3-stamp small{font:600 11px Manrope,sans-serif}
+.g3-stamp.got{border:2px solid #c0392b33;background:#fff;color:#c0392b;transform:rotate(var(--r));box-shadow:0 4px 12px #c0392b1a}
+.g3-stamp.got span{background:#fff2ee}.g3-stamp.got b{color:#3a2f45}

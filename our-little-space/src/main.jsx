@@ -681,7 +681,7 @@ function startCrowd(a,{setCrowd,nameRef,outbox,onChat}){
       list.forEach(r=>{ const fresh=!tbIds.has(r.id); tbIds.add(r.id); const i=r.info||{}; const now=Date.now();
         const p={name:i.name||"Tamu",x:i.x,d:i.d,dir:i.dir,moving:i.moving,sit:i.sit};
         if(fresh){ seenEv.set(r.id,r.ev_at||0); seenChat.set(r.id,r.chat_at||0); }
-        if(r.ev&&r.ev_at>(seenEv.get(r.id)||0)){ seenEv.set(r.id,r.ev_at); const e=r.ev; if(e.act) Object.assign(p,{act:e.act,actT:now}); if(e.em) Object.assign(p,{em:e.em,emT:now}); }
+        if(r.ev&&r.ev_at>(seenEv.get(r.id)||0)){ seenEv.set(r.id,r.ev_at); const e=r.ev; if(e.act) Object.assign(p,{act:e.act,actT:now}); if(e.em) Object.assign(p,{em:e.em,emT:now}); if(e.note!=null) Object.assign(p,{note:e.note,noteT:now}); }
         apply(r.id,p);
         if(r.chat&&r.chat_at>(seenChat.get(r.id)||0)){ seenChat.set(r.id,r.chat_at); const text=cleanChat(r.chat); onChat({id:r.id,name:p.name,text,t:now}); a.say(r.id,text); } });
       tbN=list.length; count();
@@ -689,7 +689,7 @@ function startCrowd(a,{setCrowd,nameRef,outbox,onChat}){
   // hemat kuota: posisi dikirim maks ~3x/detik pas jalan (makin rame makin jarang), pas diem cuma tanda online tiap 5 detik
   let last="", lastT=0, lastName="";
   const iv=setInterval(()=>{ const now=Date.now(); const m=a.me(); const name=nm();
-    while(outbox.current.length){ const ev=outbox.current.shift(); if(rt) ch.send({type:"broadcast",event:"act",payload:{id:me,name,...m,...ev}}); if(ev.act||ev.em) pend.ev={act:ev.act,em:ev.em}; lastT=now; }
+    while(outbox.current.length){ const ev=outbox.current.shift(); if(rt) ch.send({type:"broadcast",event:"act",payload:{id:me,name,...m,...ev}}); if(ev.act||ev.em||ev.note!=null) pend.ev={act:ev.act,em:ev.em,note:ev.note}; lastT=now; }
     const gap=fb?(m.moving?900:2500):4000;
     if(now-lastPing>gap||((pend.ev||pend.chat)&&now-lastPing>400)) ping();
     if(!rt) return;
@@ -701,11 +701,23 @@ function startCrowd(a,{setCrowd,nameRef,outbox,onChat}){
 }
 
 // Galeri 3D: satu aula besar (sampai 500 bingkai). Kalau WebGL nggak ada, pakai versi lorong (CSS).
+// suara kecil buat galeri: piano & musik kotak musik (WebAudio, tanpa file)
+const g3Audio={ctx:null,
+  get(){ if(!this.ctx){ try{ this.ctx=new (window.AudioContext||window.webkitAudioContext)(); const c=this.ctx; this.out=c.createGain(); this.out.gain.value=.8; const dl=c.createDelay(); dl.delayTime.value=.23; const fb=c.createGain(); fb.gain.value=.28; const wet=c.createGain(); wet.gain.value=.25; this.out.connect(c.destination); this.out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(c.destination); }catch{ return null; } } if(this.ctx.state==="suspended") this.ctx.resume(); return this.ctx; },
+  tone(freq,vol=.3,len=1.6,type="triangle"){ const c=this.ctx; if(!c||c.state!=="running") return; const t=c.currentTime; const o=c.createOscillator(), o2=c.createOscillator(), g=c.createGain(); o.type=type; o2.type="sine"; o.frequency.value=freq; o2.frequency.value=freq*2; const g2=c.createGain(); g2.gain.value=.25;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.008); g.gain.exponentialRampToValueAtTime(.0008,t+len); o.connect(g); o2.connect(g2); g2.connect(g); g.connect(this.out); o.start(t); o2.start(t); o.stop(t+len+.05); o2.stop(t+len+.05); } };
+const PIANO_KEYS=[["C",0],["C#",1,1],["D",2],["D#",3,1],["E",4],["F",5],["F#",6,1],["G",7],["G#",8,1],["A",9],["A#",10,1],["B",11],["C",12]];
+const noteFreq=i=>261.63*Math.pow(2,i/12);
+const MUSIC=[0,4,7,12,7,4,2,7,11,7,4,0,-3,4,9,4];
+// buku cap: dapat cap tiap masuk ruangan baru
+const STAMPS=[["Lobi","⛲"],["Balkon","🏛️"],["Biru Malam","💙"],["Senja","🌅"],["Taman Mint","🌿"],["Salju","❄️"],["Sakura","🌸"],["Langit Malam","🌙"],["Lavender","💜"],["Ruang Penghargaan","🏆"],["Ruang Rahasia","🗝️"]];
+const STAMP_KEY="casa-galeri-cap";
+
 function Museum(props){
   const [ok]=useState(()=>{ try{ const c=document.createElement("canvas"); return !!(c.getContext("webgl2")||c.getContext("webgl")); }catch{ return false; } });
   return ok?<Gallery3D {...props}/>:<MuseumCss {...props}/>;
 }
-const G3_TIPS=["Geser layar buat muter pandangan, cubit buat zoom.","Ketuk lantai biar pinguin jalan sendiri ke situ.","Deketin bangku atau sofa buat duduk.","Ketuk pinguin lain buat nyapa atau datengin mereka.","Ada Ruang Penghargaan di ujung aula 🏆"];
+const G3_TIPS=["Naik tangga di lobi buat ke balkon lantai 2.","Kumpulin cap dari semua ruangan di buku cap 📔","Katanya ada ruang rahasia di balik salah satu lemari…","Lempar koin ke air mancur sambil nyebut harapan 🪙","Geser layar buat muter pandangan, cubit buat zoom.","Ada 9 ikan emas yang disembunyiin di galeri. Bisa nemu semua?","Deketin bangku atau sofa buat duduk.","Deketin pinguin lain buat nyapa mereka.","Ada piano di deket pintu masuk, coba mainin 🎹","Ada Ruang Penghargaan di ujung aula 🏆","Capek jalan? Pakai Tur, nanti kamu diajak keliling foto satu-satu."];
 function Gallery3D({photos,onOpen,onClose}){
   const box=useRef(null), api=useRef(null), knob=useRef(null), joyRef=useRef(null), net=useRef(null), outbox=useRef([]), chatEnd=useRef(null);
   const n=photos.length;
@@ -716,18 +728,25 @@ function Gallery3D({photos,onOpen,onClose}){
   const [zone,setZone]=useState(""); const [ready,setReady]=useState(false); const [err,setErr]=useState(""); const [near,setNear]=useState(-1); const [hint,setHint]=useState(true); const [jump,setJump]=useState(false); const [jv,setJv]=useState("");
   const [run,setRun]=useState(false); const [canSit,setCanSit]=useState(false); const [sitting,setSitting]=useState(false); const [emoOpen,setEmoOpen]=useState(false);
   const [chat,setChat]=useState([]); const [chatOpen,setChatOpen]=useState(false); const [draft,setDraft]=useState(""); const [unread,setUnread]=useState(0); const chatOpenRef=useRef(false);
+  const [nearOther,setNearOther]=useState(null); const [spot,setSpot]=useState(null); const [fish,setFish]=useState({got:0,total:9}); const [piano,setPiano]=useState(false); const pianoRef=useRef(false); const [lit,setLit]=useState(-1);
+  const [stamps,setStamps]=useState(()=>{ try{ return JSON.parse(localStorage.getItem(STAMP_KEY)||"{}"); }catch{ return {}; } }); const [bookOpen,setBookOpen]=useState(false); const [wishOpen,setWishOpen]=useState(false); const [wish,setWish]=useState("");
+  const gotStamp=useCallback(name=>{ const e=STAMPS.find(x=>x[0]===name); if(!e) return; setStamps(prev=>{ if(prev[name]) return prev; const next={...prev,[name]:Date.now()}; try{ localStorage.setItem(STAMP_KEY,JSON.stringify(next)); }catch{} const n2=Object.keys(next).length; setTimeout(()=>say(n2===STAMPS.length?`Buku cap lengkap! Semua ${STAMPS.length} ruangan udah kamu datengin 🎉`:`Cap baru: ${e[1]} ${name} (${n2}/${STAMPS.length})`),50); return next; }); },[]);
+  const [tour,setTour]=useState(null); const [fade,setFade]=useState(false); const [music,setMusic]=useState(false);
+  useEffect(()=>{ pianoRef.current=piano; },[piano]);
+  useEffect(()=>{ if(spot!=="piano") setPiano(false); },[spot]);
   const [who,setWho]=useState(null); const [flash,setFlash]=useState(false); const [toast,setToast]=useState(""); const [tip]=useState(()=>G3_TIPS[Math.floor(Math.random()*G3_TIPS.length)]);
   useEffect(()=>{ chatOpenRef.current=chatOpen; if(chatOpen) setUnread(0); },[chatOpen]);
   useEffect(()=>{ chatEnd.current?.scrollIntoView({block:"end"}); },[chat,chatOpen]);
   const onChat=useCallback(m=>{ setChat(c=>[...c.slice(-39),m]); if(!m.me&&!chatOpenRef.current) setUnread(u=>u+1); },[]);
   const say=t=>setToast(t)||setTimeout(()=>setToast(""),1800);
   useEffect(()=>{ let dead=false; const prev=document.body.style.overflow; document.body.style.overflow="hidden"; document.body.classList.add("mus-open");
-    import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onZone:z=>setZone(z),onReady:()=>setReady(true),onAward:i=>setAward(i),onMap:()=>setMapOpen(true),onSeat:v=>{ setCanSit(v); setSitting(!!api.current?.isSitting?.()); },awards:awardsData.awards,awardsTitle:awardsData.event,awardsClosing:awardsData.closing}); if(dead){ a.destroy(); return; } api.current=a; setCap(a.capacity); a.setPhotos(photos.map((ph,i)=>({src:thumbOf(ph.src),fallback:ph.src,index:i}))); net.current=startCrowd(a,{setCrowd,nameRef,outbox,onChat}); })
+    import("./galeri3d.js").then(async mod=>{ if(dead) return; const a=await mod.mountGallery(box.current,{base:"./",onNear:i=>setNear(i),onZone:z=>{ setZone(z); gotStamp(z); },onSecret:k=>{ if(k==="open") say("Lemarinya geser… ada ruang rahasia! 🗝️"); if(k==="crown"){ say("Kamu dapet mahkota emas 👑 semua orang bisa lihat"); api.current?.emote("🎉"); outbox.current.push({em:"👑",emT:Date.now()}); } },onReady:()=>setReady(true),onAward:i=>setAward(i),onMap:()=>setMapOpen(true),onSeat:v=>{ setCanSit(v); setSitting(!!api.current?.isSitting?.()); },onNearOther:o=>{ setNearOther(o); if(!o) setWho(null); },onSpot:s=>{ setSpot(s); if(s!=="fountain") setWishOpen(false); if(s==="shelf"&&!api.current?.secretOpen()){ const f=api.current?.fish(); if(f&&f.got<f.total) say(`Lemari ini kayaknya bisa digeser… kumpulin semua ikan emas dulu (${f.got}/${f.total}) 🐟`); } },onFish:(g,t,isNew)=>{ setFish({got:g,total:t}); if(isNew){ if(g===t){ say(`Semua ${t} ikan emas ketemu! Kamu hebat 🎉`); api.current?.emote("🎉"); } else say(`Ikan emas ketemu! ${g}/${t} 🐟`); } },onNote:(i,dist)=>{ if(dist<14) g3Audio.tone(noteFreq(i),.28*Math.max(.15,1-dist/14)); },awards:awardsData.awards,awardsTitle:awardsData.event,awardsClosing:awardsData.closing}); if(dead){ a.destroy(); return; } api.current=a; setCap(a.capacity); setFish(a.fish()); a.setPhotos(photos.map((ph,i)=>({src:thumbOf(ph.src),fallback:ph.src,index:i}))); net.current=startCrowd(a,{setCrowd,nameRef,outbox,onChat}); })
       .catch(e=>{ console.warn(e); if(!dead) setErr(String(e?.message||e).slice(0,140)); });
     // pakai e.code biar tombol nggak "nyangkut" (misal w dilepas pas Shift masih ditekan)
     const KMAP={KeyW:"w",KeyA:"a",KeyS:"s",KeyD:"d",ArrowUp:"ArrowUp",ArrowDown:"ArrowDown",ArrowLeft:"ArrowLeft",ArrowRight:"ArrowRight",ShiftLeft:"Shift",ShiftRight:"Shift"};
     const typing=t=>t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable);
-    const kd=e=>{ if(document.querySelector(".gal-view")||typing(e.target)) return; if(e.key==="Escape"){ onClose(); return; } const a=api.current; const st=a?.state; if(!st) return;
+    const kd=e=>{ if(document.querySelector(".gal-view")||typing(e.target)) return; if(e.key==="Escape"){ if(pianoRef.current){ setPiano(false); return; } onClose(); return; } const a=api.current; const st=a?.state; if(!st) return;
+      if(pianoRef.current&&/^Digit[1-8]$/.test(e.code)){ e.preventDefault(); if(!e.repeat) playKey([0,2,4,5,7,9,11,12][+e.code.slice(5)-1]); return; }
       if(e.repeat&&!KMAP[e.code]) { e.preventDefault(); return; }
       if(e.key==="Enter"){ e.preventDefault(); if(st.near>=0) onOpen(st.near); return; }
       if(e.code==="Space"){ e.preventDefault(); act("jump"); return; } if(e.code==="KeyT"){ e.preventDefault(); setChatOpen(true); return; }
@@ -746,6 +765,19 @@ function Gallery3D({photos,onOpen,onClose}){
     if(k==="sit"){ const s=a.toggleSit(); setSitting(s); outbox.current.push({sit:s?a.me().sit:0}); }
     setHint(false); };
   const emote=e=>{ api.current?.emote(e); outbox.current.push({em:e,emT:Date.now()}); setEmoOpen(false); };
+  const lastNoteEm=useRef(0);
+  function playKey(i){ g3Audio.get(); g3Audio.tone(noteFreq(i),.32); setLit(i); setTimeout(()=>setLit(l=>l===i?-1:l),160); const t=Date.now(); outbox.current.push({note:i,noteT:t}); if(t-lastNoteEm.current>1200){ lastNoteEm.current=t; api.current?.note(); } }
+  // tur otomatis: pindah dari foto ke foto, berhenti kalau kamu gerak sendiri
+  useEffect(()=>{ if(!tour) return; const a=api.current; if(!a) return; let i=tour.i, stop=false;
+    const go=()=>{ if(stop) return; setFade(true); setTimeout(()=>{ if(stop) return; a.jumpTo(i); setTour(t=>t&&{...t,i}); setFade(false); i=(i+1)%Math.min(n,cap); },260); };
+    go(); const iv=setInterval(go,6000);
+    const watch=setInterval(()=>{ const st=a.state; const k=st.keys; if(st.dragging||Math.abs(st.input.x)>.1||Math.abs(st.input.y)>.1||k.w||k.a||k.s||k.d||k.ArrowUp||k.ArrowDown||k.ArrowLeft||k.ArrowRight){ setTour(null); } },150);
+    return ()=>{ stop=true; clearInterval(iv); clearInterval(watch); setFade(false); }; },[tour?.start]);
+  const doPlay=k=>{ api.current?.play(k); outbox.current.push({act:k,actT:Date.now()}); setHint(false); };
+  const throwCoin=e=>{ e?.preventDefault(); const w=cleanChat(wish); doPlay("coin"); if(w) api.current?.say("me","🪙 "+w); setWish(""); setWishOpen(false); say("Koinnya masuk! Semoga terkabul ✨"); };
+  const startTour=()=>{ if(tour){ setTour(null); return; } const s=Math.max(0,api.current?.state.near??0); setTour({i:s,start:Date.now()}); setHint(false); };
+  // musik latar kotak musik
+  useEffect(()=>{ if(!music) return; const c=g3Audio.get(); if(!c) return; let k=0; const iv=setInterval(()=>{ const m=MUSIC[k%MUSIC.length]; g3Audio.tone(noteFreq(m+12)*.5*2,.07,2.2,"sine"); if(k%4===0) g3Audio.tone(noteFreq(MUSIC[(k/4|0)%4*4]-12),.05,3,"sine"); k++; },420); return ()=>clearInterval(iv); },[music]);
   const sendChat=e=>{ e.preventDefault(); const t=cleanChat(draft); if(!t) return; const ok=net.current?.sendChat(t); if(ok===false){ say("Tunggu sebentar ya, 1 pesan tiap 2 detik"); return; } setDraft(""); };
   const snap=()=>{ const url=api.current?.snapshot(); if(!url) return; setFlash(true); setTimeout(()=>setFlash(false),350); const l=document.createElement("a"); l.href=url; l.download=`galeri-kenangan-${Date.now()}.jpg`; document.body.appendChild(l); l.click(); l.remove(); say("Foto tersimpan 📸"); };
   const toggleRun=()=>{ const v=!run; setRun(v); api.current?.setRun(v); };
@@ -755,14 +787,14 @@ function Gallery3D({photos,onOpen,onClose}){
   const doJump=e=>{ e.preventDefault(); const k=parseInt(jv,10); if(!k||k<1||k>Math.min(n,cap)) return; api.current?.jumpTo(k-1); setJump(false); setJv(""); setHint(false); };
   useEffect(()=>{ if(!mapOpen) return; const f=()=>{ if(api.current) setMd(api.current.mapData()); }; f(); const iv=setInterval(f,400); return ()=>clearInterval(iv); },[mapOpen]);
   const inAwards=zone==="Ruang Penghargaan";
-  // sentuhan layar: geser = muter pandangan, cubit = zoom, ketuk = buka foto / pilih pinguin / jalan ke situ
+  // sentuhan layar: geser = muter pandangan, cubit = zoom
   const touches=useRef(new Map()), down=useRef(null);
   const pDown=e=>{ if(e.pointerType==="mouse"&&e.button!==0) return; touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY}); try{e.currentTarget.setPointerCapture(e.pointerId);}catch{} if(touches.current.size===1) down.current={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:0,t:Date.now()}; else { down.current=null; const [p1,p2]=[...touches.current.values()]; touches.current.pinch=Math.hypot(p1.x-p2.x,p1.y-p2.y); } };
   const pMove=e=>{ if(!touches.current.has(e.pointerId)) return; touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY}); const a=api.current; if(!a) return;
     if(touches.current.size>=2){ const [p1,p2]=[...touches.current.values()]; const dd=Math.hypot(p1.x-p2.x,p1.y-p2.y); if(touches.current.pinch){ a.zoomBy(touches.current.pinch/dd); } touches.current.pinch=dd; return; }
     const d=down.current; if(!d) return; const dx=e.clientX-d.lx, dy=e.clientY-d.ly; d.lx=e.clientX; d.ly=e.clientY; d.moved+=Math.abs(dx)+Math.abs(dy); if(d.moved>8){ a.look(dx,dy); setHint(false); } };
-  const pUp=e=>{ touches.current.delete(e.pointerId); if(touches.current.size<2) touches.current.pinch=0; const d=down.current; down.current=null; if(!d||d.moved>(e.pointerType==="mouse"?4:8)||Date.now()-d.t>450||!api.current) return;
-    const h=api.current.pick(e.clientX,e.clientY); if(!h){ setWho(null); return; } if(h.type==="photo") onOpen(h.index); else if(h.type==="other") setWho(h); else if(h.type==="floor"){ api.current.walkTo(h.x,h.d); setWho(null); } };
+  // layar cuma buat geser pandangan & zoom, nggak ada klik di dalam galeri
+  const pUp=e=>{ touches.current.delete(e.pointerId); if(touches.current.size<2) touches.current.pinch=0; down.current=null; };
   const wheel=e=>{ api.current?.zoomBy(e.deltaY>0?1.08:.93); };
   if(err) return <MuseumCss photos={photos} onOpen={onOpen} onClose={onClose} note={err}/>;
   return createPortal(<div className="mus g3" data-lenis-prevent>
@@ -773,12 +805,14 @@ function Gallery3D({photos,onOpen,onClose}){
       <div className="g3-hud-l">
         <small>{zone||"Galeri Kenangan"}</small>
         <b>{Math.min(n,cap)} foto{crowd>0?` · 🐧 ${crowd+1} orang`:""}</b>
-        <button type="button" className="g3-me" onClick={()=>setAskName(true)}>{myName||nameRef.current} ✎</button>
+        <div className="g3-chips"><button type="button" className="g3-me" onClick={()=>setAskName(true)}>{myName||nameRef.current} ✎</button><span className={"g3-fish"+(fish.got===fish.total?" done":"")} title="Ikan emas yang udah ketemu">🐟 {fish.got}/{fish.total}</span></div>
       </div>
       <div className="g3-hud-r">
         <button type="button" className="g3-ic" onClick={()=>{ if(inAwards) api.current?.goHall(); else api.current?.goAwards(); setHint(false); }} aria-label={inAwards?"Balik ke aula":"Ke ruang penghargaan"}>{inAwards?"↩":"🏆"}</button>
         <button type="button" className="g3-ic" onClick={()=>setChatOpen(o=>!o)} aria-label="Chat">💬{unread>0&&<em>{unread>9?"9+":unread}</em>}</button>
         <button type="button" className="g3-ic" onClick={()=>setMapOpen(true)} aria-label="Peta">🗺️</button>
+        <button type="button" className="g3-ic" onClick={()=>setBookOpen(true)} aria-label="Buku cap">📔</button>
+        <button type="button" className={"g3-ic"+(music?" on":"")} onClick={()=>{ g3Audio.get(); setMusic(m=>!m); }} aria-label={music?"Matikan musik":"Nyalain musik"}>{music?"🎶":"🔇"}</button>
         <button type="button" className="g3-ic x" onClick={onClose} aria-label="Keluar">✕</button>
       </div>
     </div>
@@ -803,12 +837,13 @@ function Gallery3D({photos,onOpen,onClose}){
       <button type="button" onClick={()=>setEmoOpen(o=>!o)} aria-label="Emote"><span>😊</span><small>Emote</small></button>
       <button type="button" onClick={snap} aria-label="Foto layar"><span>📸</span><small>Foto</small></button>
       <button type="button" onClick={()=>setJump(j=>!j)} aria-label="Cari foto"><span>🔍</span><small>Cari</small></button>
+      <button type="button" className={tour?"on":""} onClick={startTour} aria-label="Tur otomatis"><span>🚶</span><small>{tour?"Stop":"Tur"}</small></button>
     </div>
     {emoOpen&&<div className="g3-emo">{["👋","❤️","🎉","👏","😂","😭","🔥","🙌"].map(e=><button key={e} type="button" onClick={()=>emote(e)}>{e}</button>)}</div>}
-    {who&&<div className="g3-who"><b>🐧 {who.name}</b><div>{["👋","❤️","🙌"].map(e=><button key={e} type="button" onClick={()=>{ emote(e); if(e==="🙌") api.current?.emoteOther?.(who.id,"🙌"); setWho(null); }}>{e}</button>)}<button type="button" className="go" onClick={()=>{ const p=api.current?.mapData().others.find(o=>o.name===who.name); if(p) api.current.walkTo(p.x,p.d-1.1); setWho(null); }}>Datengin</button></div><button type="button" className="x" onClick={()=>setWho(null)}>✕</button></div>}
+    {who&&<div className="g3-who"><b>🐧 {who.name}</b><div>{["👋","❤️","🙌"].map(e=><button key={e} type="button" onClick={()=>{ emote(e); if(e==="🙌") api.current?.emoteOther?.(who.id,"🙌"); setWho(null); }}>{e}</button>)}</div><button type="button" className="x" onClick={()=>setWho(null)}>✕</button></div>}
     {award>=0&&awardsData.awards[award]&&<div className="g3-award"><small>🏆 {awardsData.awards[award].title}</small><b>{awardsData.awards[award].winner||"—"}</b>{awardsData.awards[award].note&&<i>{awardsData.awards[award].note}</i>}</div>}
     {mapOpen&&md&&(()=>{ const T=md.depth+md.AD, W=md.W, X=x=>x+W/2, Y=d=>T-d; const people=[{name:(myName||nameRef.current)+" (kamu)",x:md.me.x,d:md.me.d,me:true},...md.others];
-      const where=p=>p.d>md.depth?"Ruang Penghargaan":"Aula";
+      const where=p=>p.d>md.depth?"Ruang Penghargaan":(md.rooms.find(r=>p.d<r.d2)?.name||"Galeri");
       return <div className="g3-bigmap" onClick={()=>setMapOpen(false)}>
         <div className="g3-bigmap-card" onClick={e=>e.stopPropagation()}>
           <div className="g3-bigmap-head"><b>Peta Galeri</b><span>{people.length} orang di sini</span><button type="button" onClick={()=>setMapOpen(false)}>Tutup</button></div>
@@ -817,9 +852,11 @@ function Gallery3D({photos,onOpen,onClose}){
             <text x={W/2} y={md.AD/2} textAnchor="middle" fontSize="1.3" fill="#f3d38f">Ruang Penghargaan</text>
             {md.awards.map((a,i)=><circle key={"a"+i} cx={X(a.x)} cy={Y(a.d)} r=".35" fill="#f3d38f"/>)}
             <rect x={0} y={md.AD} width={W} height={md.depth} rx=".6" fill="#23264a" stroke="#ffffff33" strokeWidth=".2"/>
+            {md.rooms.map((r,i)=><g key={"r"+i}><rect x={0} y={Y(r.d2)} width={W} height={r.d2-r.d1} fill={r.color} opacity=".38"/><text x={1} y={Y(r.d2)+1.6} fontSize="1.25" fill="#fff" opacity=".85" fontWeight="700">{r.name}</text></g>)}
             <rect x={X(-md.door)} y={md.AD-.3} width={md.door*2} height=".6" fill="#d8b46a"/>
-            {md.parts.map((p,i)=><rect key={"p"+i} x={X(p.x-p.len/2)} y={Y(p.d)-.2} width={p.len} height=".4" fill="#8c90c8"/>)}
+            {md.walls.map((w,i)=><rect key={"w"+i} x={X(w.x1)} y={Y(w.d2)} width={Math.max(.3,w.x2-w.x1)} height={Math.max(.3,w.d2-w.d1)} fill={w.cross?"#f3ede3":"#c9cbef"}/>)}
             <rect x={X(md.lounge.x1)} y={Y(md.lounge.d2)} width={md.lounge.x2-md.lounge.x1} height={md.lounge.d2-md.lounge.d1} rx=".5" fill="#d8b46a55"/>
+            {md.marks.map((m,i)=><text key={"m"+i} x={X(m.x)} y={Y(m.d)+.6} textAnchor="middle" fontSize="1.8">{m.i}</text>)}
             {md.photos.map((p,i)=><rect key={"f"+i} x={X(p.x)-.2} y={Y(p.d)-.2} width=".4" height=".4" fill="#fff6d6"/>)}
             <text x={W/2} y={T+.2} textAnchor="middle" fontSize="1.1" fill="#cfd2f5">pintu masuk</text>
             {people.map((p,i)=><g key={"u"+i}><circle cx={X(p.x)} cy={Y(p.d)} r={p.me?.75:.6} fill={p.me?"#ff8fb1":"#7fe0ff"} stroke="#fff" strokeWidth=".15"/><text x={X(p.x)} y={Y(p.d)-1} textAnchor="middle" fontSize="1.05" fill="#fff" fontWeight="700">{p.name}</text></g>)}
@@ -827,8 +864,27 @@ function Gallery3D({photos,onOpen,onClose}){
           <ul className="g3-people">{people.map((p,i)=><li key={i} className={p.me?"me":""}><span/>{p.name}<em>{where(p)}</em></li>)}</ul>
         </div>
       </div>; })()}
-    <div className="g3-acts">{near>=0&&<button type="button" className="mus-look" onClick={()=>onOpen(near)}>Lihat foto No. {String(near+1).padStart(3,"0")}</button>}</div>
-    {hint&&ready&&<div className="mus-hint">analog buat jalan · geser buat muter · ketuk lantai buat jalan ke situ</div>}
+    <div className="g3-acts">
+      {near>=0&&<button type="button" className="mus-look" onClick={()=>onOpen(near)}>Lihat foto No. {String(near+1).padStart(3,"0")}</button>}
+      {spot==="fountain"&&!wishOpen&&<button type="button" className="mus-look alt" onClick={()=>setWishOpen(true)}>🪙 Lempar koin</button>}
+      {spot==="pond"&&<button type="button" className="mus-look alt" onClick={()=>{ doPlay("feed"); say("Ikan koinya dateng 🐟"); }}>🍞 Kasih makan ikan</button>}
+      {spot==="sakura"&&<button type="button" className="mus-look alt" onClick={()=>doPlay("sakura")}>🌸 Goyang pohon</button>}
+      {spot==="lantern"&&<button type="button" className="mus-look alt" onClick={()=>doPlay("lantern")}>🏮 Terbangin lampion</button>}
+      {spot==="piano"&&!piano&&<button type="button" className="mus-look alt" onClick={()=>{ g3Audio.get(); setPiano(true); }}>🎹 Main piano</button>}
+      {nearOther&&!who&&<button type="button" className="mus-look alt" onClick={()=>setWho(nearOther)}>👋 Sapa {nearOther.name}</button>}
+    </div>
+    {wishOpen&&<form className="g3-wish" onSubmit={throwCoin}><b>🪙 Lempar koin ke air mancur</b><small>Tulis harapanmu (opsional, nggak disimpan)</small><input value={wish} onChange={e=>setWish(e.target.value)} maxLength={80} placeholder="semoga…" autoFocus/><div><button type="submit">Lempar</button><button type="button" className="ghost" onClick={()=>setWishOpen(false)}>Batal</button></div></form>}
+    {bookOpen&&<div className="g3-bigmap" onClick={()=>setBookOpen(false)}><div className="g3-book" onClick={e=>e.stopPropagation()}>
+      <div className="g3-bigmap-head"><b>Buku Cap</b><span>{Object.keys(stamps).length} dari {STAMPS.length} ruangan</span><button type="button" onClick={()=>setBookOpen(false)}>Tutup</button></div>
+      <div className="g3-stamps">{STAMPS.map(([nm,em],i)=>{ const got=stamps[nm]; return <div key={nm} className={"g3-stamp"+(got?" got":"")} style={{"--r":`${((i*37)%13)-6}deg`}}><span>{got?em:"?"}</span><b>{got||nm!=="Ruang Rahasia"?nm:"???"}</b><small>{got?new Date(got).toLocaleDateString("id-ID",{day:"numeric",month:"short"}):"belum"}</small></div>; })}</div>
+    </div></div>}
+    {tour&&<div className="g3-tour"><span>🚶 Tur otomatis · foto {tour.i+1} dari {Math.min(n,cap)}</span><button type="button" onClick={()=>setTour(null)}>Berhenti</button></div>}
+    {fade&&<div className="g3-fade"/>}
+    {piano&&<div className="g3-piano"><div className="g3-piano-head"><b>🎹 Piano galeri</b><small>yang lagi di galeri ikut denger</small><button type="button" onClick={()=>setPiano(false)}>✕</button></div>
+      <div className="g3-keys">{PIANO_KEYS.filter(k=>!k[2]).map(([nm,i],w)=><button key={i} type="button" className={"wk"+(lit===i?" lit":"")} onPointerDown={e=>{ e.preventDefault(); playKey(i); }}><small>{w<8?w+1:""}</small></button>)}
+        {PIANO_KEYS.filter(k=>k[2]).map(([nm,i])=>{ const pos=[0,1,3,4,5][[1,3,6,8,10].indexOf(i)]; return <button key={i} type="button" className={"bk"+(lit===i?" lit":"")} style={{left:`calc(${(pos+1)*100/8}% - 4.2%)`}} onPointerDown={e=>{ e.preventDefault(); playKey(i); }}/>; })}</div>
+    </div>}
+    {hint&&ready&&<div className="mus-hint">analog buat jalan · geser buat muter · cari 9 ikan emas yang disembunyiin 🐟</div>}
   </div>,document.body);
 }
 
