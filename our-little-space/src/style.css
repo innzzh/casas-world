@@ -2798,3 +2798,21 @@ body.mus-open .party,body.mus-open .parade,body.mus-open .egg-fab,body.mus-open 
 .g3-people li.me span{background:#ff8fb1}
 .g3-people li em{margin-left:auto;font:600 12px Manrope,sans-serif;font-style:normal;color:#b9bce0}
 @media (max-width:700px){.g3-award{bottom:160px}}
+/* HUD galeri versi rapi */
+.g3-hud{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:flex-start;gap:10px;padding:12px 14px 22px;background:linear-gradient(180deg,#14162ef2 0%,#14162ebb 65%,transparent);pointer-events:none}
+.g3-hud>*{pointer-events:auto}
+.g3-hud-l{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;color:#fff}
+.g3-hud-l small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:800 10.5px Manrope,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#b9bce0}
+.g3-hud-l b{font:600 20px 'Cormorant Garamond',serif;white-space:nowrap}
+.g3-hud-l .g3-me{margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g3-hud-r{display:flex;gap:6px;flex-shrink:0}
+.g3-ic{width:40px;height:40px;display:grid;place-items:center;border:1px solid #ffffff33;border-radius:50%;background:#ffffff18;color:#fff;font:600 17px Manrope,sans-serif;cursor:pointer;backdrop-filter:none}
+.g3-ic.x{font-size:15px}
+.g3-map{top:auto!important;bottom:200px;right:14px!important;opacity:.9}
+.g3-jump{top:70px!important}
+.g3-emotes{position:absolute;right:14px;bottom:110px;z-index:6;display:flex;flex-direction:column;gap:8px}
+.g3-emotes button{width:42px;height:42px;border:1px solid #ffffff33;border-radius:50%;background:#14162ecc;font-size:20px;cursor:pointer;box-shadow:0 6px 14px #0005}
+.g3-emotes button:active{transform:scale(.88)}
+.g3-acts{bottom:40px!important;right:70px!important}
+@media (max-width:700px){.g3-map{bottom:330px;width:64px!important;height:auto!important}.g3-emotes{bottom:120px;right:12px}.g3-acts{right:66px!important;bottom:36px!important}.g3-hud-l b{font-size:18px}}
+@media (min-width:701px){.g3-map{top:68px!important;bottom:auto!important}}
