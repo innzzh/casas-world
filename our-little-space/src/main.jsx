@@ -554,7 +554,7 @@ const MEM_DOODLES=["♡","✿","☆","~","♪",""];
 const MUS_ROOMS=[["Ruang Pertama","tempat semuanya dimulai","#f3e9dc"],["Ruang Ketawa","yang bikin sakit perut","#e3ecf7"],["Ruang Begadang","jam 3 pagi masih online","#e9e4f5"],["Ruang Mabar","menang kalah tetap bareng","#e4f1ea"],["Ruang Random","nggak tahu kenapa ini ada","#f6e6ea"],["Ruang Hangat","yang bikin betah","#f5efd9"]];
 const MUS_PER=8, MUS_GAP=520, MUS_W=900, MUS_TILE=400, MUS_D=430;
 const PG_DIRS=["front","back","right","left"];
-const pgSrc=(d,i)=>`./galeri/pg_${d}_${i}.webp`;
+const pgSrc=(d,i)=>`./galeri/pg_${d}_${i}.png`;
 function MuseumCss({photos,onOpen,onClose,note}){
   const small=typeof window!=="undefined"&&window.innerWidth<700;
   const MW=small?560:MUS_W, P=small?700:900; const n=photos.length; const rooms=Math.max(1,Math.ceil(n/MUS_PER));
@@ -725,7 +725,7 @@ function Gallery3D({photos,onOpen,onClose}){
   return createPortal(<div className="mus g3" data-lenis-prevent>
     <div className="g3-canvas" ref={box} onPointerDown={pDown} onPointerMove={pMove} onPointerUp={pUp} onPointerCancel={e=>{ touches.current.delete(e.pointerId); down.current=null; }} onWheel={wheel}/>
     {flash&&<div className="g3-flash"/>}
-    {!ready&&<div className="g3-veil"><img src="./galeri/pg_front_0.webp" alt=""/><b>Galeri Kenangan</b><div className="g3-bar"><i/></div><small>{tip}</small></div>}
+    {!ready&&<div className="g3-veil"><img src="./galeri/pg_front_0.png" alt=""/><b>Galeri Kenangan</b><div className="g3-bar"><i/></div><small>{tip}</small></div>}
     <div className="g3-hud">
       <div className="g3-hud-l">
         <small>{zone||"Galeri Kenangan"}</small>

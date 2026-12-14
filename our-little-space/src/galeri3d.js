@@ -404,7 +404,7 @@ export async function mountGallery(container, opts) {
   scene.add(glow);
 
   // pinguin (sprite 4 arah)
-  const ptex = {}; DIRS.forEach(d => { ptex[d] = [0, 1, 2, 3].map(i => { const t = texLoader.load(`${base}galeri/pg_${d}_${i}.webp`); t.colorSpace = THREE.SRGBColorSpace; return t; }); });
+  const ptex = {}; DIRS.forEach(d => { ptex[d] = [0, 1, 2, 3].map(i => { const t = texLoader.load(`${base}galeri/pg_${d}_${i}.png`); t.colorSpace = THREE.SRGBColorSpace; return t; }); });
   const pmat = new THREE.SpriteMaterial({ map: ptex.back[0], transparent: true, alphaTest: .025, depthWrite: false });
   const peng = new THREE.Sprite(pmat); peng.scale.set(.9, 1.08, 1); peng.center.set(.5, 0); peng.renderOrder = 10; scene.add(peng);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.32, 24), new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: .25, depthWrite: false }));
