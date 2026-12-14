@@ -1,5 +1,6 @@
 import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Analytics } from "@vercel/analytics/react";
 import { flushSync, createPortal } from "react-dom";
 import { createClient } from "@supabase/supabase-js";
 import { gsap } from "gsap";
@@ -2374,4 +2375,4 @@ function PageTitle({eyebrow,title,subtitle}){return <div className="page-title">
 function SearchBar({value,onChange,placeholder}){return <div className="searchbar"><Search size={16}/><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></div>;}
 function Empty({text}){return <div className="empty-state"><Sparkles size={22}/><p>{text}</p></div>;}
 
-createRoot(document.getElementById("root")).render(<MotionConfig reducedMotion="user"><App/></MotionConfig>);
+createRoot(document.getElementById("root")).render(<MotionConfig reducedMotion="user"><App/>{!DEMO&&<Analytics/>}</MotionConfig>);
