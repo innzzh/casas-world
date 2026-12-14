@@ -22,7 +22,7 @@ const LOUNGE = { x1: -4.8, x2: 4.8, d1: 87.6, d2: 98.4 };
 // balkon lantai 2 di kiri-kanan lobi (|x| antara xi..22), tangga di sebelahnya
 const BAL = { y: 3, xi: 18.4, d1: .6, d2: 11.4, sb: 11.4, s1: 4.9, s2: 7.5 }; // tangga turun dari pinggir balkon ke tengah lobi
 // ruang rahasia di balik lemari buku (dinding kiri ruang Lavender)
-const SR = { x1: -38, x2: -22, d1: 86, d2: 102, door: 94, dw: 1.1 };
+const SR = { x1: -46, x2: -22, d1: 83, d2: 105, door: 94, dw: 1.1 };
 function groundAt(x, d) {
   const ax = Math.abs(x);
   if (d < 11.9) {
@@ -203,7 +203,8 @@ function makePenguin() {
   add(head, G.sph, Mt.dark, [0, 0, 0], [.3, .27, .28]);
   [-1, 1].forEach(s => add(head, G.sph, Mt.white, [s * .085, -.035, .19], [.14, .16, .1]));
   add(head, G.sph, Mt.white, [0, -.1, .18], [.19, .11, .1]);
-  [-1, 1].forEach(s => { add(head, G.sph, Mt.black, [s * .09, -.035, .283], [.036, .044, .03]); add(head, G.sph, Mt.shine, [s * .09 + .013, -.016, .31], [.012, .012, .008]);
+  const eyes = [];
+  [-1, 1].forEach(s => { eyes.push(add(head, G.sph, Mt.black, [s * .09, -.035, .283], [.036, .044, .03]), add(head, G.sph, Mt.shine, [s * .09 + .013, -.016, .31], [.012, .012, .008]));
     const ck = add(head, G.disc, Mt.pink, [s * .16, -.09, .272], [.04, .028, 1], [0, s * .55, 0]); ck.castShadow = false; });
   add(head, G.beak, Mt.orange, [0, -.072, .32], [1.1, 1, 1.1], [Math.PI / 2, 0, 0]);
   // kupluk + kacamata
@@ -218,7 +219,9 @@ function makePenguin() {
   // aura emas (hadiah jackpot)
   const aura = new THREE.Group(); aura.visible = false; root.add(aura);
   for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(.045), Mt.gold); m.userData.a = i / 10 * Math.PI * 2; m.userData.h = .2 + (i % 3) * .35; aura.add(m); }
-  return { root, body, head, flipL, flipR, footL, footR, tail, crown, aura, face: 0, ph: 0 };
+  // mata merem (buat yang tidur)
+  const sleep = () => { eyes.forEach(e => e.visible = false); [-1, 1].forEach(s => add(head, new THREE.TorusGeometry(.032, .009, 6, 12, Math.PI), Mt.black, [s * .09, -.03, .292], null, [0, 0, Math.PI])); };
+  return { root, body, head, flipL, flipR, footL, footR, tail, crown, aura, sleep, face: 0, ph: 0 };
 }
 // gerakan pinguin: jalan goyang, sirip ngepak, lompat, joget, duduk
 function animPenguin(p, o, dt, t) {
@@ -588,16 +591,16 @@ export async function mountGallery(container, opts) {
   const SECRET_G = new THREE.Group(); SECRET_G.visible = false; scene.add(SECRET_G);
   {
     const add = o => { SECRET_G.add(o); return o; };
-    const SH = 4.2, cx = (SR.x1 + SR.x2) / 2, cd = (SR.d1 + SR.d2) / 2, sw = SR.x2 - SR.x1, sl = SR.d2 - SR.d1;
+    const SH = 5, cx = (SR.x1 + SR.x2) / 2, cd = (SR.d1 + SR.d2) / 2, sw = SR.x2 - SR.x1, sl = SR.d2 - SR.d1;
     const fT = parquetTexture(); fT.repeat.set(4, 4);
     const fl = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, sl), new THREE.MeshStandardMaterial({ map: fT, roughness: .5, color: "#e8c9a6" }))); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0, -cd);
-    const wm = new THREE.MeshStandardMaterial({ color: "#5b3a5e", roughness: .9 });
-    const ceil = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, sl), new THREE.MeshStandardMaterial({ color: "#2b1d33", roughness: .9 }))); ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, SH, -cd);
+    const wm = new THREE.MeshStandardMaterial({ color: "#f6e3ec", roughness: .9 });
+    const ceil = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, sl), new THREE.MeshStandardMaterial({ color: "#fff6ee", roughness: .9, emissive: "#5a4a45", emissiveIntensity: .5 }))); ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, SH, -cd);
     const back = add(new THREE.Mesh(new THREE.PlaneGeometry(sl, SH), wm)); back.position.set(SR.x1, SH / 2, -cd); back.rotation.y = Math.PI / 2;
     [[SR.d1, Math.PI], [SR.d2, 0]].forEach(([d, ry]) => { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, SH), wm)); w.position.set(cx, SH / 2, -d); w.rotation.y = ry; });
     [[SR.d1, SR.door - SR.dw], [SR.door + SR.dw, SR.d2]].forEach(([a, b]) => { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(b - a, SH), wm)); w.position.set(SR.x2 - .01, SH / 2, -(a + b) / 2); w.rotation.y = -Math.PI / 2; });
     { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(SR.dw * 2, SH - 2.6), wm)); w.position.set(SR.x2 - .01, 2.6 + (SH - 2.6) / 2, -SR.door); w.rotation.y = -Math.PI / 2; }
-    const sign = add(new THREE.Mesh(new THREE.PlaneGeometry(5, 1.07), new THREE.MeshBasicMaterial({ map: cvTex(1024, 220, g => { g.shadowColor = "#ffb3e6"; g.shadowBlur = 30; g.fillStyle = "#ffe3f6"; g.font = "italic 600 96px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Hai, penjelajah ✦", 512, 100); g.shadowBlur = 0; g.fillStyle = "#e9cfff"; g.font = "600 40px Manrope, sans-serif"; g.fillText("kamu udah nemu semua ikan emas", 512, 182); }), transparent: true })));
+    const sign = add(new THREE.Mesh(new THREE.PlaneGeometry(5, 1.07), new THREE.MeshBasicMaterial({ map: cvTex(1024, 220, g => { g.shadowColor = "#ffffff"; g.shadowBlur = 20; g.fillStyle = "#b23a76"; g.font = "italic 600 96px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Hai, penjelajah ✦", 512, 100); g.shadowBlur = 0; g.fillStyle = "#7a4a8a"; g.font = "600 40px Manrope, sans-serif"; g.fillText("kamu udah nemu semua ikan emas", 512, 182); }), transparent: true })));
     sign.position.set(SR.x1 + .02, 3.1, -cd); sign.rotation.y = Math.PI / 2;
     // lampu kerlip
     const fairy = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.045, 8, 6), new THREE.MeshBasicMaterial({ color: "#fff" }), 200)); let fi = 0;
@@ -605,9 +608,20 @@ export async function mountGallery(container, opts) {
     for (let k = 0; k < 60; k++) { const d = SR.d1 + .3 + k * (sl - .6) / 59; M.makeTranslation(SR.x1 + .05, SH - .4 - Math.abs(Math.sin(k * .5)) * .3, -d); fairy.setMatrixAt(fi, M); fairy.setColorAt(fi++, C.set(cols[k % 4])); }
     [SR.d1 + .05, SR.d2 - .05].forEach(d => { for (let k = 0; k < 60; k++) { const x = SR.x1 + .3 + k * (sw - .6) / 59; M.makeTranslation(x, SH - .4 - Math.abs(Math.sin(k * .5)) * .3, -d); fairy.setMatrixAt(fi, M); fairy.setColorAt(fi++, C.set(cols[(k + 1) % 4])); } });
     fairy.count = fi;
-    { const pl = new THREE.PointLight("#ffc9a0", 9, 17, 1.2); pl.position.set(cx, SH - .5, -cd); scene.add(pl); }
+    { const pl = new THREE.PointLight("#fff0dc", 16, 28, 1.1); pl.position.set(cx, SH - .6, -cd); scene.add(pl); }
+    // lis dinding bawah warna pink biar nggak polos
+    { const wz = new THREE.MeshStandardMaterial({ color: "#e7b8cf", roughness: .85 });
+      const wsc = (w, x, d, ry) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, 1.1), wz)); m.position.set(x, .55, -d); m.rotation.y = ry; };
+      wsc(sl, SR.x1 + .01, cd, Math.PI / 2); wsc(sw, cx, SR.d1 + .01, 0); wsc(sw, cx, SR.d2 - .01, Math.PI);
+      [[SR.d1, SR.door - SR.dw], [SR.door + SR.dw, SR.d2]].forEach(([a2, b2]) => wsc(b2 - a2, SR.x2 - .02, (a2 + b2) / 2, -Math.PI / 2));
+      const lamps = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(.5, .5, .05, 24), new THREE.MeshBasicMaterial({ color: "#fff3dd" }), 9)); let li2 = 0;
+      [-1, 0, 1].forEach(i => [-1, 0, 1].forEach(j => { M.makeTranslation(cx + i * 7, SH - .03, -(cd + j * 6.5)); lamps.setMatrixAt(li2++, M); })); }
+    // ---- isi ruangan: ditulis di koordinat lama lalu disebar ke ruangan yang lebih luas ----
+    const S0 = { x1: -38, x2: -22, d1: 86, d2: 102 }; const SRN = SR;
+    const T = (x, d) => [-22 + (x + 22) * 1.5, 94 + (d - 94) * 1.375];
+    const childStart = SECRET_G.children.length, blockStart = DECOR_BLOCKS.length;
     // karpet
-    [["#c76a9b", cx + 2, cd, 3], ["#6a8fc7", -34.5, 98.5, 2.2], ["#8fc76a", -26, 99.6, 2.4]].forEach(([c, x, d, r]) => { const rug = add(new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }))); rug.rotation.x = -Math.PI / 2; rug.position.set(x, .01, -d); });
+    [["#c76a9b", -28, 94, 3], ["#6a8fc7", -34.5, 98.5, 2.2], ["#8fc76a", -26, 99.6, 2.4]].forEach(([c, x, d, r]) => { const rug = add(new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }))); rug.rotation.x = -Math.PI / 2; rug.position.set(x, .01, -d); });
     const block = (x1, x2, d1, d2) => DECOR_BLOCKS.push([x1, x2, d1, d2]);
     // ---- furnitur ----
     const wood = new THREE.MeshStandardMaterial({ color: "#7a4a2a", roughness: .7 }), dark = new THREE.MeshStandardMaterial({ color: "#1d1d26", roughness: .4 });
@@ -623,15 +637,15 @@ export async function mountGallery(container, opts) {
       [[40, 220, 120, "#5bbf5b"], [200, 180, 90, "#f2c14e"], [330, 140, 110, "#e8625c"], [440, 100, 70, "#8a6bd6"]].forEach(([x, y, ww, c]) => { g.fillStyle = c; g.fillRect(x, y, ww, 22); g.fillStyle = "#0003"; g.fillRect(x, y + 18, ww, 4); });
       const av = (x, y, c) => { g.fillStyle = "#f5d36b"; g.fillRect(x + 6, y - 46, 22, 20); g.fillStyle = c; g.fillRect(x, y - 26, 34, 24); g.fillStyle = "#3b4a8c"; g.fillRect(x + 2, y - 2, 12, 2); g.fillRect(x + 20, y - 2, 12, 2); g.fillStyle = "#222"; g.fillRect(x + 11, y - 40, 3, 3); g.fillRect(x + 20, y - 40, 3, 3); };
       av(70, 220, "#2f8fd8"); av(225, 180, "#e84a7f"); av(350, 140, "#4caf50"); g.fillStyle = "#fff"; g.font = "800 22px Manrope, sans-serif"; g.fillText("LEVEL 12", 18, 32); g.fillText("⭐ 340", w - 110, 32); });
-    box(.1, 1.1, 1.9, dark, SR.x1 + .06, 1.5, 99.5);
-    const scr = add(new THREE.Mesh(new THREE.PlaneGeometry(1.78, 1.0), new THREE.MeshBasicMaterial({ map: tvT }))); scr.position.set(SR.x1 + .115, 1.5, -99.5); scr.rotation.y = Math.PI / 2;
-    box(.5, .5, 2.2, wood, SR.x1 + .3, .25, 99.5); block(SR.x1, SR.x1 + .6, 98.3, 100.7);
+    box(.1, 1.1, 1.9, dark, S0.x1 + .06, 1.5, 99.5);
+    const scr = add(new THREE.Mesh(new THREE.PlaneGeometry(1.78, 1.0), new THREE.MeshBasicMaterial({ map: tvT }))); scr.position.set(S0.x1 + .115, 1.5, -99.5); scr.rotation.y = Math.PI / 2;
+    box(.5, .5, 2.2, wood, S0.x1 + .3, .25, 99.5); block(S0.x1, S0.x1 + .6, 98.3, 100.7);
     // pojok baca AU: rak buku + sofa + bantal
     const shelfM = new THREE.MeshStandardMaterial({ color: "#5a3a26", roughness: .7 });
     const books2 = add(new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .8 }), 260)); let b2 = 0;
     const bookCols = ["#c0392b", "#2f6f9f", "#e0b04a", "#4c8a5a", "#8a4fa0", "#d97b52", "#f2e6d0"];
-    [[-28.6], [-25.4]].forEach(([x0]) => { box(2.8, 2.6, .4, shelfM, x0, 1.3, SR.d2 - .22); block(x0 - 1.4, x0 + 1.4, SR.d2 - .45, SR.d2);
-      [.3, .9, 1.5, 2.1].forEach(y => { let x = x0 - 1.3; while (x < x0 + 1.25 && b2 < 260) { const w = .06 + Math.random() * .06, h2 = .38 + Math.random() * .14; Q.identity(); P.set(x + w / 2, y + h2 / 2, -(SR.d2 - .3)); SC.set(w, h2, .28); M.compose(P, Q, SC); books2.setMatrixAt(b2, M); books2.setColorAt(b2++, C.set(bookCols[b2 % 7])); x += w + .01; } }); });
+    [[-28.6], [-25.4]].forEach(([x0]) => { box(2.8, 2.6, .4, shelfM, x0, 1.3, S0.d2 - .22); block(x0 - 1.4, x0 + 1.4, S0.d2 - .45, S0.d2);
+      [.3, .9, 1.5, 2.1].forEach(y => { let x = x0 - 1.3; while (x < x0 + 1.25 && b2 < 260) { const w = .06 + Math.random() * .06, h2 = .38 + Math.random() * .14; Q.identity(); P.set(x + w / 2, y + h2 / 2, -(S0.d2 - .3)); SC.set(w, h2, .28); M.compose(P, Q, SC); books2.setMatrixAt(b2, M); books2.setColorAt(b2++, C.set(bookCols[b2 % 7])); x += w + .01; } }); });
     books2.count = b2;
     sofa(-27, 98.8, Math.PI, "#b46a8f"); block(-28.1, -25.9, 98.35, 99.25);
     bean(-24, 100.2, "#ffd27a"); bean(-29.8, 100.6, "#a8d8ff");
@@ -660,12 +674,12 @@ export async function mountGallery(container, opts) {
     { box(.6, .9, .6, new THREE.MeshStandardMaterial({ color: "#f3f1ec", roughness: .3, metalness: .2 }), -22.7, .45, 100.3); box(.04, .3, .04, dark, -22.42, .65, 100.0); block(-23.0, -22.3, 100.0, 100.6); }
     [[-37.4, 101.4], [-22.6, 86.6], [-37.4, 86.6], [-22.6, 101.6]].forEach(([x, d]) => { const pole = add(new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, 1.7, 8), dark)); pole.position.set(x + (x < -30 ? .45 : -.45), .85, -d); const shd = add(new THREE.Mesh(new THREE.ConeGeometry(.26, .32, 16, 1, true), new THREE.MeshStandardMaterial({ color: "#ffe3b0", emissive: "#ffcf80", emissiveIntensity: .7, side: THREE.DoubleSide }))); shd.position.set(x + (x < -30 ? .45 : -.45), 1.8, -d); });
     const poster = (x, d, ry, draw) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.25), new THREE.MeshBasicMaterial({ map: cvTex(256, 356, draw) }))); m.position.set(x, 2.3, -d); m.rotation.y = ry; };
-    poster(-35.5, SR.d1 + .02, 0, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#ff8fb1"); gr.addColorStop(1, "#8a6bd6"); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = "#fff"; g.font = "800 44px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("CASA", w / 2, 150); g.font = "700 26px Manrope, sans-serif"; g.fillText("est. 14.02.2026", w / 2, 195); g.font = "80px serif"; g.fillText("🐧", w / 2, 300); });
-    poster(-33.9, SR.d1 + .02, 0, (g, w, h) => { g.fillStyle = "#23264a"; g.fillRect(0, 0, w, h); g.fillStyle = "#ffd27a"; g.font = "800 34px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("MABAR", w / 2, 120); g.fillText("MALAM INI", w / 2, 160); g.font = "90px serif"; g.fillText("🎮", w / 2, 280); });
-    poster(-32.3, SR.d1 + .02, 0, (g, w, h) => { g.fillStyle = "#7fc8ff"; g.fillRect(0, 0, w, h); g.fillStyle = "#fff"; g.font = "90px serif"; g.textAlign = "center"; g.fillText("⭐", w / 2, 150); g.font = "800 30px Manrope, sans-serif"; g.fillText("oshi corner", w / 2, 250); });
-    { const line = add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 6, 4), dark)); line.rotation.z = Math.PI / 2; line.position.set(-27, 3.15, -(SR.d2 - .05));
-      const pol = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(.32, .38), new THREE.MeshBasicMaterial({ color: "#fff" }), 14)); for (let i = 0; i < 14; i++) { Q.setFromEuler(new THREE.Euler(0, Math.PI, (i % 2 ? .12 : -.1))); P.set(-29.8 + i * .43, 2.92, -(SR.d2 - .06)); M.compose(P, Q, S1); pol.setMatrixAt(i, M); pol.setColorAt(i, C.set(["#ffe3f6", "#e3f2ff", "#fff6d6", "#e8ffe3"][i % 4])); } }
-    { const clk = add(new THREE.Mesh(new THREE.CircleGeometry(.32, 32), new THREE.MeshBasicMaterial({ map: cvTex(128, 128, (g, w) => { g.fillStyle = "#fff"; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = "#23264a"; g.lineWidth = 6; g.stroke(); g.beginPath(); g.moveTo(64, 64); g.lineTo(64, 24); g.moveTo(64, 64); g.lineTo(94, 72); g.stroke(); }) }))); clk.position.set(SR.x1 + .03, 2.1, -89.5); clk.rotation.y = Math.PI / 2; }
+    poster(-35.5, S0.d1 + .02, 0, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#ff8fb1"); gr.addColorStop(1, "#8a6bd6"); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = "#fff"; g.font = "800 44px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("CASA", w / 2, 150); g.font = "700 26px Manrope, sans-serif"; g.fillText("est. 14.02.2026", w / 2, 195); g.font = "80px serif"; g.fillText("🐧", w / 2, 300); });
+    poster(-33.9, S0.d1 + .02, 0, (g, w, h) => { g.fillStyle = "#23264a"; g.fillRect(0, 0, w, h); g.fillStyle = "#ffd27a"; g.font = "800 34px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("MABAR", w / 2, 120); g.fillText("MALAM INI", w / 2, 160); g.font = "90px serif"; g.fillText("🎮", w / 2, 280); });
+    poster(-32.3, S0.d1 + .02, 0, (g, w, h) => { g.fillStyle = "#7fc8ff"; g.fillRect(0, 0, w, h); g.fillStyle = "#fff"; g.font = "90px serif"; g.textAlign = "center"; g.fillText("⭐", w / 2, 150); g.font = "800 30px Manrope, sans-serif"; g.fillText("oshi corner", w / 2, 250); });
+    { const line = add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 6, 4), dark)); line.rotation.z = Math.PI / 2; line.position.set(-27, 3.15, -(S0.d2 - .05));
+      const pol = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(.32, .38), new THREE.MeshBasicMaterial({ color: "#fff" }), 14)); for (let i = 0; i < 14; i++) { Q.setFromEuler(new THREE.Euler(0, Math.PI, (i % 2 ? .12 : -.1))); P.set(-29.8 + i * .43, 2.92, -(S0.d2 - .06)); M.compose(P, Q, S1); pol.setMatrixAt(i, M); pol.setColorAt(i, C.set(["#ffe3f6", "#e3f2ff", "#fff6d6", "#e8ffe3"][i % 4])); } }
+    { const clk = add(new THREE.Mesh(new THREE.CircleGeometry(.32, 32), new THREE.MeshBasicMaterial({ map: cvTex(128, 128, (g, w) => { g.fillStyle = "#fff"; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = "#23264a"; g.lineWidth = 6; g.stroke(); g.beginPath(); g.moveTo(64, 64); g.lineTo(64, 24); g.moveTo(64, 64); g.lineTo(94, 72); g.stroke(); }) }))); clk.position.set(S0.x1 + .03, 2.1, -89.5); clk.rotation.y = Math.PI / 2; }
     { const gt = new THREE.Group(); gt.position.set(-22.7, 0, -86.9); gt.rotation.set(0, -.6, .25); add(gt); const bodyG = new THREE.Mesh(new THREE.SphereGeometry(.22, 16, 10), new THREE.MeshStandardMaterial({ color: "#c47a3a", roughness: .4 })); bodyG.scale.set(1, 1.25, .35); bodyG.position.y = .32; gt.add(bodyG); const neck = new THREE.Mesh(new THREE.BoxGeometry(.06, .6, .03), dark); neck.position.y = .82; gt.add(neck); }
     // karaoke: panggung kecil + mic + speaker
     const stage = add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, .18, 32), new THREE.MeshStandardMaterial({ color: "#3a2f45", roughness: .5 }))); stage.position.set(-24.6, .09, -88);
@@ -736,9 +750,10 @@ export async function mountGallery(container, opts) {
     const bed = (x, d, ry, col) => { const G = new THREE.Group(); G.position.set(x, 0, -d); G.rotation.y = ry;
       const mat = new THREE.Mesh(new THREE.BoxGeometry(1.0, .24, 1.75), new THREE.MeshStandardMaterial({ color: "#f3efe6", roughness: .9 })); mat.position.set(0, .12, -.1); G.add(mat);
       const pil = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .95 })); pil.scale.set(.36, .09, .2); pil.position.set(0, .3, -.66); G.add(pil);
-      const p = makePenguin(); p.root.rotation.x = -Math.PI / 2; p.root.position.set(0, .54, .25); p.flipL.rotation.z = -.15; p.flipR.rotation.z = .15; p.head.rotation.x = .12; G.add(p.root);
-      const bl = new THREE.Mesh(new THREE.BoxGeometry(.98, .06, .95), new THREE.MeshStandardMaterial({ color: col, roughness: .95 })); bl.position.set(0, .7, .28); G.add(bl);
-      const fold = new THREE.Mesh(new THREE.BoxGeometry(.98, .09, .14), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .95 })); fold.position.set(0, .72, -.2); G.add(fold);
+      const p = makePenguin(); p.sleep(); p.root.rotation.x = -Math.PI / 2; p.root.position.set(0, .54, .25); p.flipL.rotation.z = -.15; p.flipR.rotation.z = .15; p.head.rotation.x = .12; G.add(p.root);
+      const blM = new THREE.MeshStandardMaterial({ color: col, roughness: .95, side: THREE.DoubleSide });
+      const bl = new THREE.Mesh(new THREE.CylinderGeometry(.56, .56, 1.0, 20, 1, true, Math.PI / 2, Math.PI), blM); bl.rotation.x = Math.PI / 2; bl.scale.set(1, 1, .78); bl.position.set(0, .3, .32); G.add(bl);
+      const fold = new THREE.Mesh(new THREE.CylinderGeometry(.58, .58, .12, 20, 1, true, Math.PI / 2, Math.PI), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .95, side: THREE.DoubleSide })); fold.rotation.x = Math.PI / 2; fold.scale.set(1, 1, .8); fold.position.set(0, .31, -.2); G.add(fold);
       scene.add(G); npcRoots.push(G); const c2 = Math.abs(Math.cos(ry)), s2 = Math.abs(Math.sin(ry)); const hx2 = .5 * c2 + .9 * s2, hd2 = .9 * c2 + .5 * s2; block(x - hx2, x + hx2, d - hd2, d + hd2);
       const hx3 = x - Math.sin(ry) * .45, hd3 = d + Math.cos(ry) * .45; icon("💤", hx3, 1.15, hd3, .38); };
     bed(-37.0, 89.3, 0, "#c9b3ff"); bed(-35.5, 89.1, .2, "#a8d8ff");
@@ -769,22 +784,23 @@ export async function mountGallery(container, opts) {
     // ======== biar makin hidup ========
     // bendera segitiga warna-warni di langit-langit
     { const flags = add(new THREE.InstancedMesh(new THREE.CircleGeometry(.16, 3), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 140)); let fi2 = 0; const fc = ["#ff8fb1", "#ffd27a", "#7fc8ff", "#9be38f", "#c9b3ff"];
-      [[SR.d1 + 3, SR.d2 - 3, SR.x1 + 1], [SR.d1 + 3, SR.d2 - 3, SR.x2 - 1]].forEach(() => {});
-      [89, 94, 99].forEach((d, r) => { for (let k = 0; k < 40 && fi2 < 140; k++) { const x = SR.x1 + .3 + k * (sw - .6) / 39, sag = Math.sin(k / 39 * Math.PI) * .45; Q.setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)); P.set(x, SH - .35 - sag, -d); M.compose(P, Q, S1); flags.setMatrixAt(fi2, M); flags.setColorAt(fi2++, C.set(fc[(k + r) % 5])); } });
-      flags.count = fi2; }
+      [[S0.d1 + 3, S0.d2 - 3, S0.x1 + 1], [S0.d1 + 3, S0.d2 - 3, SR.x2 - 1]].forEach(() => {});
+      [87, 94, 101].forEach((d, r) => { for (let k = 0; k < 40 && fi2 < 140; k++) { const x = SRN.x1 + .3 + k * (sw - .6) / 39, sag = Math.sin(k / 39 * Math.PI) * .45; Q.setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)); P.set(x, SH - .35 - sag, -d); M.compose(P, Q, S1); flags.setMatrixAt(fi2, M); flags.setColorAt(fi2++, C.set(fc[(k + r) % 5])); } });
+      flags.count = fi2; flags.userData.keep = 1; }
     // balon-balon yang ngambang
     const BAL_N = 26; const balloons = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.2, 14, 10), new THREE.MeshStandardMaterial({ roughness: .25, metalness: .05 }), BAL_N));
-    const balData = []; for (let i = 0; i < BAL_N; i++) { const x = SR.x1 + .6 + Math.random() * (sw - 1.2), d = SR.d1 + .6 + Math.random() * (sl - 1.2); balData.push([x, d, SH - .45 - Math.random() * .4, Math.random() * 7]); balloons.setColorAt(i, C.set(["#ff5f7e", "#ffd23f", "#4fc3f7", "#81e07a", "#b388ff", "#ff9f43"][i % 6])); }
+    const balData = []; for (let i = 0; i < BAL_N; i++) { const x = SRN.x1 + .6 + Math.random() * (sw - 1.2), d = SRN.d1 + .6 + Math.random() * (sl - 1.2); balData.push([x, d, SH - .45 - Math.random() * .4, Math.random() * 7]); balloons.userData.keep = 1; balloons.setColorAt(i, C.set(["#ff5f7e", "#ffd23f", "#4fc3f7", "#81e07a", "#b388ff", "#ff9f43"][i % 6])); }
     // bola disko di atas panggung + titik-titik cahaya muter di lantai
     const disco = add(new THREE.Mesh(new THREE.IcosahedronGeometry(.32, 2), new THREE.MeshStandardMaterial({ color: "#e8eef5", metalness: 1, roughness: .12, flatShading: true, envMapIntensity: 2.5 }))); disco.position.set(-24.6, SH - .7, -88.6);
     const dcord = add(new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .4, 4), dark)); dcord.position.set(-24.6, SH - .2, -88.6);
+    let DISCO = [-24.6, 88.6], TANK = [-29.5, 86.3];
     const spots = add(new THREE.InstancedMesh(new THREE.CircleGeometry(.16, 14), new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending }), 18));
     for (let i = 0; i < 18; i++) spots.setColorAt(i, C.set(["#ff5f7e", "#4fc3f7", "#ffd23f", "#b388ff", "#81e07a"][i % 5]));
     // akuarium kecil
-    { box(1.5, .8, .5, wood, -29.5, .4, SR.d1 + .3); block(-30.3, -28.7, SR.d1, SR.d1 + .6);
-      const glass = add(new THREE.Mesh(new THREE.BoxGeometry(1.4, .7, .42), new THREE.MeshStandardMaterial({ color: "#9fe0ff", transparent: true, opacity: .35, roughness: .05, metalness: .1, envMapIntensity: 2 }))); glass.position.set(-29.5, 1.16, -(SR.d1 + .3));
-      const sand = add(new THREE.Mesh(new THREE.BoxGeometry(1.36, .06, .38), new THREE.MeshStandardMaterial({ color: "#f1d9a6" }))); sand.position.set(-29.5, .84, -(SR.d1 + .3));
-      [[-29.9, "#5a9d4c"], [-29.1, "#3f8a5a"]].forEach(([x, c]) => { const w = add(new THREE.Mesh(new THREE.ConeGeometry(.05, .45, 5), new THREE.MeshStandardMaterial({ color: c }))); w.position.set(x, 1.08, -(SR.d1 + .3)); }); }
+    { box(1.5, .8, .5, wood, -29.5, .4, S0.d1 + .3); block(-30.3, -28.7, S0.d1, S0.d1 + .6);
+      const glass = add(new THREE.Mesh(new THREE.BoxGeometry(1.4, .7, .42), new THREE.MeshStandardMaterial({ color: "#9fe0ff", transparent: true, opacity: .35, roughness: .05, metalness: .1, envMapIntensity: 2 }))); glass.position.set(-29.5, 1.16, -(S0.d1 + .3));
+      const sand = add(new THREE.Mesh(new THREE.BoxGeometry(1.36, .06, .38), new THREE.MeshStandardMaterial({ color: "#f1d9a6" }))); sand.position.set(-29.5, .84, -(S0.d1 + .3));
+      [[-29.9, "#5a9d4c"], [-29.1, "#3f8a5a"]].forEach(([x, c]) => { const w = add(new THREE.Mesh(new THREE.ConeGeometry(.05, .45, 5), new THREE.MeshStandardMaterial({ color: c }))); w.position.set(x, 1.08, -(S0.d1 + .3)); }); }
     const tankFish = [0, 1, 2, 3].map(i => { const f = add(new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), new THREE.MeshStandardMaterial({ color: ["#ff7a3d", "#ffd23f", "#4fc3f7", "#ff8fb1"][i] }))); f.scale.set(1.8, 1, .7); return f; });
     // kolam bola + 2 penguin lagi main di dalamnya
     { const PX = -26.1, PD = 94.4, H2 = 1.1; const wallM = new THREE.MeshStandardMaterial({ color: "#ff8fb1", roughness: .6 });
@@ -815,11 +831,18 @@ export async function mountGallery(container, opts) {
     ANIM.push((t, dt) => { if (!SECRET_G.visible) return;
       for (let i = 0; i < BAL_N; i++) { const [x, d, y, ph] = balData[i]; M.makeTranslation(x + Math.sin(t * .4 + ph) * .08, y + Math.sin(t * .9 + ph) * .08, -d); balloons.setMatrixAt(i, M); } balloons.instanceMatrix.needsUpdate = true;
       disco.rotation.y = t * .8;
-      for (let i = 0; i < 18; i++) { const a = t * .7 + i * .35, r = .6 + (i % 4) * .55; Q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); P.set(-24.6 + Math.cos(a) * r, .2 + (r < 1.3 ? .0 : -.18), -(88.6 + Math.sin(a) * r)); M.compose(P, Q, S1); spots.setMatrixAt(i, M); } spots.instanceMatrix.needsUpdate = true;
-      tankFish.forEach((f, i) => { const a = t * (.5 + i * .12) + i * 1.7; f.position.set(-29.5 + Math.cos(a) * .5, 1.0 + i * .08 + Math.sin(t * 1.3 + i) * .04, -(SR.d1 + .3 + Math.sin(a) * .12)); f.rotation.y = -a + (Math.sin(a) > 0 ? Math.PI : 0); });
+      for (let i = 0; i < 18; i++) { const a = t * .7 + i * .35, r = .6 + (i % 4) * .55; Q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); P.set(DISCO[0] + Math.cos(a) * r, .2 + (r < 1.3 ? .0 : -.18), -(DISCO[1] + Math.sin(a) * r)); M.compose(P, Q, S1); spots.setMatrixAt(i, M); } spots.instanceMatrix.needsUpdate = true;
+      tankFish.forEach((f, i) => { const a = t * (.5 + i * .12) + i * 1.7; f.position.set(TANK[0] + Math.cos(a) * .5, 1.0 + i * .08 + Math.sin(t * 1.3 + i) * .04, -(TANK[1] + Math.sin(a) * .12)); f.rotation.y = -a + (Math.sin(a) > 0 ? Math.PI : 0); });
       if (SECRET.slot) { const k = Math.floor(t * 6); for (let i = 0; i < 16; i++) SECRET.slot.bulbs.setColorAt(i, C.set((i + k) % 2 ? "#ffd23f" : "#ff5f7e")); SECRET.slot.bulbs.instanceColor.needsUpdate = true;
         if (SECRET.pull > 0) { SECRET.pull = Math.max(0, SECRET.pull - dt); const e = Math.sin(Math.PI * (1 - SECRET.pull / .5)); SECRET.slot.lever.rotation.x = e * .9; SECRET.slot.knob.position.set(.52, 1.33 - e * .2, e * .25); } } });
     SECRET.SLOT = SLOT;
+    // sebar isi ruangan ke ruangan baru yang lebih luas (ukuran barang tetap, cuma posisinya)
+    const V = new THREE.Vector3(), Qd = new THREE.Quaternion(), Sd = new THREE.Vector3();
+    SECRET_G.children.slice(childStart).forEach(o => { if (o.userData.keep) return;
+      if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); M.decompose(V, Qd, Sd); const [nx, nd] = T(V.x, -V.z); V.x = nx; V.z = -nd; M.compose(V, Qd, Sd); o.setMatrixAt(i, M); } o.instanceMatrix.needsUpdate = true; }
+      else { const [nx, nd] = T(o.position.x, -o.position.z); o.position.x = nx; o.position.z = -nd; } });
+    npcRoots.forEach(r => { const [nx, nd] = T(r.position.x, -r.position.z); r.position.x = nx; r.position.z = -nd; });
+    DISCO = T(...DISCO); TANK = T(...TANK); { const [a2, b2] = T(SLOT.x, SLOT.d); SLOT.x = a2; SLOT.d = b2; }
     // gabungin semua penguin jadi beberapa mesh aja per bahan (biar ringan dirender)
     const byMat = new Map();
     npcRoots.forEach(r => { r.updateMatrixWorld(true); r.traverse(o => { if (!o.isMesh || !o.visible) return; let vis = true; let q = o; while (q) { if (!q.visible) { vis = false; break; } q = q.parent; } if (!vis) return;
@@ -829,7 +852,7 @@ export async function mountGallery(container, opts) {
     byMat.forEach((list, mat) => { const merged = mergeGeometries(list, false); list.forEach(g => g.dispose()); if (merged) add(new THREE.Mesh(merged, mat)); });
 
     // peti harta karun
-    const chest = new THREE.Group(); chest.position.set(-37.25, 0, -cd); chest.rotation.y = Math.PI / 2; add(chest);
+    const [chx, chd] = T(-37.25, 94); const chest = new THREE.Group(); chest.position.set(chx, 0, -chd); chest.rotation.y = Math.PI / 2; add(chest);
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, .6, .75), wood); base.position.y = .3; chest.add(base);
     [-.45, 0, .45].forEach(x => { const b = new THREE.Mesh(new THREE.BoxGeometry(.07, .62, .77), goldB); b.position.set(x, .3, 0); chest.add(b); });
     const lid = new THREE.Group(); lid.position.set(0, .6, -.375); chest.add(lid);
@@ -844,7 +867,8 @@ export async function mountGallery(container, opts) {
     [.35, .95, 1.55, 2.15].forEach(y => { let z = -1.05; while (z < 1.0 && bi < 60) { const w = .07 + Math.random() * .06, h2 = .38 + Math.random() * .14; Q.identity(); P.set(.22, y + h2 / 2, z + w / 2); SC.set(.3, h2, w); M.compose(P, Q, SC); books.setMatrixAt(bi, M); books.setColorAt(bi++, C.set(bookCols[bi % bookCols.length])); z += w + .01; }
       const sh2 = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, 2.3), shelfM); sh2.position.set(.02, y - .02, 0); shelf.add(sh2); });
     books.count = bi; shelf.add(books);
-    SECRET.shelf = shelf; SECRET.chest = { x: -37.25, d: cd };
+    SECRET.shelf = shelf; SECRET.chest = { x: chx, d: chd };
+    for (let i = blockStart; i < DECOR_BLOCKS.length; i++) { const [x1, x2, d1, d2] = DECOR_BLOCKS[i]; const [nx, nd] = T((x1 + x2) / 2, (d1 + d2) / 2); const hx = (x2 - x1) / 2, hd = (d2 - d1) / 2; DECOR_BLOCKS[i] = [nx - hx, nx + hx, nd - hd, nd + hd]; }
   }
   // ---------- benda yang bisa dimainin ----------
   const FOUNT = { x: 0, d: 6.6 }, POND = { x: -7, d: 44 }, SAKURA = { x: 0, d: 68 };
