@@ -2915,3 +2915,17 @@ body.mus-open .party,body.mus-open .parade,body.mus-open .egg-fab,body.mus-open 
 .g3-tele div{display:flex;flex-wrap:wrap;gap:6px}
 .g3-tele button{border:1px solid #ffffff26;border-radius:999px;padding:7px 12px;background:#ffffff14;color:#fff;font:700 12px Manrope,sans-serif;cursor:pointer}
 .g3-tele button:hover{background:#ffffff2a}
+.g3-piano{width:min(760px,96vw)}
+.g3-keys .wk{margin:0 1px}
+.g3-keys .bk{width:4.6%}
+.g3-oct{display:flex;align-items:center;gap:6px;color:#fff;font:800 12px Manrope,sans-serif}
+.g3-oct button{width:28px;height:28px;border-radius:50%;border:0;background:#ffffff1c;color:#fff;cursor:pointer}
+@media (max-width:700px){.g3-piano-head small{display:none}.g3-keys .wk small{display:none}}
+.g3-admin{margin:12px 0 6px;padding:12px;border-radius:16px;background:#d6a02822;border:1px solid #d6a02866}
+.g3-admin b{display:block;color:#ffe39a;font:800 13px Manrope,sans-serif}.g3-admin small{display:block;margin:2px 0 8px;color:#e9d9b0;font:600 11.5px Manrope,sans-serif}
+.g3-admin-row{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #ffffff14;color:#fff;font:700 12.5px Manrope,sans-serif}
+.g3-admin-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g3-admin-row button,.g3-admin-row select{border:0;border-radius:999px;padding:6px 10px;background:#ffcf4a;color:#3b2a00;font:800 11.5px Manrope,sans-serif;cursor:pointer}
+.g3-admin-row select{background:#ffffff1c;color:#fff;max-width:120px}
+.g3-admin-row select option{color:#23264a}
+.g3-admin-msg{margin:8px 0 0;color:#ffe39a;font:700 12px Manrope,sans-serif}
