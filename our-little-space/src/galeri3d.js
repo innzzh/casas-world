@@ -92,7 +92,7 @@ function tileTexture() {
 }
 
 export async function mountGallery(container, opts) {
-  const { base = "./", onNear, onReady, onZone, onAward, onMap, awards = [], awardsTitle = "", awardsClosing = "" } = opts;
+  const { base = "./", onNear, onReady, onZone, onAward, onMap, onSeat, awards = [], awardsTitle = "", awardsClosing = "" } = opts;
   const L = buildLayout(); const DEPTH = L.depth, SLOTS = L.slots;
   const mobile = window.matchMedia("(max-width: 700px)").matches || window.innerWidth < 700;
   const renderer = new THREE.WebGLRenderer({ antialias: !mobile, alpha: false, powerPreference: "high-performance" });
@@ -106,13 +106,14 @@ export async function mountGallery(container, opts) {
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 60);
   scene.add(new THREE.HemisphereLight("#fff7ee", "#555078", 1.5));
   const sun = new THREE.DirectionalLight("#fff1df", 1.2); sun.position.set(-6, 14, 8); scene.add(sun);
+  if (!mobile) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const sc = sun.shadow.camera; sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 1; sc.far = 50; sun.shadow.bias = -.0008; scene.add(sun.target); }
 
   const zoneOf = d => Math.min(ZONES.length - 1, Math.max(0, Math.floor((d - 2) / ((DEPTH - 2) / ZONES.length))));
 
   // lantai, dinding luar
   const tex = tileTexture(); tex.repeat.set(HALL_W / 2, DEPTH / 2);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, DEPTH + 6), new THREE.MeshStandardMaterial({ map: tex, roughness: .9 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -(DEPTH - 6) / 2 - 3); scene.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -(DEPTH - 6) / 2 - 3); floor.receiveShadow = true; scene.add(floor);
   const wallMat = new THREE.MeshStandardMaterial({ color: "#f3ede3", roughness: .95 });
   const WH = 4.2;
   const mkWall = (w, x, d, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, WH), wallMat); m.position.set(x, WH / 2, -d); m.rotation.y = ry; scene.add(m); return m; };
@@ -144,7 +145,7 @@ export async function mountGallery(container, opts) {
     M.makeTranslation(p.x, PART_H / 2, -p.d); partMesh.setMatrixAt(i, M); partMesh.setColorAt(i, C.set(z.panel));
     M.makeTranslation(p.x, PART_H + .04, -p.d); capMesh.setMatrixAt(i, M); capMesh.setColorAt(i, C.set(z.trim));
   });
-  scene.add(partMesh, capMesh);
+  partMesh.castShadow = true; scene.add(partMesh, capMesh);
 
   // bingkai + alas kosong (instanced)
   const frameMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(FR_W, FR_H, .05), new THREE.MeshStandardMaterial({ roughness: .5 }), SLOTS.length);
@@ -209,7 +210,7 @@ export async function mountGallery(container, opts) {
     M.makeTranslation(x, .2, -d); legs.setMatrixAt(i, M);
     M.makeTranslation(x, .53, -d); cushion.setMatrixAt(i, M); cushion.setColorAt(i, C.set(ZONES[zoneOf(d)].rug));
   });
-  scene.add(seat, legs, cushion);
+  seat.castShadow = legs.castShadow = true; scene.add(seat, legs, cushion);
   const DECOR_BLOCKS = benchSpots.map(([x, d]) => [x - .95, x + .95, d - .25, d + .25]);
   // patung pinguin (versi besar dari pinguin galeri) di ruang penghargaan
   const sd = DEPTH + AD - 3.4;
@@ -329,6 +330,10 @@ export async function mountGallery(container, opts) {
     [[-1.75, 1.75, 6.85, 8.15], [-1.12, 1.12, 4.25, 5.55], [-1.75, 1.75, 10.35, 11.2], [-4.55, -3.35, 1.0, 2.05], [3.35, 4.55, 9.2, 10.25], [-4.3, -3.0, 4.0, 5.0], [3.0, 4.3, 7.9, 8.9]]
       .forEach(([x1, x2, d1, d2]) => BLOCKS.push([x1, x2, d1 + LD, d2 + LD]));
   } catch (e) { console.warn("furnitur gagal dimuat", e); }
+  // tempat duduk: bangku (2 kursi) + sofa di area duduk
+  const SEATS = [];
+  benchSpots.forEach(([x, d]) => [-.45, .45].forEach(o => SEATS.push({ x: x + o, d, y: .5, stand: [x + o, d - .75], alt: [x + o, d + .75] })));
+  [-.7, .7].forEach(o => SEATS.push({ x: o, d: 7.25 + LD, y: .6, stand: [o, 6.2 + LD], alt: [o * 3, 6.2 + LD] }));
   L.parts.forEach(p => BLOCKS.push([p.x - PART_LEN / 2 - .1, p.x + PART_LEN / 2 + .1, p.d - PART_T / 2 - .3, p.d + PART_T / 2 + .3]));
   DECOR_BLOCKS.forEach(b => BLOCKS.push(b));
   const CAM_BLOCKS = L.parts.map(p => [p.x - PART_LEN / 2 - .25, p.x + PART_LEN / 2 + .25, p.d - PART_T / 2 - .35, p.d + PART_T / 2 + .35]);
@@ -378,7 +383,7 @@ export async function mountGallery(container, opts) {
   shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1, .6, 1); scene.add(shadow);
 
   const START = { x: 0, d: 1.6 };
-  const st = { x: START.x, d: START.d, dir: "back", f: 0, ft: 0, idle: 0, cx: 0, cd: START.d - 4.6, input: { x: 0, y: 0 }, keys: {}, near: -1, bob: 0, zone: -1, yaw: 0, basis: 0, lock: false, pitch: 0, dragging: false };
+  const st = { x: START.x, d: START.d, dir: "back", f: 0, ft: 0, idle: 0, cx: 0, cd: START.d - 4.6, input: { x: 0, y: 0 }, keys: {}, near: -1, bob: 0, zone: -1, yaw: 0, basis: 0, lock: false, pitch: 0, dragging: false, vx: 0, vd: 0, run: false, zoom: 1, target: null, jumpT: 0, danceT: 0, sitting: null, canSit: null };
   const inWalls = (x, d) => {
     if (d < .4) return false;
     if (d <= DEPTH - .45) return x > -HALL_W / 2 + .45 && x < HALL_W / 2 - .45;
@@ -469,6 +474,8 @@ export async function mountGallery(container, opts) {
     }
     if (o.name && o.name !== v.name) { scene.remove(v.tag); v.tag.material.map.dispose(); v.tag.material.dispose(); v.tag = nameTag(o.name); scene.add(v.tag); v.name = o.name; }
     v.tx = o.x; v.td = o.d; if (typeof o.dir === "number") v.dir = o.dir; v.moving = !!o.moving; v.seen = performance.now();
+    if (o.act && o.actT && o.actT !== v.actT) { v.actT = o.actT; if (o.act === "jump") v.jumpT = .6; if (o.act === "dance") v.danceT = 4; }
+    v.sit = o.sit || null;
     if (o.em && o.emT && o.emT !== v.emT) { v.emT = o.emT; popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, o.em); if (o.em === "🎉") confetti(v.x, 1.4, v.d, 40); }
   }
   function removeOther(id) { const v = others.get(id); if (!v) return; scene.remove(v.sp, v.sh, v.tag); v.mat.dispose(); v.tag.material.map.dispose(); v.tag.material.dispose(); others.delete(id); }
@@ -481,9 +488,33 @@ export async function mountGallery(container, opts) {
       // arah sprite dilihat dari kamera kita
       let ang = "front";
       if (typeof v.dir === "number") { let rel = v.dir - st.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); ang = Math.abs(rel) < Math.PI / 4 ? "back" : Math.abs(rel) > Math.PI * 3 / 4 ? "front" : rel > 0 ? "right" : "left"; }
+      let y = mv ? Math.abs(Math.sin(now * .018)) * .03 : 0;
+      if (v.jumpT > 0) { v.jumpT = Math.max(0, v.jumpT - dt); y += Math.sin(Math.PI * (1 - v.jumpT / .6)) * .6; }
+      if (v.danceT > 0) { v.danceT = Math.max(0, v.danceT - dt); ang = ["front", "right", "back", "left"][Math.floor(now / 220) % 4]; v.f = Math.floor(now / 110) % 4; y += Math.abs(Math.sin(now * .014)) * .12; }
+      if (v.sit) { y = v.sit; ang = "front"; v.f = 0; }
       v.mat.map = ptex[ang][v.f];
-      v.sp.position.set(v.x, mv ? Math.abs(Math.sin(now * .018)) * .03 : 0, -v.d); v.sh.position.set(v.x, .011, -v.d); v.tag.position.set(v.x, 1.2, -v.d);
+      v.sp.position.set(v.x, y, -v.d); v.sh.position.set(v.x, .011, -v.d); v.sh.visible = !v.sit; v.tag.position.set(v.x, 1.2 + y, -v.d);
+      v.sp.userData.oid = id;
     });
+  }
+
+  // balon chat di atas kepala
+  const chatBubbles = new Map(); // key -> sprite
+  function wrap(g, text, max) { const words = text.split(/\s+/); const lines = []; let cur = ""; words.forEach(w => { const t = cur ? cur + " " + w : w; if (g.measureText(t).width > max && cur) { lines.push(cur); cur = w; } else cur = t; }); if (cur) lines.push(cur); return lines.slice(0, 3); }
+  function say(key, text, getPos) {
+    const old = chatBubbles.get(key); if (old) { scene.remove(old.sp); old.sp.material.map.dispose(); old.sp.material.dispose(); }
+    const c = document.createElement("canvas"); c.width = 512; c.height = 256; const g = c.getContext("2d"); g.font = "700 30px Manrope, sans-serif";
+    const lines = wrap(g, text, 440); const w = Math.min(500, Math.max(...lines.map(l => g.measureText(l).width)) + 44), h = lines.length * 38 + 30;
+    g.fillStyle = "rgba(255,255,255,.96)"; g.beginPath(); rrect(g, (512 - w) / 2, 256 - h - 22, w, h, 22); g.fill();
+    g.beginPath(); g.moveTo(244, 234); g.lineTo(268, 234); g.lineTo(256, 252); g.fill();
+    g.fillStyle = "#23264a"; g.textAlign = "center"; g.textBaseline = "middle"; lines.forEach((l, i) => g.fillText(l, 256, 256 - h - 22 + 34 + i * 38));
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); sp.scale.set(2, 1, 1); sp.center.set(.5, 0); sp.renderOrder = 13; scene.add(sp);
+    chatBubbles.set(key, { sp, getPos, t: 0 });
+  }
+  function stepChat(dt) {
+    chatBubbles.forEach((b, key) => { b.t += dt; const p = b.getPos(); if (!p || b.t > 5.5) { scene.remove(b.sp); b.sp.material.map.dispose(); b.sp.material.dispose(); chatBubbles.delete(key); return; }
+      b.sp.position.set(p.x, 1.35 + (p.y || 0), -p.d); b.sp.material.opacity = b.t > 5 ? (5.5 - b.t) * 2 : 1; });
   }
   // arah hadap dunia (buat dikirim ke orang lain) -> arah sprite dilihat dari kamera
   function worldDir() { return st.wdir || 0; }
@@ -514,8 +545,13 @@ export async function mountGallery(container, opts) {
   function pick(clientX, clientY) {
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, camera); const ms = []; live.forEach(v => v.mesh && ms.push(v.mesh));
-    const hit = ray.intersectObjects(ms)[0]; return hit ? photos[hit.object.userData.slot]?.index ?? -1 : -1;
+    ray.setFromCamera(ndc, camera);
+    const os = []; others.forEach(v => os.push(v.sp)); const ho = ray.intersectObjects(os)[0];
+    const ms = []; live.forEach(v => v.mesh && ms.push(v.mesh)); const hp = ray.intersectObjects(ms)[0];
+    if (ho && (!hp || ho.distance < hp.distance)) { const id = ho.object.userData.oid; const v = others.get(id); if (v) return { type: "other", id, name: v.name }; }
+    if (hp) { const idx = photos[hp.object.userData.slot]?.index; if (idx != null) return { type: "photo", index: idx }; }
+    const pt = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) { const x = pt.x, d = -pt.z; if (Math.hypot(x - st.x, d - st.d) < 25 && !blocked(x, d)) return { type: "floor", x, d }; }
+    return null;
   }
   function jumpTo(i) {
     const s = SLOTS[i]; if (!s) return;
@@ -526,6 +562,9 @@ export async function mountGallery(container, opts) {
     stream(st.x, st.d);
   }
 
+
+  function sitDown() { const sp = st.canSit; if (!sp) return false; st.sitting = sp; st.target = null; st.vx = st.vd = 0; onSeat && onSeat(true); return true; }
+  function standUp() { const sp = st.sitting; if (!sp) return; st.sitting = null; const [ax, ad] = blocked(sp.stand[0], sp.stand[1]) ? sp.alt : sp.stand; st.x = ax; st.d = ad; onSeat && onSeat(!!st.canSit); }
   let raf, last = performance.now(), running = true, mapT = 0;
   const tick = now => {
     if (!running) return;
@@ -535,29 +574,45 @@ export async function mountGallery(container, opts) {
     let iy = st.input.y + ((k.ArrowUp || k.w) ? 1 : 0) - ((k.ArrowDown || k.s) ? 1 : 0);
     ix = Math.max(-1, Math.min(1, ix)); iy = Math.max(-1, Math.min(1, iy));
     const mag = Math.hypot(ix, iy); if (mag > 1) { ix /= mag; iy /= mag; }
-    const moving = Math.abs(ix) > .12 || Math.abs(iy) > .12;
+    const steer = Math.abs(ix) > .12 || Math.abs(iy) > .12;
+    if (steer) { st.target = null; if (st.sitting) standUp(); st.danceT = 0; }
+    // arah yang diinginkan di dunia
+    let wx = 0, wd = 0;
+    if (steer) { const fb = [Math.sin(st.yaw), Math.cos(st.yaw)], rb = [Math.cos(st.yaw), -Math.sin(st.yaw)]; wx = ix * rb[0] + iy * fb[0]; wd = ix * rb[1] + iy * fb[1]; }
+    else if (st.target && !st.sitting) { const dx = st.target.x - st.x, dd = st.target.d - st.d, dist = Math.hypot(dx, dd); if (dist < .2) st.target = null; else { const s2 = Math.min(1, dist / .6); wx = dx / dist * s2; wd = dd / dist * s2; } }
+    const run = st.run || k.Shift; const vmax = run ? 5.4 : 3;
+    const acc = (wx || wd) ? 7 : 11;
+    st.vx += (wx * vmax - st.vx) * Math.min(1, dt * acc); st.vd += (wd * vmax - st.vd) * Math.min(1, dt * acc);
+    if (!st.sitting) {
+      const nx = st.x + st.vx * dt, nd = st.d + st.vd * dt;
+      if (!blocked(nx, st.d)) st.x = nx; else st.vx = 0;
+      if (!blocked(st.x, nd)) st.d = nd; else st.vd = 0;
+      if (st.target && !st.vx && !st.vd) st.target = null;
+    }
+    const speed = Math.hypot(st.vx, st.vd); const moving = speed > .25 && !st.sitting;
+    st.lock = moving;
     if (moving) {
-      // arah gerak relatif ke kamera (dikunci selama analog ditahan, biar nggak muter-muter)
-      st.lock = true; st.basis = st.yaw; // analog selalu ikut arah kamera saat ini
-      const fb = [Math.sin(st.basis), Math.cos(st.basis)], rb = [Math.cos(st.basis), -Math.sin(st.basis)];
-      const mx = ix * rb[0] + iy * fb[0], md = ix * rb[1] + iy * fb[1];
-      const sp = 3.1 * dt; const nx = st.x + mx * sp, nd = st.d + md * sp;
-      if (!blocked(nx, st.d)) st.x = nx; if (!blocked(st.x, nd)) st.d = nd;
-      // kamera pelan-pelan muter ke arah jalan
-      st.wdir = Math.atan2(mx, md);
-      const target = Math.atan2(mx, md); let dy = target - st.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      // kamera nggak muter sendiri; arah pandang diatur lewat geser layar
+      st.wdir = Math.atan2(st.vx, st.vd);
       const fc = [Math.sin(st.yaw), Math.cos(st.yaw)], rc = [Math.cos(st.yaw), -Math.sin(st.yaw)];
-      const fx = mx * rc[0] + md * rc[1], fy = mx * fc[0] + md * fc[1];
+      const fx = st.vx * rc[0] + st.vd * rc[1], fy = st.vx * fc[0] + st.vd * fc[1];
       st.dir = Math.abs(fy) >= Math.abs(fx) ? (fy > 0 ? "back" : "front") : (fx > 0 ? "right" : "left");
-      st.ft += dt; if (st.ft > .1) { st.ft = 0; st.f = (st.f + 1) % 4; } st.idle = 0;
-      st.bob = Math.sin(now * .018) * .035;
-    } else { st.lock = false; st.f = 0; st.idle += dt; st.bob = Math.sin(now * .0018) * .012; if (st.idle > 4) st.dir = "front"; }
+      st.ft += dt; if (st.ft > .1 * Math.min(1.6, 3 / speed)) { st.ft = 0; st.f = (st.f + 1) % 4; } st.idle = 0;
+      st.bob = Math.abs(Math.sin(now * (run ? .026 : .018))) * (run ? .06 : .035);
+    } else { st.f = 0; st.idle += dt; st.bob = Math.sin(now * .0018) * .012; if (st.idle > 4 && !st.sitting) st.dir = "front"; }
+    // aksi: lompat, joget, duduk
+    let y = st.bob;
+    if (st.jumpT > 0) { st.jumpT = Math.max(0, st.jumpT - dt); const t = 1 - st.jumpT / .6; y += Math.sin(Math.PI * t) * .6; }
+    if (st.danceT > 0) { st.danceT = Math.max(0, st.danceT - dt); const q = Math.floor(now / 220) % 4; st.dir = ["front", "right", "back", "left"][q]; st.f = Math.floor(now / 110) % 4; y += Math.abs(Math.sin(now * .014)) * .12; }
+    if (st.sitting) { st.x = st.sitting.x; st.d = st.sitting.d; y = st.sitting.y; st.dir = st.sitting.dir || "front"; st.f = 0; }
     pmat.map = ptex[st.dir][st.f];
-    peng.position.set(st.x, st.bob, -st.d); shadow.position.set(st.x, .012, -st.d);
-    peng.scale.y = moving ? 1.08 + Math.abs(Math.sin(now * .018)) * .035 : 1.08;
+    peng.position.set(st.x, y, -st.d); shadow.position.set(st.x, .012, -st.d); shadow.visible = !st.sitting;
+    const sq = st.jumpT > 0 ? 1 : (moving ? 1.08 + Math.abs(Math.sin(now * .018)) * .035 : 1.08);
+    peng.scale.y = st.jumpT > 0 ? 1.15 : sq;
+    // tempat duduk terdekat
+    let seat = null, sdist = 1.4; if (!st.sitting) SEATS.forEach(sp => { const dd = Math.hypot(sp.x - st.x, sp.d - st.d); if (dd < sdist) { sdist = dd; seat = sp; } });
+    if ((seat ? 1 : 0) !== (st.canSit ? 1 : 0) || seat !== st.canSit) { st.canSit = seat; onSeat && onSeat(!!seat || !!st.sitting); }
     // kamera ngikutin dari belakang
-    const tall = camera.aspect < .85; const back = (tall ? 4.9 : 4.6) * (1 - st.pitch * .25);
+    const tall = camera.aspect < .85; const back = (tall ? 4.9 : 4.6) * (1 - st.pitch * .25) * st.zoom;
     const fwd = [Math.sin(st.yaw), Math.cos(st.yaw)];
     // kamera nggak boleh nembus/ketutup sekat: kalau ada sekat di antara pinguin & kamera, kamera maju
     let tb = back;
@@ -588,11 +643,12 @@ export async function mountGallery(container, opts) {
     // penghargaan terdekat
     let ba = -1, bad = 2.2; if (st.d > DEPTH) AWARD_SPOTS.forEach(sp => { const dd = Math.hypot(sp.x - st.x, sp.d - st.d); if (dd < bad) { bad = dd; ba = sp.i; } });
     if (ba !== st.award) { st.award = ba; onAward && onAward(ba); if (ba >= 0) { const sp = AWARD_SPOTS.find(q => q.i === ba); if (sp) confetti(sp.x, 1.6, sp.d, 60); } }
+    if (!mobile) { sun.position.set(st.x - 6, 14, -st.d + 8); sun.target.position.set(st.x, 0, -st.d); }
     stepFx(dt, now); stepOthers(dt, now);
     if (st.d > DEPTH - 6) { const t = now / 1000; TROPHIES.forEach((c, i) => { c.rotation.y = t * .6 + i; c.position.y = .95 + Math.sin(t * 1.6 + i) * .025; });
       BEAMS.forEach((b, i) => { b.material.opacity = .08 + Math.sin(t * 1.3 + i) * .03; }); if (TROPHIES.chand) TROPHIES.chand.rotation.y = t * .12;
       const big = statue.userData.big; if (big) big.position.y = .8 + Math.sin(t * 1.4) * .03; }
-    stepConfetti(dt); stepBubbles(dt);
+    stepConfetti(dt); stepBubbles(dt); stepChat(dt);
     mapT += dt; if (mapT > .12) { mapT = 0; drawMap(); }
     renderer.render(scene, camera);
     raf = requestAnimationFrame(tick);
@@ -614,7 +670,17 @@ export async function mountGallery(container, opts) {
     look(dx, dy) { st.yaw += dx * .0065; st.pitch = Math.max(-.35, Math.min(1, st.pitch + dy * .004)); if (!st.lock) st.basis = st.yaw; },
     setDragging(v) { st.dragging = v; },
     removeOther,
-    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !st.lock ? false : true }; },
+    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0 }; },
+    walkTo(x, d) { if (st.sitting) standUp(); st.target = { x, d }; },
+    setRun(v) { st.run = !!v; },
+    jump() { if (st.sitting) standUp(); if (st.jumpT <= 0) st.jumpT = .6; },
+    dance() { if (st.sitting) standUp(); st.danceT = 4; },
+    toggleSit() { if (st.sitting) { standUp(); return false; } return sitDown(); },
+    isSitting() { return !!st.sitting; },
+    zoomBy(f) { st.zoom = Math.max(.55, Math.min(1.7, st.zoom * f)); },
+    say(key, text) { if (key === "me") say("me", text, () => ({ x: st.x, d: st.d, y: st.sitting ? st.sitting.y : 0 })); else say(key, text, () => { const v = others.get(key); return v ? { x: v.x, d: v.d, y: v.sit || 0 } : null; }); },
+    emoteOther(id, e) { const v = others.get(id); if (v) popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, e); },
+    snapshot() { renderer.render(scene, camera); try { return renderer.domElement.toDataURL("image/jpeg", .9); } catch { return null; } },
     reset() { st.x = START.x; st.d = START.d; st.dir = "back"; st.yaw = 0; st.cx = START.x; st.cd = START.d - 4.6; st.keys = {}; st.input = { x: 0, y: 0 }; },
     destroy() { running = false; cancelAnimationFrame(raf); ro.disconnect(); live.forEach(v => dropSlot(v)); [...others.keys()].forEach(removeOther); renderer.dispose(); scene.traverse(o => { o.geometry && o.geometry.dispose(); const m = o.material; if (m) { (Array.isArray(m) ? m : [m]).forEach(x => { x.map && x.map.dispose(); x.dispose(); }); } }); renderer.domElement.remove(); map.remove(); },
   };
