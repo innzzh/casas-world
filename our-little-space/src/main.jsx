@@ -754,7 +754,7 @@ function Gallery3D({photos,onOpen,onClose}){
     if(kind==="push"){ if(now-lastPush.current<1000) return; lastPush.current=now; const dx=o.x-me.x, dd=o.d-me.d, m=Math.hypot(dx,dd)||1; a.pushAnim(); outbox.current.push({act:"push",actT:now,to:t.id,px:+(dx/m).toFixed(2),pd:+(dd/m).toFixed(2)}); }
     if(kind==="wave"){ emote("👋"); } };
   const onTarget=useCallback(p=>{ const a=api.current; if(!a) return; const o=a.otherPos(p.from); if(o) a.faceTo(o.x,o.d); const now=Date.now();
-    if(p.act==="push"){ a.push((p.px||0)*4.2,(p.pd||0)*4.2); a.emote("💫"); setTimeout(()=>say(`${p.name} dorong kamu 💨`),10); }
+    if(p.act==="push"){ a.push(p.px||0,p.pd||0); outbox.current.push({act:"jump",actT:now,em:"💫",emT:now}); setTimeout(()=>say(`${p.name} dorong kamu 💨`),10); }
     if(p.act==="hug"){ a.hug(); outbox.current.push({act:"hug",actT:now}); setTimeout(()=>say(`${p.name} meluk kamu 🤗`),10); }
     if(p.act==="tos"){ a.jump(); a.emote("🙌"); outbox.current.push({act:"jump",actT:now,em:"🙌",emT:now}); setTimeout(()=>say(`Tos sama ${p.name} 🙌`),10); } },[]); const [admMsg,setAdmMsg]=useState("");
   const admin=async(target,cmd,label)=>{ const ok=await net.current?.adminCmd?.(target,cmd); setAdmMsg(ok?label:"Gagal. Pastikan kamu login admin & SQL galeri admin udah dijalankan"); setTimeout(()=>setAdmMsg(""),2600); };

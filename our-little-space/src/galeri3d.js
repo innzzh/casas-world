@@ -223,7 +223,7 @@ function animPenguin(p, o, dt, t) {
   if (o.dance) want += t * 6;
   if (o.sit) want = 0;
   let diff = Math.atan2(Math.sin(want - p.face), Math.cos(want - p.face)); p.face += diff * Math.min(1, dt * (o.dance ? 20 : 10));
-  p.root.rotation.y = p.face;
+  p.root.rotation.y = p.face + (o.spin || 0);
   const k = Math.min(1, dt * 12);
   if (o.moving) p.ph += dt * (o.run ? 15 : 10) * Math.min(1.4, .5 + (o.speed || 2) / 3);
   const s = Math.sin(p.ph);
@@ -232,20 +232,31 @@ function animPenguin(p, o, dt, t) {
   else { const b = Math.sin(t * 2); fl = fr = .22 + b * .04; headT = Math.sin(t * .7) * .05; }
   if (o.dance) { wad = Math.sin(t * 9) * .22; fl = 1.2 + Math.sin(t * 12) * .6; fr = 1.2 + Math.cos(t * 12) * .6; lift = Math.abs(Math.sin(t * 9)) * .1; }
   if (o.jump >= 0) { fl = fr = 1.5; }
-  let fx2 = 0; if (o.hug) { fl = fr = .15; fx2 = -1.25; } if (o.push) { fl = fr = .3; fx2 = -1.5; }
+  let fx2 = 0, hx = 0, hz = null, spin = o.spin || 0; if (o.hug) { fl = fr = .15; fx2 = -1.25; } if (o.push) { fl = fr = .3; fx2 = -1.5; }
+  // emote = gerakan badan
+  if (o.emo && !o.moving) { const e = o.emo.e, et = o.emo.t;
+    if (e === "👋") { fr = 2.3 + Math.sin(et * 14) * .5; headT = Math.sin(et * 3) * .1; }
+    else if (e === "🙌") { fl = fr = 2.8; lift += Math.abs(Math.sin(et * 7)) * .14; }
+    else if (e === "🎉") { fl = fr = 2.4 + Math.sin(et * 14) * .35; lift += Math.abs(Math.sin(et * 6)) * .28; if (et < .8) spin += et / .8 * Math.PI * 2; }
+    else if (e === "👏") { fx2 = -1.35; fl = fr = -.15 + Math.abs(Math.sin(et * 15)) * .55; lift += Math.abs(Math.sin(et * 15)) * .02; }
+    else if (e === "😂") { wad = Math.sin(et * 24) * .07; hx = -.35; fx2 = -.7; fl = fr = .05; lift += Math.abs(Math.sin(et * 12)) * .03; }
+    else if (e === "😭") { hx = .38; fx2 = -2; fl = fr = .25; wad = Math.sin(et * 3) * .07; }
+    else if (e === "🔥") { lift += Math.abs(Math.sin(et * 12)) * .16; fl = fr = 1.3 + Math.sin(et * 24) * .5; wad = Math.sin(et * 12) * .08; }
+    else if (e === "❤️" || e === "😍") { wad = Math.sin(et * 4) * .16; fx2 = -1.1; fl = fr = .2; hz = Math.sin(et * 4) * .15; lift += Math.abs(Math.sin(et * 4)) * .04; }
+    else if (e === "😴") { hz = .38; hx = .22; fl = fr = .1; wad = .05; lift -= .02; } }
   p.flipL.rotation.x += (fx2 - p.flipL.rotation.x) * k; p.flipR.rotation.x += (fx2 - p.flipR.rotation.x) * k;
   p.body.rotation.z += (wad - p.body.rotation.z) * k;
   p.flipL.rotation.z += (-fl - p.flipL.rotation.z) * k; p.flipR.rotation.z += (fr - p.flipR.rotation.z) * k;
   p.footL.position.z = .1 + footA * .07; p.footR.position.z = .1 - footA * .07;
   p.footL.position.y = .035 + Math.max(0, footA) * .03; p.footR.position.y = .035 + Math.max(0, -footA) * .03;
   if (o.sit) { p.footL.position.z = p.footR.position.z = .2; p.footL.position.y = p.footR.position.y = .08; }
-  p.head.rotation.z += (headT - p.head.rotation.z) * k;
+  p.head.rotation.z += ((hz != null ? hz : headT) - p.head.rotation.z) * k; p.head.rotation.x += (hx - p.head.rotation.x) * k;
   p.tail.rotation.z = -.15 + (o.moving ? Math.sin(p.ph * 2) * .25 : 0);
   let y = (o.y || 0) + lift;
   if (o.jump >= 0) y += Math.sin(Math.PI * o.jump) * .6;
   const sq = o.jump >= 0 ? 1 : 1 + Math.sin(t * 2.2) * .012;
   p.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-  p.root.position.set(o.x, y, -o.d);
+  p.root.position.set(o.x, y, -o.d); if (spin) p.root.rotation.y = p.face + spin;
 }
 
 export async function mountGallery(container, opts) {
@@ -1002,7 +1013,7 @@ export async function mountGallery(container, opts) {
     if (o.act && o.actT && o.actT !== v.actT) { v.actT = o.actT; if (o.act === "jump" || o.act === "tos") v.jumpT = .6; if (o.act === "dance") v.danceT = 4; if (o.act === "hug") v.hugT = 1.8; if (o.act === "push") v.pushT = .45; if (FX_ACT[o.act]) FX_ACT[o.act]({ x: v.x, d: v.d, y: v.y }, true); }
     v.sit = o.sit || null;
     if (o.note != null && o.noteT && o.noteT !== v.noteT) { v.noteT = o.noteT; onNote && onNote(o.note, Math.hypot(v.x - st.x, v.d - st.d)); popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, "🎵"); }
-    if (o.em && o.emT && o.emT !== v.emT) { v.emT = o.emT; popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, o.em); if (o.em === "🎉") confetti(v.x, 1.4, v.d, 40); }
+    if (o.em && o.emT && o.emT !== v.emT) { v.emT = o.emT; v.emo = { e: o.em, t: 0, dur: o.em === "😴" ? 5 : 2.6 }; popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, o.em); if (o.em === "🎉") confetti(v.x, 1.4, v.d, 40); }
   }
   function removeOther(id) { const v = others.get(id); if (!v) return; scene.remove(v.pg.root, v.sh, v.tag); v.tag.material.map.dispose(); v.tag.material.dispose(); others.delete(id); }
   function stepOthers(dt, now) {
@@ -1014,8 +1025,8 @@ export async function mountGallery(container, opts) {
       if (v.jumpT > 0) v.jumpT = Math.max(0, v.jumpT - dt);
       if (v.danceT > 0) v.danceT = Math.max(0, v.danceT - dt);
       const y = v.sit ? v.sit - .22 : v.y;
-      if (v.hugT > 0) v.hugT -= dt; if (v.pushT > 0) v.pushT -= dt;
-      animPenguin(v.pg, { x: v.x, y, d: v.d, dir: v.dir, moving: mv && !v.sit, speed: 3, jump: v.jumpT > 0 ? 1 - v.jumpT / .6 : -1, dance: v.danceT > 0, sit: !!v.sit, hug: v.hugT > 0, push: v.pushT > 0 }, dt, now / 1000);
+      if (v.hugT > 0) v.hugT -= dt; if (v.pushT > 0) v.pushT -= dt; if (v.emo) { v.emo.t += dt; if (v.emo.t > v.emo.dur) v.emo = null; }
+      animPenguin(v.pg, { x: v.x, y, d: v.d, dir: v.dir, moving: mv && !v.sit, speed: 3, jump: v.jumpT > 0 ? 1 - v.jumpT / .6 : -1, dance: v.danceT > 0, sit: !!v.sit, hug: v.hugT > 0, push: v.pushT > 0, emo: v.emo }, dt, now / 1000);
       v.sh.position.set(v.x, .011 + v.y, -v.d); v.sh.visible = !v.sit; v.tag.position.set(v.x, 1.32 + y + (v.jumpT > 0 ? Math.sin(Math.PI * (1 - v.jumpT / .6)) * .6 : 0), -v.d);
     });
   }
@@ -1115,12 +1126,13 @@ export async function mountGallery(container, opts) {
     const acc = (wx || wd) ? 7 : 11;
     st.vx += (wx * vmax - st.vx) * Math.min(1, dt * acc); st.vd += (wd * vmax - st.vd) * Math.min(1, dt * acc);
     if (!st.sitting) {
-      const nx = st.x + st.vx * dt, nd = st.d + st.vd * dt;
+      const kd2 = Math.exp(-2.4 * dt); st.kx = (st.kx || 0) * kd2; st.kd = (st.kd || 0) * kd2; if (Math.hypot(st.kx, st.kd) < .05) st.kx = st.kd = 0;
+      const nx = st.x + (st.vx + st.kx) * dt, nd = st.d + (st.vd + st.kd) * dt;
       // pinguin nggak bisa nembus pinguin lain (tapi kalau udah keburu nempel, boleh menjauh)
       const okH = (x, d) => { if (Math.abs(groundAt(x, d) - st.y) >= .5) return false;
         for (const v of others.values()) { if (v.sit || Math.abs((v.y || 0) - st.y) > 1) continue; const dn = Math.hypot(v.x - x, v.d - d); if (dn < .62 && dn < Math.hypot(v.x - st.x, v.d - st.d)) return false; } return true; };
-      if (!blocked(nx, st.d) && okH(nx, st.d)) st.x = nx; else st.vx = 0;
-      if (!blocked(st.x, nd) && okH(st.x, nd)) st.d = nd; else st.vd = 0;
+      if (!blocked(nx, st.d) && okH(nx, st.d)) st.x = nx; else { st.vx = 0; st.kx = -st.kx * .35; }
+      if (!blocked(st.x, nd) && okH(st.x, nd)) st.d = nd; else { st.vd = 0; st.kd = -st.kd * .35; }
       st.y = groundAt(st.x, st.d);
       if (st.target && !st.vx && !st.vd) st.target = null;
     }
@@ -1136,8 +1148,9 @@ export async function mountGallery(container, opts) {
     if (st.danceT > 0) st.danceT = Math.max(0, st.danceT - dt);
     if (st.sitting) { st.x = st.sitting.x; st.d = st.sitting.d; }
     const y = st.sitting ? st.sitting.y - .22 : st.y;
-    if (st.hugT > 0) st.hugT -= dt; if (st.pushT > 0) st.pushT -= dt;
-    animPenguin(me3, { x: st.x, y, d: st.d, dir: st.wdir || 0, moving, speed, run, jump: st.jumpT > 0 ? 1 - st.jumpT / .6 : -1, dance: st.danceT > 0, sit: !!st.sitting, hug: st.hugT > 0, push: st.pushT > 0 }, dt, now / 1000);
+    if (st.hugT > 0) st.hugT -= dt; if (st.pushT > 0) st.pushT -= dt; if (st.spinT > 0) st.spinT = Math.max(0, st.spinT - dt);
+    if (st.emo) { st.emo.t += dt; if (st.emo.t > st.emo.dur) st.emo = null; }
+    animPenguin(me3, { x: st.x, y, d: st.d, dir: st.wdir || 0, moving, speed, run, jump: st.jumpT > 0 ? 1 - st.jumpT / .6 : -1, dance: st.danceT > 0, sit: !!st.sitting, hug: st.hugT > 0, push: st.pushT > 0, emo: st.emo, spin: st.spinT > 0 ? (1 - st.spinT / .9) * Math.PI * 4 : 0 }, dt, now / 1000);
     shadow.position.set(st.x, .012 + st.y, -st.d); shadow.visible = !st.sitting;
     // tempat duduk terdekat
     let seat = null, sdist = 1.4; if (!st.sitting) SEATS.forEach(sp => { const dd = Math.hypot(sp.x - st.x, sp.d - st.d); if (dd < sdist) { sdist = dd; seat = sp; } });
@@ -1215,7 +1228,7 @@ export async function mountGallery(container, opts) {
     pick,
     jumpTo,
     upsertOther,
-    emote(e) { popEmote(() => ({ x: st.x, d: st.d }), e); if (e === "🎉" || e === "👏") confetti(st.x, 1.5, st.d, e === "🎉" ? 70 : 30); },
+    emote(e) { if (st.sitting && e !== "😴") standUp(); st.emo = { e, t: 0, dur: e === "😴" ? 5 : 2.6 }; popEmote(() => ({ x: st.x, d: st.d }), e); if (e === "😴") setTimeout(() => popEmote(() => ({ x: st.x, d: st.d }), "💤"), 900); if (e === "🎉" || e === "👏") confetti(st.x, 1.5, st.d, e === "🎉" ? 70 : 30); },
     goAwards() { st.y = 0; st.x = 0; st.d = DEPTH + 1.4; st.yaw = 0; st.wdir = 0; st.basis = 0; st.cx = 0; st.cd = st.d - 4.6; st.dir = "back"; },
     goHall() { st.y = 0; st.x = START.x; st.d = START.d; st.yaw = 0; st.wdir = 0; st.basis = 0; st.cx = START.x; st.cd = START.d - 4.6; st.dir = "back"; },
     mapData() { return { W: HALL_W, depth: DEPTH, AW, AD, door: DOOR, walls: W.map(w => ({ x1: w.x1, x2: w.x2, d1: w.d1, d2: w.d2, cross: w.kind === "cross" })), rooms: ZONES.map(z => ({ name: z.name, d1: z.d1, d2: z.d2, color: z.panel })), spots: SPOTS.filter(q => q[0] !== "Ruang Rahasia" || SECRET.open).map(q => ({ name: q[0], icon: q[1] })), marks: [{ x: 0, d: 6.6, i: "⛲" }, { x: PIANO.x, d: PIANO.d, i: "🎹" }, { x: -7, d: 44, i: "🪷" }, { x: 9, d: 45, i: "🌳" }, { x: 0, d: 55.6, i: "❄️" }, { x: 0, d: 68, i: "🌸" }, { x: 14, d: 77, i: "🌙" }, { x: 0, d: 93, i: "🛋️" }, { x: 0, d: DEPTH + AD - 3.4, i: "🏆" }], lounge: { ...LOUNGE }, awards: AWARD_SPOTS.map(a => ({ x: a.x, d: a.d })), photos: photos.map((p, i) => p ? { x: SLOTS[i].x, d: SLOTS[i].d } : null).filter(Boolean), me: { x: st.x, d: st.d }, others: [...others.entries()].map(([id, v]) => ({ id, name: v.name, x: v.x, d: v.d, adm: ADMS.has(id) })) }; },
@@ -1235,7 +1248,7 @@ export async function mountGallery(container, opts) {
     faceTo(x, d) { st.wdir = Math.atan2(x - st.x, d - st.d); },
     hug() { if (st.sitting) standUp(); st.hugT = 1.8; },
     pushAnim() { st.pushT = .45; },
-    push(dx, dd) { if (st.sitting) standUp(); st.target = null; st.vx = dx; st.vd = dd; st.jumpT = Math.max(st.jumpT, .3); },
+    push(dx, dd) { if (st.sitting) standUp(); st.target = null; st.emo = null; st.kx = dx * 9; st.kd = dd * 9; st.jumpT = .6; st.spinT = .9; popEmote(() => ({ x: st.x, d: st.d }), "💫"); },
     setHidden(v) { me3.root.visible = !v; shadow.visible = !v; },
     goTo(x, d) { if (st.sitting) standUp(); st.target = null; st.vx = st.vd = 0; let tx = x, td = d; for (let k = 0; k < 12 && blocked(tx, td); k++) { tx = x + Math.cos(k) * (.6 + k * .15); td = d + Math.sin(k) * (.6 + k * .15); } if (blocked(tx, td)) return; st.x = tx; st.d = td; st.y = groundAt(tx, td); st.cx = st.x - Math.sin(st.yaw) * 4.6; st.cd = st.d - Math.cos(st.yaw) * 4.6; st.cdist = null; stream(st.x, st.d); },
     setAdmin(id, v) { if (v === ADMS.has(id)) return; v ? ADMS.add(id) : ADMS.delete(id); const o = others.get(id); if (o) { o.adm = v; scene.remove(o.tag); o.tag.material.map.dispose(); o.tag.material.dispose(); o.tag = nameTag(o.name || "Tamu", v); scene.add(o.tag); } },
