@@ -38,6 +38,17 @@ async function sbFetch(input,init){
 const sbPub=u=>sbViaProxy?toProxy(u):u;
 const supabase = SB_URL && env.VITE_SUPABASE_ANON_KEY
   ? createClient(SB_URL, env.VITE_SUPABASE_ANON_KEY, { global:{ fetch:sbFetch } }) : null;
+// Segarkan data kalau realtime nggak nyambung (misal websocket keblokir) dan tiap kali tab dibuka lagi.
+// iOS Safari sering mulihin halaman lama dari cache, jadi pas balik ke tab datanya ikut diambil ulang.
+const rtLive={ok:false};
+function onRefresh(fn){ const h=()=>fn(); window.addEventListener("casa-refresh",h); return()=>window.removeEventListener("casa-refresh",h); }
+if(typeof window!=="undefined"&&supabase){
+  let lastR=Date.now(); const fire=()=>{ lastR=Date.now(); window.dispatchEvent(new Event("casa-refresh")); };
+  const back=()=>{ if(document.visibilityState==="visible"&&Date.now()-lastR>4000) fire(); };
+  document.addEventListener("visibilitychange",back); window.addEventListener("focus",back); window.addEventListener("online",fire);
+  window.addEventListener("pageshow",e=>{ if(e.persisted) fire(); });
+  setInterval(()=>{ if(document.visibilityState==="visible"&&!rtLive.ok&&Date.now()-lastR>20000) fire(); },5000);
+}
 const SERVER_START = env.VITE_SERVER_START || "2026-02-14";
 const MUSIC_URL = env.VITE_MUSIC_URL || "";
 const SPOTIFY_DEFAULT = env.VITE_SPOTIFY_URL || [
@@ -327,7 +338,7 @@ function MoodToday(){
   const [counts,setCounts]=useState(()=>DEMO?{happy:4,sleepy:7,sad:2,fire:3,hungry:5}:{});
   const [mine,setMine]=useState(()=>{try{return localStorage.getItem(`casa-mood-${todayKey()}`)||"";}catch{return "";}});
   const load=useCallback(async()=>{ if(!supabase) return; const {data}=await supabase.from("moods").select("mood").gte("created_at",midnightISO()); if(data){const c={};data.forEach(r=>{c[r.mood]=(c[r.mood]||0)+1;});setCounts(c);} },[]);
-  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("casa-moods").on("postgres_changes",{event:"INSERT",schema:"public",table:"moods"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  useEffect(()=>{ if(!supabase) return; load(); const offR=onRefresh(load); const ch=supabase.channel("casa-moods").on("postgres_changes",{event:"INSERT",schema:"public",table:"moods"},load).subscribe(); return()=>{offR(); supabase.removeChannel(ch);}; },[load]);
   const pick=async(m,e)=>{
     if(mine) return; missionHit("mood"); burst(e.clientX,e.clientY);
     setMine(m); setCounts(c=>({...c,[m]:(c[m]||0)+1}));
@@ -350,7 +361,8 @@ function HugButton(){
   useEffect(()=>{ if(!supabase) return;
     supabase.from("hugs").select("total").eq("id",1).maybeSingle().then(({data})=>{if(data)setTotal(Number(data.total));});
     const ch=supabase.channel("casa-hugs").on("postgres_changes",{event:"UPDATE",schema:"public",table:"hugs"},p=>{if(p.new?.total!=null)setTotal(t=>Math.max(t||0,Number(p.new.total)+pending.current));}).subscribe();
-    return()=>{supabase.removeChannel(ch);};
+    const offR=onRefresh(()=>supabase.from("hugs").select("total").eq("id",1).maybeSingle().then(({data})=>{if(data)setTotal(t=>Math.max(t||0,Number(data.total)));}));
+    return()=>{offR(); supabase.removeChannel(ch);};
   },[]);
   const hug=e=>{ missionHit("hug");
     burst(e.clientX,e.clientY); setPop(p=>p+1); setTotal(t=>(t||0)+1);
@@ -928,7 +940,7 @@ function StickerPicker({album,onPick,onClose,title}){
 function useStickerReacts(notify){
   const [rows,setRows]=useState(DEMO?[{target:"photo:sample-1-0",sticker_id:"tidur",total:3},{target:"photo:sample-1-0",sticker_id:"casa",total:1}]:[]);
   const load=useCallback(async()=>{ if(!supabase) return; const {data}=await supabase.from("sticker_reacts").select("*"); if(data) setRows(data); },[]);
-  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("casa-stk-reacts").on("postgres_changes",{event:"*",schema:"public",table:"sticker_reacts"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  useEffect(()=>{ if(!supabase) return; load(); const offR=onRefresh(load); const ch=supabase.channel("casa-stk-reacts").on("postgres_changes",{event:"*",schema:"public",table:"sticker_reacts"},load).subscribe(); return()=>{offR(); supabase.removeChannel(ch);}; },[load]);
   const byTarget=useMemo(()=>{ const m={}; rows.forEach(r=>{(m[r.target]=m[r.target]||[]).push(r);}); Object.values(m).forEach(a=>a.sort((x,y)=>y.total-x.total)); return m; },[rows]);
   const react=async(target,s)=>{
     setRows(rs=>{ const i=rs.findIndex(r=>r.target===target&&r.sticker_id===s.id); if(i<0) return [...rs,{target,sticker_id:s.id,total:1}]; const n=[...rs]; n[i]={...n[i],total:Number(n[i].total)+1}; return n; });
@@ -1121,7 +1133,7 @@ function WearSvg({id}){ const w=WARD_BY[id]; if(!w) return null; const p={...WEA
 function useWardItems(){
   const [items,setItems]=useState(()=>new Set(DEMO?(/allwear/.test(location.search)?WARD.map(w=>w.id):["hat_jerami","gls_bulat","body_sweater","bow_sakura","sp_tongkat"]):[]));
   const load=useCallback(async()=>{ if(!supabase) return; const {data}=await supabase.from("pet_items").select("id"); if(data) setItems(new Set(data.map(r=>r.id))); },[]);
-  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("pet-items").on("postgres_changes",{event:"*",schema:"public",table:"pet_items"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  useEffect(()=>{ if(!supabase) return; load(); const offR=onRefresh(load); const ch=supabase.channel("pet-items").on("postgres_changes",{event:"*",schema:"public",table:"pet_items"},load).subscribe(); return()=>{offR(); supabase.removeChannel(ch);}; },[load]);
   return [items,setItems];
 }
 const STAR_DAY_CAP=25;
@@ -1250,7 +1262,7 @@ function demoDaily(){ const out=[]; for(let i=0;i<6;i++){ const d=new Date(Date.
 function usePetDaily(){
   const [rows,setRows]=useState(DEMO?demoDaily():[]);
   const load=useCallback(async()=>{ if(!supabase) return; const since=new Date(Date.now()-9*864e5); const {data}=await supabase.from("pet_daily").select("*").gte("day",mkDay(since)).order("day",{ascending:false}); if(data) setRows(data); },[]);
-  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("pet-daily").on("postgres_changes",{event:"*",schema:"public",table:"pet_daily"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  useEffect(()=>{ if(!supabase) return; load(); const offR=onRefresh(load); const ch=supabase.channel("pet-daily").on("postgres_changes",{event:"*",schema:"public",table:"pet_daily"},load).subscribe(); return()=>{offR(); supabase.removeChannel(ch);}; },[load]);
   return [rows,setRows];
 }
 function diaryLine(r){
@@ -1277,7 +1289,7 @@ function CasaPet({notify}){
   const setPose=(p,ms)=>{ clearTimeout(poseT.current); setPoseRaw(p); poseT.current=setTimeout(()=>setPoseRaw("idle"),ms); }; const [busy,setBusy]=useState(false); const now=useNow();
   const [tab,setTab]=useState("rawat"); const [splat,setSplat]=useState(0);
   const load=useCallback(async()=>{ if(!supabase) return; const {data}=await supabase.from("casa_pet").select("*").eq("id",1).maybeSingle(); if(data) setPet(data); },[]);
-  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("casa-pet").on("postgres_changes",{event:"*",schema:"public",table:"casa_pet"},p=>{ if(p.new) setPet(p.new); }).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  useEffect(()=>{ if(!supabase) return; load(); const offR=onRefresh(load); const ch=supabase.channel("casa-pet").on("postgres_changes",{event:"*",schema:"public",table:"casa_pet"},p=>{ if(p.new) setPet(p.new); }).subscribe(); return()=>{offR(); supabase.removeChannel(ch);}; },[load]);
   const st=petNow(pet,now)||{food:0,joy:0,clean:0,xp:0}; const lv=petLevel(st.xp);
   const today=mkDay(); const todayRow=daily.find(r=>r.day===today); const yRow=daily.find(r=>r.day===mkDay(new Date(Date.now()-864e5)));
   const wk=weekStart(); const weekFish=daily.filter(r=>r.day>=wk).reduce((s,r)=>s+(r.fish||0),0); const weekOk=weekFish>=WEEK_GOAL;
@@ -1401,7 +1413,7 @@ function NightSky({notify,isAdmin,onDelete}){
   const [named,setNamed]=useState(()=>{try{return localStorage.getItem("casa-comment-named")==="1";}catch{return false;}});
   const [name,setName]=useState(()=>{try{return localStorage.getItem("casa-comment-name")||"";}catch{return "";}});
   const load=useCallback(async()=>{ if(!supabase) return; const {data}=await supabase.from("stars").select("*").order("created_at",{ascending:false}).limit(400); if(data) setStars(data); },[]);
-  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("casa-stars").on("postgres_changes",{event:"*",schema:"public",table:"stars"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  useEffect(()=>{ if(!supabase) return; load(); const offR=onRefresh(load); const ch=supabase.channel("casa-stars").on("postgres_changes",{event:"*",schema:"public",table:"stars"},load).subscribe(); return()=>{offR(); supabase.removeChannel(ch);}; },[load]);
   const light=async e=>{ e.preventDefault(); const body=text.trim(); if(!body||busy) return; if(named&&!name.trim()){notify("Isi nama dulu, atau pilih anonim.");return;}
     try{const last=Number(localStorage.getItem("casa-star")||0); if(Date.now()-last<30000){notify("Tunggu sebentar sebelum nyalain bintang lagi ✨");return;}}catch{}
     const x=.06+Math.random()*.88, y=.08+Math.random()*.8; const author=named?name.trim().slice(0,40):null; setBusy(true);
@@ -1485,7 +1497,7 @@ const DEMO_COMMENTS=["setuju bangett 🥹","aaa ini manis banget","peluk jauh da
 function useWishComments(wishes,notify){
   const [list,setList]=useState([]);
   const load=useCallback(async()=>{ if(!supabase) return; const {data,error}=await supabase.from("wish_comments").select("*").order("created_at",{ascending:true}).limit(2000); if(!error&&data) setList(data); },[]);
-  useEffect(()=>{ if(!supabase) return; load(); const ch=supabase.channel("casa-wish-comments").on("postgres_changes",{event:"*",schema:"public",table:"wish_comments"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  useEffect(()=>{ if(!supabase) return; load(); const offR=onRefresh(load); const ch=supabase.channel("casa-wish-comments").on("postgres_changes",{event:"*",schema:"public",table:"wish_comments"},load).subscribe(); return()=>{offR(); supabase.removeChannel(ch);}; },[load]);
   useEffect(()=>{ if(!DEMO||!wishes.length||list.length) return; const seed=[]; wishes.slice(0,8).forEach((w,i)=>{ for(let k=0;k<(i%3);k++) seed.push({id:`dc-${i}-${k}`,wish_id:w.id,body:DEMO_COMMENTS[(i+k)%DEMO_COMMENTS.length],created_at:new Date(Date.now()-(i*5+k)*3600e3).toISOString()}); }); setList(seed); },[wishes,list.length]);
   const byWish=useMemo(()=>{const m={}; list.forEach(c=>{(m[c.wish_id]=m[c.wish_id]||[]).push(c);}); return m;},[list]);
   const last=useRef(0);
@@ -1630,7 +1642,7 @@ function useBirthdayCheers(todayList){
   const year=new Date().getFullYear(); const ids=todayList.map(b=>b.id).join(",");
   const [cheers,setCheers]=useState({});
   const load=useCallback(async()=>{ if(!supabase||!ids) return; const {data}=await supabase.from("birthday_cheers").select("birthday_id,total").eq("year",year).in("birthday_id",ids.split(",")); if(data){const m={};data.forEach(r=>m[r.birthday_id]=Number(r.total));setCheers(m);} },[ids,year]);
-  useEffect(()=>{ if(!supabase||!ids) return; load(); const ch=supabase.channel("casa-bday-cheers").on("postgres_changes",{event:"*",schema:"public",table:"birthday_cheers"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load,ids]);
+  useEffect(()=>{ if(!supabase||!ids) return; load(); const offR=onRefresh(load); const ch=supabase.channel("casa-bday-cheers").on("postgres_changes",{event:"*",schema:"public",table:"birthday_cheers"},load).subscribe(); return()=>{offR(); supabase.removeChannel(ch);}; },[load,ids]);
   useEffect(()=>{ if(DEMO&&ids&&!Object.keys(cheers).length){const m={};ids.split(",").forEach((id,i)=>m[id]=12+i*5);setCheers(m);} },[ids]);
   const pending=useRef({}); const timer=useRef({});
   const cheer=id=>{ setCheers(c=>({...c,[id]:(c[id]||0)+1})); if(!supabase) return;
@@ -1762,7 +1774,7 @@ function useBirthdayNotes(birthdays,notify){
     const {data:c}=await supabase.rpc("birthday_note_counts"); if(c){const m={};c.forEach(r=>m[`${r.birthday_id}-${r.year}`]=Number(r.total));setCounts(m);}
     if(todayIds.length){ const {data}=await supabase.from("birthday_notes").select("*").in("birthday_id",todayIds).eq("year",year).order("created_at"); if(data) setNotes(data); } else setNotes([]);
   },[todayIds.join(","),year]);
-  useEffect(()=>{ load(); if(!supabase) return; const ch=supabase.channel("casa-bday-notes").on("postgres_changes",{event:"*",schema:"public",table:"birthday_notes"},load).subscribe(); return()=>{supabase.removeChannel(ch);}; },[load]);
+  useEffect(()=>{ load(); if(!supabase) return; const offR=onRefresh(load); const ch=supabase.channel("casa-bday-notes").on("postgres_changes",{event:"*",schema:"public",table:"birthday_notes"},load).subscribe(); return()=>{offR(); supabase.removeChannel(ch);}; },[load]);
   useEffect(()=>{ if(!DEMO||!todayIds.length||notes.length) return; const seed=DEMO_NOTES.map((body,i)=>({id:`dn${i}`,birthday_id:todayIds[0],year,body,author:i===1?"Contoh Bebek":null,created_at:new Date().toISOString()})); setNotes(seed); setCounts(c=>({...c,[`${todayIds[0]}-${year}`]:seed.length})); },[todayIds.join(",")]);
   const add=async(b,body,author)=>{
     const text=body.trim(); if(!text) return false; const name=(author||"").trim().slice(0,40)||null;
@@ -2085,8 +2097,9 @@ function App(){
       .on("postgres_changes",{event:"*",schema:"public",table:"events"},loadEvents)
       .on("postgres_changes",{event:"*",schema:"public",table:"birthdays"},loadBirthdays)
       .on("postgres_changes",{event:"*",schema:"public",table:"timeline"},loadTimeline)
-      .subscribe();
-    return ()=>{supabase.removeChannel(channel);};
+      .subscribe(st=>{ rtLive.ok=st==="SUBSCRIBED"; });
+    const offR=onRefresh(refreshAll);
+    return ()=>{offR(); supabase.removeChannel(channel);};
   },[]);
 
   useEffect(()=>{
