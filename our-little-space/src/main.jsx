@@ -119,7 +119,7 @@ function useScrollReveal(root,page){
 }
 
 const demoShot=(a,b,w,h,e)=>"data:image/svg+xml;utf8,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='100%' height='100%' fill='url(#g)'/><circle cx='${w*.78}' cy='${h*.22}' r='${Math.min(w,h)*.12}' fill='#ffffff55'/><text x='50%' y='54%' font-size='${Math.min(w,h)*.22}' text-anchor='middle'>${e}</text></svg>`);
-const ADMIN_TABS=[["home","Ringkasan",Home],["foto","Foto",Camera],["video","Video",Video],["agenda","Agenda",CalendarDays],["ultah","Ultah",Cake],["wish","Wish & Saran",Heart],["setting","Pengaturan",Music2]];
+const ADMIN_TABS=[["home","Ringkasan",Home],["foto","Foto",Camera],["video","Video",Video],["agenda","Agenda",CalendarDays],["ultah","Ultah",Cake],["wish","Wish & Saran",Heart],["bintang","Night Sky",Star],["setting","Pengaturan",Music2]];
 const seedMemories = [
   ...(env.VITE_DEMO==="true"?[
     {id:"sample-1",title:"Contoh",image_url:"",photos:[demoShot("#e3e6fb","#aeb2f2",700,700,"🐧")],taken_at:"2026-02-14",created_at:"2026-02-14"},
@@ -1406,6 +1406,18 @@ function CasaPet({notify}){
     {splat>0&&<div className="snow-splat" key={splat} aria-hidden="true"><i/><i/><i/><i/><i/></div>}
   </div>;
 }
+// Admin: kelola bintang Night Sky
+function AdminStars({onDelete}){
+  const [list,setList]=useState(DEMO?DEMO_STARS:null);
+  const load=useCallback(async()=>{ if(!supabase) return; const {data,error}=await supabase.from("stars").select("*").order("created_at",{ascending:false}).limit(400); setList(error?[]:data||[]); },[]);
+  useEffect(()=>{ if(!supabase) return; load(); const offR=onRefresh(load); return offR; },[load]);
+  const del=async id=>{ if(await onDelete(id)) setList(l=>(l||[]).filter(x=>x.id!==id)); };
+  const odd=x=>{ const a=Number(x.x), b=Number(x.y); return !Number.isFinite(a)||!Number.isFinite(b)||a<0||a>1||b<0||b>1; };
+  return <div className="panel manage-panel"><h3><Star size={18}/> Bintang di Night Sky <span className="count">{list?list.length:"…"}</span></h3>
+    {list===null?<p className="subtle">Memuat…</p>:list.length?<div className="manage-scroll" data-lenis-prevent>{list.map(x=><div className="manage-row" key={"s"+x.id}><span>{x.author||"anonim"}</span><b title={x.body}>{excerpt(String(x.body||"(kosong)"),70)}{odd(x)?" · ⚠️ posisi di luar langit":""}</b><small className="suggest-date">{dateLabel(x.created_at)}</small><button onClick={()=>del(x.id)} aria-label="Hapus bintang"><Trash2 size={15}/></button></div>)}</div>:<p className="subtle">Belum ada bintang.</p>}
+  </div>;
+}
+
 // ── Langit bintang Casa ──
 const DEMO_STARS=[["semoga kita tetap kayak gini terus",.18,.32,null],["makasih udah jadi tempat pulang",.42,.18,"Bebek"],["voice jam 3 pagi tetap yang terbaik",.66,.4,null],["kangen semua anak Casa",.83,.22,null],["tahun depan ketemu langsung ya",.3,.62,"Keju"],["kalian lucu banget sumpah",.58,.7,null],["semangat buat yang lagi berjuang",.12,.78,null],["🐧🐧🐧",.9,.66,null]].map(([body,x,y,author],i)=>({id:`ds${i}`,body,x,y,author,created_at:new Date(Date.now()-i*86400e3).toISOString()}));
 function NightSky({notify,isAdmin,onDelete}){
@@ -2628,6 +2640,7 @@ function App(){
             <div className="panel manage-panel"><h3><Heart size={18}/> Kelola wish <span className="count">{wishes.length}</span></h3><div className="manage-scroll" data-lenis-prevent>{[...wishes].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(x=><div className="manage-row" key={"w"+x.id}><span>#{wishNumbers[x.id]}</span><b title={x.body}>{excerpt(x.body,70)}</b><button onClick={()=>deleteRecord("wishes",x.id)} aria-label="Hapus wish"><Trash2 size={15}/></button></div>)}</div></div>
             <div className="panel manage-panel suggest-admin"><h3><Lightbulb size={18}/> Saran masuk <span className="count">{suggestions.length}</span></h3>{suggestions.length?suggestions.map(x=><div className="manage-row" key={x.id}><span className={`cat-tag cat-${x.category}`}>{(SUGGEST_CATS.find(c=>c[0]===x.category)||SUGGEST_CATS[3])[1]}</span><b className="suggest-body">{x.body}</b><small className="suggest-date">{dateLabel(x.created_at)}</small><button onClick={()=>deleteRecord("suggestions",x.id)} aria-label="Hapus saran"><Trash2 size={15}/></button></div>):<p className="subtle">Belum ada saran masuk.</p>}</div>
           </div>}
+          {adminTab==="bintang"&&<div className="admin-split"><AdminStars onDelete={id=>deleteRecord("stars",id)}/></div>}
           {adminTab==="setting"&&<div className="admin-split">
             <form className="panel admin-form" onSubmit={async e=>{e.preventDefault(); await saveSetting("logo_story",(storyInput||logoStory||DEFAULT_LOGO_STORY).trim(),x=>setLogoStory(x)); await saveSetting("logo_credit",(creditInput||logoCredit||DEFAULT_SPACE_HANDLE).trim(),x=>setLogoCredit(x));}}><h3><BookHeart/> Ruang yang mempertemukan kita</h3>
               <p className="subtle">Tampil di halaman Our Journey, bagian "Where it all began".</p>
