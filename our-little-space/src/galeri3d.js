@@ -614,7 +614,7 @@ export async function mountGallery(container, opts) {
     for (let k = 0; k < 60; k++) { const d = SR.d1 + .3 + k * (sl - .6) / 59; M.makeTranslation(SR.x1 + .05, SH - .4 - Math.abs(Math.sin(k * .5)) * .3, -d); fairy.setMatrixAt(fi, M); fairy.setColorAt(fi++, C.set(cols[k % 4])); }
     [SR.d1 + .05, SR.d2 - .05].forEach(d => { for (let k = 0; k < 60; k++) { const x = SR.x1 + .3 + k * (sw - .6) / 59; M.makeTranslation(x, SH - .4 - Math.abs(Math.sin(k * .5)) * .3, -d); fairy.setMatrixAt(fi, M); fairy.setColorAt(fi++, C.set(cols[(k + 1) % 4])); } });
     fairy.count = fi;
-    { const pl = new THREE.PointLight("#fff0dc", 16, 28, 1.1); pl.position.set(cx, SH - .6, -cd); scene.add(pl); }
+    { const pl = new THREE.PointLight("#fff0dc", 16, 28, 1.1); pl.position.set(cx, SH - .6, -cd); scene.add(pl); SECRET.light = pl; }
     // lis dinding bawah warna pink biar nggak polos
     { const wz = new THREE.MeshStandardMaterial({ color: "#4a8fd0", roughness: .85 });
       const wsc = (w, x, d, ry) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, 1.1), wz)); m.position.set(x, .55, -d); m.rotation.y = ry; };
@@ -715,7 +715,7 @@ export async function mountGallery(container, opts) {
     [[-37.3, 86.6], [-22.8, 86.6], [-22.8, 101.4], [-37.3, 101.4]].forEach(([x, d]) => { const pot = add(new THREE.Mesh(new THREE.CylinderGeometry(.3, .24, .5, 14), new THREE.MeshStandardMaterial({ color: "#efe7da", roughness: .6 }))); pot.position.set(x, .25, -d); const bu = add(new THREE.Mesh(new THREE.IcosahedronGeometry(.42, 1), new THREE.MeshStandardMaterial({ color: "#5f9a55", roughness: .9, flatShading: true }))); bu.position.set(x, .8, -d); block(x - .3, x + .3, d - .3, d + .3); });
 
     // ---- penguin-penguin (dibikin satu-satu lalu digabung biar ringan) ----
-    const npcRoots = [];
+    const npcRoots = []; const LIVE = []; SECRET.LIVE = LIVE;
     const bubbles = [];
     const bubble = (text, x, y, d) => { const c = document.createElement("canvas"); const g0 = c.getContext("2d"); g0.font = "700 46px Manrope, sans-serif";
       const tw = Math.ceil(g0.measureText(text).width) + 64; c.width = Math.max(180, tw + 8); c.height = 160; const g = c.getContext("2d"); g.font = "700 46px Manrope, sans-serif"; const W2 = c.width;
@@ -734,13 +734,13 @@ export async function mountGallery(container, opts) {
       if (pose.pad) { const pd = new THREE.Mesh(new THREE.BoxGeometry(.2, .06, .12), PG_MAT.black || dark); pd.position.set(0, .5, .3); p.body.add(pd); }
       if (pose.book) { const bk = new THREE.Mesh(new THREE.BoxGeometry(.26, .2, .03), new THREE.MeshStandardMaterial({ color: pose.book })); bk.position.set(0, .48, .4); bk.rotation.x = -.9; p.body.add(bk); }
       if (pose.cr) p.crown.visible = true;
-      scene.add(p.root); npcRoots.push(p.root); if (!pose.noBlock) block(x - .32, x + .32, d - .32, d + .32); return p; };
+      if (pose.live) { add(p.root); LIVE.push({ p, kind: pose.live, ph: Math.random() * 7 }); } else { scene.add(p.root); npcRoots.push(p.root); } if (!pose.noBlock) block(x - .32, x + .32, d - .32, d + .32); return p; };
     const lie = (x, d, ry, y = .6) => { const p = npc(x, d, 0, { fl: .1, fr: .1 }); p.root.position.y = y; p.root.rotation.set(0, ry, Math.PI / 2 - .2); return p; };
 
     // boneka besar + peti
     { const pl = makePenguin(); pl.root.scale.setScalar(1.6); pl.root.position.set(-37.2, 0, -87.0); pl.root.rotation.y = Math.PI / 2 + .6; pl.crown.visible = true; pl.flipR.rotation.z = 1.3; scene.add(pl.root); npcRoots.push(pl.root); block(-37.9, -36.4, 86.3, 87.7); }
     // 1) main game di TV (3)
-    [98.6, 99.5, 100.4].forEach((d, i) => { npc(-35.9, d, -Math.PI / 2, { sit: true, fx: -1.2, fl: .15, fr: .15, lean: .1, pad: 1, tilt: i === 1 ? .12 : 0 }); });
+    [98.6, 99.5, 100.4].forEach((d, i) => { npc(-35.9, d, -Math.PI / 2, { sit: true, fx: -1.2, fl: .15, fr: .15, lean: .1, pad: 1, tilt: i === 1 ? .12 : 0, live: "game" }); });
     bubble("dikit lagi menang!!", -35.9, 1.45, 98.6, 1.2); bubble("WOI JANGAN DORONG", -35.9, 1.75, 100.4, 1.25);
     // 2) soundboard: satu muter soundboard, satu tutup kuping, satu ketawa
     npc(-32.6, 100.5, Math.PI, { phone: 1, fx: -1.3, fl: .2, fr: .2 }); icon("🔊", -32.6, 1.45, 100.5); icon("📢", -32.2, 1.2, 101.2, .35);
@@ -760,9 +760,9 @@ export async function mountGallery(container, opts) {
     // 5) perang bantal (bercanda, bukan berantem beneran)
     { const pilM = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .95 }), pilM2 = new THREE.MeshStandardMaterial({ color: "#ffd1e3", roughness: .95 });
       const pillow = (p, m, side = 1) => { const pl = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), m); pl.scale.set(.27, .1, .19); pl.position.set(side * .03, -.45, .06); pl.rotation.z = .3; (side > 0 ? p.flipR : p.flipL).add(pl); };
-      const a1 = npc(-35.0, 92.6, Math.PI / 2, { fl: .4, fr: 2.6, lean: .12 }); pillow(a1, pilM);
-      const a2 = npc(-33.9, 92.6, -Math.PI / 2, { fl: 2.2, fr: .5, lean: -.15, tilt: .15 }); pillow(a2, pilM2, -1);
-      const a3 = npc(-35.4, 91.3, Math.PI / 2 + .5, { fl: .3, fr: 2.3 }); pillow(a3, pilM2);
+      const a1 = npc(-35.0, 92.6, Math.PI / 2, { fl: .4, fr: 2.6, lean: .12, live: "pillow" }); pillow(a1, pilM);
+      const a2 = npc(-33.9, 92.6, -Math.PI / 2, { fl: 2.2, fr: .5, lean: -.15, tilt: .15, live: "dodge" }); pillow(a2, pilM2, -1);
+      const a3 = npc(-35.4, 91.3, Math.PI / 2 + .5, { fl: .3, fr: 2.3, live: "pillow" }); pillow(a3, pilM2);
       bubble("rasakan nih! 😆", -35.0, 1.5, 92.6); bubble("ampun ampun 😂", -33.9, 1.8, 92.6); bubble("aku ikutan!!", -35.4, 1.5, 91.3);
       const feathers = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(.06, .025), new THREE.MeshBasicMaterial({ color: "#ffffff", side: THREE.DoubleSide }), 24));
       for (let i = 0; i < 24; i++) { Q.setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3)); P.set(-34.45 + (Math.random() - .5) * 1.4, .5 + Math.random() * 1.2, -(92.4 + (Math.random() - .5) * 1.2)); M.compose(P, Q, S1); feathers.setMatrixAt(i, M); } }
@@ -773,19 +773,19 @@ export async function mountGallery(container, opts) {
       const pil = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .95 })); pil.scale.set(.36, .09, .2); pil.position.set(0, .3, -.66); G.add(pil);
       const p = makePenguin(); p.sleep(); p.root.rotation.x = -Math.PI / 2; p.root.position.set(0, .54, .25); p.flipL.rotation.z = -.15; p.flipR.rotation.z = .15; p.head.rotation.x = .12; G.add(p.root);
       const blM = new THREE.MeshStandardMaterial({ color: col, roughness: .95, side: THREE.DoubleSide });
-      const bl = new THREE.Mesh(new THREE.CylinderGeometry(.56, .56, 1.0, 20, 1, true, Math.PI / 2, Math.PI), blM); bl.rotation.x = Math.PI / 2; bl.scale.set(1, 1, .78); bl.position.set(0, .3, .32); G.add(bl);
-      const fold = new THREE.Mesh(new THREE.CylinderGeometry(.58, .58, .12, 20, 1, true, Math.PI / 2, Math.PI), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .95, side: THREE.DoubleSide })); fold.rotation.x = Math.PI / 2; fold.scale.set(1, 1, .8); fold.position.set(0, .31, -.2); G.add(fold);
+      const bl = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .78, 24, 1, true, Math.PI / 2 - .4, Math.PI + .8), blM); bl.rotation.x = Math.PI / 2; bl.position.set(0, .4, .06); G.add(bl);
+      const fold = new THREE.Mesh(new THREE.TorusGeometry(.5, .045, 8, 24, Math.PI + .8), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .95 })); fold.rotation.z = -.4; fold.position.set(0, .4, -.33); G.add(fold);
       scene.add(G); npcRoots.push(G); const c2 = Math.abs(Math.cos(ry)), s2 = Math.abs(Math.sin(ry)); const hx2 = .5 * c2 + .9 * s2, hd2 = .9 * c2 + .5 * s2; block(x - hx2, x + hx2, d - hd2, d + hd2);
       const hx3 = x - Math.sin(ry) * .45, hd3 = d + Math.cos(ry) * .45; icon("💤", hx3, 1.15, hd3, .38); };
     bed(-37.0, 89.3, 0, "#c9b3ff"); bed(-35.5, 89.1, .2, "#a8d8ff");
     // 7) karaoke + penonton + yang joget
-    npc(-24.6, 88.3, Math.PI, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2 }); bubble("🎶 nyanyi lagu idol kesayangan~", -24.6, 1.65, 88.3, 1.45);
-    { const SG = [-24.6, 88.3]; const p1 = npc(-25.6, 90.6, face(-25.6, 90.6, ...SG), { fl: 2.5, fr: 2.5 }); const p2 = npc(-23.8, 90.9, face(-23.8, 90.9, ...SG), { fl: 2.6, fr: 2.2 });
+    npc(-24.6, 88.3, Math.PI, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2, live: "sing" }); bubble("🎶 nyanyi lagu idol kesayangan~", -24.6, 1.65, 88.3, 1.45);
+    { const SG = [-24.6, 88.3]; const p1 = npc(-25.6, 90.6, face(-25.6, 90.6, ...SG), { fl: 2.5, fr: 2.5, live: "wave" }); const p2 = npc(-23.8, 90.9, face(-23.8, 90.9, ...SG), { fl: 2.6, fr: 2.2, live: "wave" });
       const lsM = new THREE.MeshBasicMaterial({ color: "#7fe8ff" });
       [p1, p2].forEach(p => [p.flipL, p.flipR].forEach((f, k) => { const ls = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .34, 8), lsM); ls.position.set(k ? .03 : -.03, -.4, 0); f.add(ls); })); }
     icon("💙", -25.6, 1.45, 90.6, .32); bubble("oshi-ku cakep bgt 😭", -23.8, 1.5, 90.9, 1.2);
     npc(-27.9, 90.2, face(-27.9, 90.2, -25.6, 90.6), { fl: .3, fr: .9, hz: .15 }); bubble("dasar wota 🙄", -27.9, 1.45, 90.2, 1.0);
-    npc(-26.8, 89.4, face(-26.8, 89.4, -24.6, 88.3), { fl: 2.2, fr: .6, tilt: .25 }); npc(-22.9, 89.3, face(-22.9, 89.3, -24.6, 88.3), { fl: .6, fr: 2.2, tilt: -.25 }); icon("💃", -26.8, 1.35, 89.2, .35);
+    npc(-26.8, 89.4, face(-26.8, 89.4, -24.6, 88.3), { fl: 2.2, fr: .6, tilt: .25, live: "dance" }); npc(-22.9, 89.3, face(-22.9, 89.3, -24.6, 88.3), { fl: .6, fr: 2.2, tilt: -.25, live: "dance" }); icon("💃", -26.8, 1.35, 89.2, .35);
     // 8) gosip di meja bundar
     [[-31.4, 94.6], [-32.4, 95.6], [-31.4, 96.6], [-30.4, 95.6]].forEach(([x, d], i) => npc(x, d, face(x, d, -31.4, 95.6), { fl: i === 1 ? 1 : .25, fr: i === 3 ? 1.1 : .25, lean: .1, tilt: i === 0 ? .1 : 0 }));
     bubble("eh tau nggak…", -32.4, 1.45, 95.6, 1.05); bubble("HAH SERIUS?", -30.4, 1.75, 95.6, 1.05); bubble("fomo banget lu 🙄", -31.4, 1.45, 96.6, 1.1);
@@ -829,7 +829,7 @@ export async function mountGallery(container, opts) {
       const balls = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.075, 8, 6), new THREE.MeshStandardMaterial({ roughness: .4 }), 320));
       for (let i = 0; i < 320; i++) { M.makeTranslation(PX + (Math.random() - .5) * 2, .07 + Math.random() * .28, -(PD + (Math.random() - .5) * 2)); balls.setMatrixAt(i, M); balls.setColorAt(i, C.set(["#ff5f7e", "#ffd23f", "#4fc3f7", "#81e07a", "#b388ff"][i % 5])); }
       block(PX - H2 - .1, PX + H2 + .1, PD - H2 - .1, PD + H2 + .1);
-      const a = npc(PX - .45, PD + .3, Math.PI * .8, { fl: 2.6, fr: 2.6, noBlock: 1 }); a.root.position.y = -.2;
+      const a = npc(PX - .45, PD + .3, Math.PI * .8, { fl: 2.6, fr: 2.6, noBlock: 1, live: "bounce", y: -.2 });
       const b = npc(PX + .45, PD - .35, -Math.PI * .3, { fl: .4, fr: .4, noBlock: 1 }); b.root.position.y = -.55;
       icon("🤸", PX - .45, 1.35, PD + .3, .38); bubble("sini masuk!!", PX + .45, 1.05, PD - .35); }
     // mesin jackpot
@@ -850,6 +850,25 @@ export async function mountGallery(container, opts) {
       const fl3 = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.018, 6, 5), new THREE.MeshBasicMaterial({ color: "#ffcf4a" }), 3)); [-.06, 0, .06].forEach((o, i) => { M.makeTranslation(-31.15 + o, .74, -95.85); fl3.setMatrixAt(i, M); }); }
     // animasi (cuma jalan pas ruangan kelihatan)
     ANIM.push((t, dt) => { if (!SECRET_G.visible) return;
+      const party = SECRET.partyT > 0; if (party) SECRET.partyT -= dt;
+      // penguin yang bergerak
+      LIVE.forEach(l => { const p = l.p; if (l.by == null) { l.by = p.root.position.y; l.ry = p.root.rotation.y; l.fl = p.flipL.rotation.z; l.fr = p.flipR.rotation.z; } const ph = t + l.ph;
+        if (party && l.kind !== "game") { p.root.position.y = l.by + Math.abs(Math.sin(ph * 7)) * .15; p.root.rotation.y = l.ry + ph * 3; p.flipL.rotation.z = -(1.6 + Math.sin(ph * 12) * .8); p.flipR.rotation.z = 1.6 + Math.cos(ph * 12) * .8; p.body.rotation.z = Math.sin(ph * 9) * .2; return; }
+        if (l.kind === "dance") { p.root.rotation.y = l.ry + Math.sin(ph * 2) * .7; p.body.rotation.z = Math.sin(ph * 8) * .2; p.flipL.rotation.z = -(1.2 + Math.sin(ph * 8) * .9); p.flipR.rotation.z = 1.2 + Math.cos(ph * 8) * .9; p.root.position.y = l.by + Math.abs(Math.sin(ph * 8)) * .08; }
+        else if (l.kind === "wave") { p.flipL.rotation.z = -(2.2 + Math.sin(ph * 6) * .5); p.flipR.rotation.z = 2.2 + Math.sin(ph * 6 + 1) * .5; p.root.position.y = l.by + Math.abs(Math.sin(ph * 6)) * .05; }
+        else if (l.kind === "sing") { p.body.rotation.z = Math.sin(ph * 2) * .1; p.head.rotation.x = -.2 + Math.sin(ph * 2) * .1; p.flipL.rotation.z = -(.35 + Math.abs(Math.sin(ph * 2)) * .8); }
+        else if (l.kind === "pillow") { p.flipR.rotation.z = 1.4 + (Math.sin(ph * 5) * .5 + .5) * 1.4; p.body.rotation.x = .05 + Math.sin(ph * 5) * .12; }
+        else if (l.kind === "dodge") { p.body.rotation.z = .15 + Math.sin(ph * 5) * .2; p.root.position.y = l.by + Math.abs(Math.sin(ph * 5)) * .06; }
+        else if (l.kind === "game") { p.body.rotation.x = .1 + Math.sin(ph * 9) * .05; p.body.rotation.z = Math.sin(ph * 3) * .12; }
+        else if (l.kind === "bounce") { p.root.position.y = l.by + Math.abs(Math.sin(ph * 4)) * .45; } });
+      if (SECRET.disks) SECRET.disks.forEach((dk, i) => dk.rotation.y = t * (party ? 9 : 2) * (i ? -1 : 1));
+      if (SECRET.btn) SECRET.btn.material.emissiveIntensity = .4 + Math.abs(Math.sin(t * 4)) * .8;
+      // lampu pesta
+      if (SECRET.light) { if (party) { SECRET.light.color.setHSL((t * .4) % 1, .9, .6); SECRET.light.intensity = 18 + Math.sin(t * 12) * 6; spots.material.opacity = .85; if (Math.random() < dt * 1.8) confetti(SR.x1 + 3 + Math.random() * 18, 3.2, SR.d1 + 3 + Math.random() * 16, 50); }
+        else if (SECRET.wasParty) { SECRET.light.color.set("#fff0dc"); SECRET.light.intensity = 16; spots.material.opacity = .5; } SECRET.wasParty = party; }
+      // bintang jatuh di atap kaca
+      { const sh = SECRET.shoot; sh.next -= dt; if (sh.next <= 0 && sh.t <= 0) { sh.t = 1; sh.next = 2.5 + Math.random() * 4; sh.x0 = -34 + Math.random() * 4; sh.d0 = 91.5 + Math.random() * 3; }
+        if (sh.t > 0) { sh.t -= dt * 1.4; const k = 1 - sh.t; sh.m.position.set(sh.x0 + k * 7, SH - .05, -(sh.d0 + k * 2.2)); sh.m.rotation.z = -.3; sh.m.material.opacity = Math.sin(Math.PI * k) * .95; } else sh.m.material.opacity = 0; }
       for (let i = 0; i < BAL_N; i++) { const [x, d, y, ph] = balData[i]; M.makeTranslation(x + Math.sin(t * .4 + ph) * .08, y + Math.sin(t * .9 + ph) * .08, -d); balloons.setMatrixAt(i, M); } balloons.instanceMatrix.needsUpdate = true;
       disco.rotation.y = t * .8;
       for (let i = 0; i < 18; i++) { const a = t * .7 + i * .35, r = .6 + (i % 4) * .55; Q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); P.set(DISCO[0] + Math.cos(a) * r, .2 + (r < 1.3 ? .0 : -.18), -(DISCO[1] + Math.sin(a) * r)); M.compose(P, Q, S1); spots.setMatrixAt(i, M); } spots.instanceMatrix.needsUpdate = true;
@@ -857,13 +876,31 @@ export async function mountGallery(container, opts) {
       if (SECRET.slot) { const k = Math.floor(t * 6); for (let i = 0; i < 16; i++) SECRET.slot.bulbs.setColorAt(i, C.set((i + k) % 2 ? "#ffd23f" : "#ff5f7e")); SECRET.slot.bulbs.instanceColor.needsUpdate = true;
         if (SECRET.pull > 0) { SECRET.pull = Math.max(0, SECRET.pull - dt); const e = Math.sin(Math.PI * (1 - SECRET.pull / .5)); SECRET.slot.lever.rotation.x = e * .9; SECRET.slot.knob.position.set(.52, 1.33 - e * .2, e * .25); } } });
     SECRET.SLOT = SLOT;
+    // meja DJ + tombol pesta
+    const DJ = { x: -28.0, d: 87.0 };
+    { const g = new THREE.Group(); g.position.set(DJ.x, 0, -DJ.d); add(g);
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.6, .9, .6), new THREE.MeshStandardMaterial({ color: "#23264a", roughness: .4, metalness: .3 })); desk.position.y = .45; g.add(desk);
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .5), new THREE.MeshBasicMaterial({ map: cvTex(256, 86, (gg, w, h) => { const gr = gg.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, "#ff5f7e"); gr.addColorStop(.5, "#b388ff"); gr.addColorStop(1, "#4fc3f7"); gg.fillStyle = gr; gg.fillRect(0, 0, w, h); gg.fillStyle = "#fff"; gg.font = "800 34px Manrope, sans-serif"; gg.textAlign = "center"; gg.textBaseline = "middle"; gg.fillText("DJ CASA", w / 2, h / 2 + 2); }) })); front.position.set(0, .5, .305); g.add(front);
+      [-.45, .45].forEach(x => { const disk = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .03, 24), new THREE.MeshStandardMaterial({ color: "#111", roughness: .2 })); disk.position.set(x, .915, 0); g.add(disk); SECRET.disks = (SECRET.disks || []).concat(disk); });
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(.09, .1, .06, 18), new THREE.MeshStandardMaterial({ color: "#ff2d55", emissive: "#ff2d55", emissiveIntensity: .6 })); btn.position.set(0, .93, .12); g.add(btn); SECRET.btn = btn;
+      block(DJ.x - .85, DJ.x + .85, DJ.d - .35, DJ.d + .35); }
+    bubble("pencet tombol merahnya!", -28.0, 1.55, 87.0);
+    SECRET.DJ = DJ;
+    // atap kaca: langit malam penuh bintang + bintang jatuh
+    { const skyT = cvTex(1024, 768, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w * .7); gr.addColorStop(0, "#2a2f7a"); gr.addColorStop(1, "#0b0d2a"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 700; i++) { const r = Math.random(); g.fillStyle = `rgba(255,255,255,${.3 + Math.random() * .7})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, r < .9 ? .9 : 1.9, 0, 7); g.fill(); }
+        g.globalAlpha = .25; const au = g.createLinearGradient(0, h * .2, w, h * .6); au.addColorStop(0, "rgba(120,255,200,0)"); au.addColorStop(.5, "rgba(120,255,200,1)"); au.addColorStop(1, "rgba(160,120,255,0)"); g.fillStyle = au; g.beginPath(); g.ellipse(w * .5, h * .42, w * .55, h * .12, -.25, 0, 7); g.fill(); g.globalAlpha = 1; });
+      const SW = 9, SL = 7; const sky = add(new THREE.Mesh(new THREE.PlaneGeometry(SW, SL), new THREE.MeshBasicMaterial({ map: skyT }))); sky.rotation.x = Math.PI / 2; sky.position.set(-30, SH - .02, -94); sky.userData.keep = 1;
+      [[0, -SL / 2, SW, .14], [0, SL / 2, SW, .14], [-SW / 2, 0, .14, SL], [SW / 2, 0, .14, SL]].forEach(([ox, od, w, dd]) => { const m = add(new THREE.Mesh(new THREE.BoxGeometry(w, .14, dd), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .5 }))); m.position.set(-30 + ox, SH - .08, -(94 + od)); m.userData.keep = 1; });
+      for (let k = 1; k < 3; k++) { const m = add(new THREE.Mesh(new THREE.BoxGeometry(.08, .1, SL), new THREE.MeshStandardMaterial({ color: "#ffffff" }))); m.position.set(-30 - SW / 2 + k * SW / 3, SH - .07, -94); m.userData.keep = 1; }
+      const shoot = add(new THREE.Mesh(new THREE.PlaneGeometry(1.1, .035), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))); shoot.rotation.x = Math.PI / 2; shoot.userData.keep = 1; SECRET.shoot = { m: shoot, t: 0, next: 2 }; }
     // sebar isi ruangan ke ruangan baru yang lebih luas (ukuran barang tetap, cuma posisinya)
     const V = new THREE.Vector3(), Qd = new THREE.Quaternion(), Sd = new THREE.Vector3();
     SECRET_G.children.slice(childStart).forEach(o => { if (o.userData.keep) return;
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); M.decompose(V, Qd, Sd); const [nx, nd] = T(V.x, -V.z); V.x = nx; V.z = -nd; M.compose(V, Qd, Sd); o.setMatrixAt(i, M); } o.instanceMatrix.needsUpdate = true; }
       else { const [nx, nd] = T(o.position.x, -o.position.z); o.position.x = nx; o.position.z = -nd; } });
     npcRoots.forEach(r => { const [nx, nd] = T(r.position.x, -r.position.z); r.position.x = nx; r.position.z = -nd; });
-    DISCO = T(...DISCO); TANK = T(...TANK); { const [a2, b2] = T(SLOT.x, SLOT.d); SLOT.x = a2; SLOT.d = b2; }
+    DISCO = T(...DISCO); TANK = T(...TANK); { const [a2, b2] = T(SLOT.x, SLOT.d); SLOT.x = a2; SLOT.d = b2; } { const [a3, b3] = T(DJ.x, DJ.d); DJ.x = a3; DJ.d = b3; }
     // gabungin semua penguin jadi beberapa mesh aja per bahan (biar ringan dirender)
     const byMat = new Map();
     npcRoots.forEach(r => { r.updateMatrixWorld(true); r.traverse(o => { if (!o.isMesh || !o.visible) return; let vis = true; let q = o; while (q) { if (!q.visible) { vis = false; break; } q = q.parent; } if (!vis) return;
@@ -911,6 +948,7 @@ export async function mountGallery(container, opts) {
   const lanternGeo = new THREE.CylinderGeometry(.16, .12, .34, 12, 1, true);
   let feedT = 0, feedAt = null;
   const FX_ACT = {
+    party() { SECRET.partyT = 20; onAct && onAct("party"); },
     coin(p) { const a = Math.random() * 7, r = .3 + Math.random() * 1.3; const to = { x: FOUNT.x + Math.cos(a) * r, d: FOUNT.d + Math.sin(a) * r };
       const m = new THREE.Mesh(coinGeo, coinMat); scene.add(m); flying.push({ m, t: 0, dur: .9, from: { x: p.x, y: (p.y || 0) + .9, d: p.d }, to: { ...to, y: .5 }, h: 1.4, end: () => { ripple(to.x, .51, to.d, 1.2); m.position.y = .27; m.rotation.set(Math.random() * .3, 0, Math.random() * .3); coins.push(m); if (coins.length > 60) { const o = coins.shift(); scene.remove(o); } } }); },
     feed(p) { feedT = 8; const a = Math.atan2(p.d - POND.d, p.x - POND.x); feedAt = { x: POND.x + Math.cos(a) * 1.6, d: POND.d + Math.sin(a) * 1.6 };
@@ -1472,7 +1510,7 @@ export async function mountGallery(container, opts) {
       if (bo !== st.nearOther) { st.nearOther = bo; onNearOther && onNearOther(bo ? { id: bo, name: others.get(bo).name } : null); }
       const low = st.y < 1;
       const sp = !low ? null : Math.hypot(PIANO.x - st.x, PIANO.d - st.d) < 2.3 ? "piano" : Math.hypot(FOUNT.x - st.x, FOUNT.d - st.d) < 3.9 ? "fountain" : Math.hypot(POND.x - st.x, POND.d - st.d) < 4.3 ? "pond"
-        : Math.hypot(SAKURA.x - st.x, SAKURA.d - st.d) < 3.7 ? "sakura" : (st.d > NIGHT.d1 + .5 && st.d < NIGHT.d2 - .5) ? "lantern" : (!SECRET.open && st.x < -19.3 && Math.abs(st.d - SR.door) < 2.4) ? "shelf" : (SECRET.open && SECRET.SLOT && Math.hypot(SECRET.SLOT.x - st.x, SECRET.SLOT.d - st.d) < 1.9) ? "jackpot" : null;
+        : Math.hypot(SAKURA.x - st.x, SAKURA.d - st.d) < 3.7 ? "sakura" : (st.d > NIGHT.d1 + .5 && st.d < NIGHT.d2 - .5) ? "lantern" : (!SECRET.open && st.x < -19.3 && Math.abs(st.d - SR.door) < 2.4) ? "shelf" : (SECRET.open && SECRET.SLOT && Math.hypot(SECRET.SLOT.x - st.x, SECRET.SLOT.d - st.d) < 1.9) ? "jackpot" : (SECRET.open && SECRET.DJ && Math.hypot(SECRET.DJ.x - st.x, SECRET.DJ.d - st.d) < 2) ? "party" : null;
       if (sp !== st.spot) { st.spot = sp; onSpot && onSpot(sp); } }
     // pintu rahasia kebuka kalau semua ikan udah ketemu
     if (!SECRET.open && st.spot === "shelf" && FISH.every(f => f.got)) { SECRET.open = true; SECRET.t = 0; confetti(-21, 1.6, SR.door, 60); onSecret && onSecret("open"); }
