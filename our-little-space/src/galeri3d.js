@@ -181,6 +181,18 @@ function pgMat() {
   });
   return PG_MAT;
 }
+let AURA_TEX = null;
+function auraTex() {
+  if (AURA_TEX) return AURA_TEX;
+  const mk = (w, draw) => { const c = document.createElement("canvas"); c.width = c.height = w; draw(c.getContext("2d"), w); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  AURA_TEX = {
+    ring: mk(256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, w * .2, w / 2, w / 2, w * .5); gr.addColorStop(0, "rgba(255,190,60,0)"); gr.addColorStop(.52, "rgba(245,180,40,.85)"); gr.addColorStop(.62, "rgba(255,225,130,.75)"); gr.addColorStop(.75, "rgba(240,170,40,.35)"); gr.addColorStop(1, "rgba(240,160,30,0)"); g.fillStyle = gr; g.fillRect(0, 0, w, w);
+      g.fillStyle = "rgba(255,250,220,.9)"; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.beginPath(); g.arc(w / 2 + Math.cos(a) * w * .36, w / 2 + Math.sin(a) * w * .36, 4, 0, 7); g.fill(); } }),
+    glow: mk(128, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, "rgba(255,200,80,.8)"); gr.addColorStop(.5, "rgba(250,180,50,.3)"); gr.addColorStop(1, "rgba(240,160,30,0)"); g.fillStyle = gr; g.fillRect(0, 0, w, w); }),
+    star: mk(64, (g, w) => { const c = w / 2; const gr = g.createRadialGradient(c, c, 0, c, c, c); gr.addColorStop(0, "rgba(255,250,215,1)"); gr.addColorStop(.3, "rgba(255,200,60,.95)"); gr.addColorStop(1, "rgba(240,160,30,0)"); g.fillStyle = gr; g.beginPath(); g.moveTo(c, 0); g.quadraticCurveTo(c, c, w, c); g.quadraticCurveTo(c, c, c, w); g.quadraticCurveTo(c, c, 0, c); g.quadraticCurveTo(c, c, c, 0); g.fill(); }),
+  };
+  return AURA_TEX;
+}
 function makePenguin() {
   const G = pgGeo(), Mt = pgMat();
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -216,9 +228,11 @@ function makePenguin() {
   const crown = new THREE.Group(); crown.position.y = .4; head.add(crown); crown.visible = false;
   add(crown, new THREE.CylinderGeometry(.1, .1, .05, 16, 1, true), Mt.gold);
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(crown, G.spike, Mt.gold, [Math.cos(a) * .1, .06, Math.sin(a) * .1]); }
-  // aura emas (hadiah jackpot)
+  // aura emas (hadiah jackpot): cahaya lembut, lingkaran di kaki, kilau yang naik pelan
   const aura = new THREE.Group(); aura.visible = false; root.add(aura);
-  for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(.045), Mt.gold); m.userData.a = i / 10 * Math.PI * 2; m.userData.h = .2 + (i % 3) * .35; aura.add(m); }
+  { const T2 = auraTex(); const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: T2.ring, transparent: true, depthWrite: false, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; aura.add(ring); aura.userData.ring = ring;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: T2.glow, transparent: true, depthWrite: false, opacity: .22 })); glow.scale.set(1.4, 1.7, 1); glow.position.y = .6; aura.add(glow); aura.userData.glow = glow;
+    aura.userData.sp = []; for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: T2.star, transparent: true, depthWrite: false })); sp.userData.a = i * 2.4; sp.userData.r = .32 + (i % 4) * .07; sp.userData.o = i / 14; aura.add(sp); aura.userData.sp.push(sp); } }
   // air mata (buat yang sedih)
   const cry = () => [-1, 1].forEach(s => { add(head, G.sph, Mt.glass, [s * .1, -.1, .29], [.016, .03, .014]); add(head, G.sph, Mt.glass, [s * .105, -.16, .28], [.013, .022, .012]); });
   // mata merem (buat yang tidur)
@@ -266,7 +280,8 @@ function animPenguin(p, o, dt, t) {
   const sq = o.jump >= 0 ? 1 : 1 + Math.sin(t * 2.2) * .012;
   p.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
   p.root.position.set(o.x, y, -o.d); if (spin) p.root.rotation.y = p.face + spin;
-  if (p.aura.visible) p.aura.children.forEach((m, i) => { const a = m.userData.a + t * 1.6; m.position.set(Math.cos(a) * .5, m.userData.h + Math.sin(t * 2 + i) * .08, Math.sin(a) * .5); m.rotation.y = t * 3; });
+  if (p.aura.visible) { const u = p.aura.userData; u.ring.rotation.z = t * .6; const pl = 1 + Math.sin(t * 2.4) * .08; u.ring.scale.set(pl, pl, 1); u.glow.material.opacity = .18 + Math.sin(t * 2.4) * .05;
+    u.sp.forEach(sp => { const k = (t * .35 + sp.userData.o) % 1, a = sp.userData.a + t * .8; sp.position.set(Math.cos(a) * sp.userData.r, .05 + k * 1.45, Math.sin(a) * sp.userData.r); const z = .09 * Math.sin(Math.PI * k) + .02; sp.scale.set(z, z, 1); sp.material.opacity = Math.sin(Math.PI * k); }); }
 }
 
 export async function mountGallery(container, opts) {
