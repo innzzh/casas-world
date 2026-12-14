@@ -861,6 +861,7 @@ function Gallery3D({photos,onOpen,onClose}){
             <text x={W/2} y={T+.2} textAnchor="middle" fontSize="1.1" fill="#cfd2f5">pintu masuk</text>
             {people.map((p,i)=><g key={"u"+i}><circle cx={X(p.x)} cy={Y(p.d)} r={p.me?.75:.6} fill={p.me?"#ff8fb1":"#7fe0ff"} stroke="#fff" strokeWidth=".15"/><text x={X(p.x)} y={Y(p.d)-1} textAnchor="middle" fontSize="1.05" fill="#fff" fontWeight="700">{p.name}</text></g>)}
           </svg>
+          <div className="g3-tele"><b>Teleport</b><div>{md.spots.map(t=><button key={t.name} type="button" onClick={()=>{ setFade(true); setTimeout(()=>{ api.current?.goSpot(t.name); setFade(false); setMapOpen(false); },220); }}>{t.icon} {t.name}</button>)}</div></div>
           <ul className="g3-people">{people.map((p,i)=><li key={i} className={p.me?"me":""}><span/>{p.name}<em>{where(p)}</em></li>)}</ul>
         </div>
       </div>; })()}
@@ -1556,9 +1557,11 @@ function GalleryViewer({photos,index,onClose,onIndex,reacts={},onReact,album={}}
   const touch=useRef(null); const open=index!=null&&index>=0&&photos[index];
   useEffect(()=>{ if(open) missionHit("photo"); },[!!open]);
   useEffect(()=>{ if(!open) return; const k=e=>{if(e.key==="Escape")onClose(); if(e.key==="ArrowRight")onIndex(i=>Math.min(photos.length-1,i+1)); if(e.key==="ArrowLeft")onIndex(i=>Math.max(0,i-1));}; window.addEventListener("keydown",k); const o=document.body.style.overflow; document.body.style.overflow="hidden"; return()=>{window.removeEventListener("keydown",k);document.body.style.overflow=o;}; },[open,photos.length,onClose,onIndex]);
+  useEffect(()=>{ if(!open) return; document.body.classList.add("gal-open"); return ()=>document.body.classList.remove("gal-open"); },[!!open]);
   if(!open) return null;
   const go=d=>onIndex(i=>Math.max(0,Math.min(photos.length-1,i+d)));
-  return <div className="gal-view" onClick={onClose} role="dialog" aria-modal="true" aria-label="Foto">
+  // lewat portal ke body biar selalu tampil di atas Galeri 3D
+  return createPortal(<div className="gal-view" onClick={onClose} role="dialog" aria-modal="true" aria-label="Foto">
     <div className="gal-stage" onClick={e=>e.stopPropagation()} onTouchStart={e=>{touch.current=e.touches[0].clientX;}} onTouchEnd={e=>{if(touch.current==null)return;const dx=e.changedTouches[0].clientX-touch.current;if(Math.abs(dx)>40)go(dx<0?1:-1);touch.current=null;}}>
       <span className="gal-frame" key={photos[index].key}><img src={photos[index].src} alt=""/></span>
     </div>
@@ -1568,7 +1571,7 @@ function GalleryViewer({photos,index,onClose,onIndex,reacts={},onReact,album={}}
     <span className="gal-count">{index+1} / {photos.length}</span>
     <div className="gal-stk" onClick={e=>e.stopPropagation()}><StickerReacts list={reacts[`photo:${photos[index].key}`]||[]} max={6} size={34}/><button type="button" className="gal-stk-btn" onClick={()=>setPicking(v=>!v)}>🏷️ Tempel stiker</button>
       {picking&&<div className="gal-picker"><StickerPicker album={album} title="Tempel stiker di foto ini" onClose={()=>setPicking(false)} onPick={async st=>{setPicking(false); await onReact(`photo:${photos[index].key}`,st);}}/></div>}</div>
-  </div>;
+  </div>,document.body);
 }
 function MemoryViewer({m,onClose}){
   const photos=memPhotos(m); const [i,setI]=useState(0); const touch=useRef(null);

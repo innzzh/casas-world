@@ -1072,6 +1072,11 @@ export async function mountGallery(container, opts) {
     const pt = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) { const x = pt.x, d = -pt.z; if (Math.hypot(x - st.x, d - st.d) < 25 && !blocked(x, d)) return { type: "floor", x, d }; }
     return null;
   }
+  // titik teleport tiap ruangan
+  const SPOTS = [["Lobi", "⛲", 0, 1.6, 0], ["Balkon", "🏛️", 20, 5.6, Math.PI], ["Biru Malam", "💙", 0, 13.4, 0], ["Senja", "🌅", 6, 25.4, 0], ["Taman Mint", "🌿", 0, 37.4, 0], ["Salju", "❄️", -11, 51.4, 0], ["Sakura", "🌸", -4, 63.4, 0], ["Langit Malam", "🌙", -9, 75.4, 0], ["Lavender", "💜", 11, 87.4, 0], ["Ruang Penghargaan", "🏆", 0, DEPTH + 1.4, 0], ["Ruang Rahasia", "🗝️", -25.5, 94, -Math.PI / 2]];
+  function goSpot(name) { const sp = SPOTS.find(q => q[0] === name); if (!sp) return; if (name === "Ruang Rahasia" && !SECRET.open) return;
+    if (st.sitting) standUp(); st.target = null; st.vx = st.vd = 0; st.x = sp[2]; st.d = sp[3]; st.y = groundAt(st.x, st.d); st.yaw = sp[4]; st.wdir = sp[4]; st.pitch = 0;
+    st.cx = st.x - Math.sin(st.yaw) * 4.6; st.cd = st.d - Math.cos(st.yaw) * 4.6; st.cdist = null; stream(st.x, st.d); }
   function jumpTo(i) {
     const s = SLOTS[i]; if (!s) return;
     let x = s.x + s.nx * 1.6, d = s.d - s.nz * 1.6;
@@ -1088,6 +1093,8 @@ export async function mountGallery(container, opts) {
   const tick = now => {
     if (!running) return;
     const dt = Math.min(.05, (now - last) / 1000); last = now;
+    // lagi lihat foto: galeri diem dulu biar HP nggak berat
+    if (document.body.classList.contains("gal-open")) { raf = requestAnimationFrame(tick); return; }
     const k = st.keys;
     let ix = st.input.x + ((k.ArrowRight || k.d) ? 1 : 0) - ((k.ArrowLeft || k.a) ? 1 : 0);
     let iy = st.input.y + ((k.ArrowUp || k.w) ? 1 : 0) - ((k.ArrowDown || k.s) ? 1 : 0);
@@ -1203,11 +1210,12 @@ export async function mountGallery(container, opts) {
     emote(e) { popEmote(() => ({ x: st.x, d: st.d }), e); if (e === "🎉" || e === "👏") confetti(st.x, 1.5, st.d, e === "🎉" ? 70 : 30); },
     goAwards() { st.y = 0; st.x = 0; st.d = DEPTH + 1.4; st.yaw = 0; st.wdir = 0; st.basis = 0; st.cx = 0; st.cd = st.d - 4.6; st.dir = "back"; },
     goHall() { st.y = 0; st.x = START.x; st.d = START.d; st.yaw = 0; st.wdir = 0; st.basis = 0; st.cx = START.x; st.cd = START.d - 4.6; st.dir = "back"; },
-    mapData() { return { W: HALL_W, depth: DEPTH, AW, AD, door: DOOR, walls: W.map(w => ({ x1: w.x1, x2: w.x2, d1: w.d1, d2: w.d2, cross: w.kind === "cross" })), rooms: ZONES.map(z => ({ name: z.name, d1: z.d1, d2: z.d2, color: z.panel })), marks: [{ x: 0, d: 6.6, i: "⛲" }, { x: PIANO.x, d: PIANO.d, i: "🎹" }, { x: -7, d: 44, i: "🪷" }, { x: 9, d: 45, i: "🌳" }, { x: 0, d: 55.6, i: "❄️" }, { x: 0, d: 68, i: "🌸" }, { x: 14, d: 77, i: "🌙" }, { x: 0, d: 93, i: "🛋️" }, { x: 0, d: DEPTH + AD - 3.4, i: "🏆" }], lounge: { ...LOUNGE }, awards: AWARD_SPOTS.map(a => ({ x: a.x, d: a.d })), photos: photos.map((p, i) => p ? { x: SLOTS[i].x, d: SLOTS[i].d } : null).filter(Boolean), me: { x: st.x, d: st.d }, others: [...others.values()].map(v => ({ name: v.name, x: v.x, d: v.d })) }; },
+    mapData() { return { W: HALL_W, depth: DEPTH, AW, AD, door: DOOR, walls: W.map(w => ({ x1: w.x1, x2: w.x2, d1: w.d1, d2: w.d2, cross: w.kind === "cross" })), rooms: ZONES.map(z => ({ name: z.name, d1: z.d1, d2: z.d2, color: z.panel })), spots: SPOTS.filter(q => q[0] !== "Ruang Rahasia" || SECRET.open).map(q => ({ name: q[0], icon: q[1] })), marks: [{ x: 0, d: 6.6, i: "⛲" }, { x: PIANO.x, d: PIANO.d, i: "🎹" }, { x: -7, d: 44, i: "🪷" }, { x: 9, d: 45, i: "🌳" }, { x: 0, d: 55.6, i: "❄️" }, { x: 0, d: 68, i: "🌸" }, { x: 14, d: 77, i: "🌙" }, { x: 0, d: 93, i: "🛋️" }, { x: 0, d: DEPTH + AD - 3.4, i: "🏆" }], lounge: { ...LOUNGE }, awards: AWARD_SPOTS.map(a => ({ x: a.x, d: a.d })), photos: photos.map((p, i) => p ? { x: SLOTS[i].x, d: SLOTS[i].d } : null).filter(Boolean), me: { x: st.x, d: st.d }, others: [...others.values()].map(v => ({ name: v.name, x: v.x, d: v.d })) }; },
     look(dx, dy) { st.yaw += dx * .0055; st.pitch = Math.max(-.25, Math.min(.7, st.pitch + dy * .003)); if (!st.lock) st.basis = st.yaw; },
     setDragging(v) { st.dragging = v; },
     removeOther,
     me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), y: +st.y.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0, cr: me3.crown.visible ? 1 : 0 }; },
+    goSpot,
     play(kind) { if (FX_ACT[kind]) FX_ACT[kind]({ x: st.x, d: st.d, y: st.y }); },
     secretOpen() { return SECRET.open; },
     walkTo(x, d) { if (st.sitting) standUp(); st.target = { x, d }; },

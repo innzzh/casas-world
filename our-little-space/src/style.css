@@ -2911,3 +2911,7 @@ body.mus-open .party,body.mus-open .parade,body.mus-open .egg-fab,body.mus-open 
 .g3-stamp b{font:800 12.5px Manrope,sans-serif}.g3-stamp small{font:600 11px Manrope,sans-serif}
 .g3-stamp.got{border:2px solid #c0392b33;background:#fff;color:#c0392b;transform:rotate(var(--r));box-shadow:0 4px 12px #c0392b1a}
 .g3-stamp.got span{background:#fff2ee}.g3-stamp.got b{color:#3a2f45}
+.g3-tele{margin:12px 0 4px}.g3-tele b{display:block;margin-bottom:8px;color:#fff;font:800 13px Manrope,sans-serif}
+.g3-tele div{display:flex;flex-wrap:wrap;gap:6px}
+.g3-tele button{border:1px solid #ffffff26;border-radius:999px;padding:7px 12px;background:#ffffff14;color:#fff;font:700 12px Manrope,sans-serif;cursor:pointer}
+.g3-tele button:hover{background:#ffffff2a}
