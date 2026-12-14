@@ -744,12 +744,12 @@ export async function mountGallery(container, opts) {
     bed(-37.0, 89.3, 0, "#c9b3ff"); bed(-35.5, 89.1, .2, "#a8d8ff");
     // 7) karaoke + penonton + yang joget
     npc(-24.6, 88.3, Math.PI, { y: .18, fr: 1.1, fl: .35, fxr: -1.2, hx: -.2 }); bubble("🎶 nyanyi lagu idol kesayangan~", -24.6, 1.65, 88.3, 1.45);
-    { const p1 = npc(-25.6, 90.6, Math.PI, { fl: 2.5, fr: 2.5 }); const p2 = npc(-23.8, 90.9, Math.PI * .9, { fl: 2.6, fr: 2.2 });
+    { const SG = [-24.6, 88.3]; const p1 = npc(-25.6, 90.6, face(-25.6, 90.6, ...SG), { fl: 2.5, fr: 2.5 }); const p2 = npc(-23.8, 90.9, face(-23.8, 90.9, ...SG), { fl: 2.6, fr: 2.2 });
       const lsM = new THREE.MeshBasicMaterial({ color: "#7fe8ff" });
       [p1, p2].forEach(p => [p.flipL, p.flipR].forEach((f, k) => { const ls = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .34, 8), lsM); ls.position.set(k ? .03 : -.03, -.4, 0); f.add(ls); })); }
     icon("💙", -25.6, 1.45, 90.6, .32); bubble("oshi-ku cakep bgt 😭", -23.8, 1.5, 90.9, 1.2);
     npc(-27.9, 90.2, face(-27.9, 90.2, -25.6, 90.6), { fl: .3, fr: .9, hz: .15 }); bubble("dasar wota 🙄", -27.9, 1.45, 90.2, 1.0);
-    npc(-26.8, 89.2, Math.PI * 1.1, { fl: 2.2, fr: .6, tilt: .25 }); npc(-22.9, 89.0, Math.PI * .8, { fl: .6, fr: 2.2, tilt: -.25 }); icon("💃", -26.8, 1.35, 89.2, .35);
+    npc(-26.8, 89.4, face(-26.8, 89.4, -24.6, 88.3), { fl: 2.2, fr: .6, tilt: .25 }); npc(-22.9, 89.3, face(-22.9, 89.3, -24.6, 88.3), { fl: .6, fr: 2.2, tilt: -.25 }); icon("💃", -26.8, 1.35, 89.2, .35);
     // 8) gosip di meja bundar
     [[-31.4, 94.6], [-32.4, 95.6], [-31.4, 96.6], [-30.4, 95.6]].forEach(([x, d], i) => npc(x, d, face(x, d, -31.4, 95.6), { fl: i === 1 ? 1 : .25, fr: i === 3 ? 1.1 : .25, lean: .1, tilt: i === 0 ? .1 : 0 }));
     bubble("eh tau nggak…", -32.4, 1.45, 95.6, 1.05); bubble("HAH SERIUS?", -30.4, 1.75, 95.6, 1.05); bubble("fomo banget lu 🙄", -31.4, 1.45, 96.6, 1.1);
