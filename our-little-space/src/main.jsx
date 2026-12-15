@@ -733,7 +733,7 @@ const g3Audio={ctx:null,
   tone(freq,vol=.3,len=1.6,type="triangle"){ const c=this.ctx; if(!c||c.state!=="running") return; const t=c.currentTime; const o=c.createOscillator(), o2=c.createOscillator(), g=c.createGain(); o.type=type; o2.type="sine"; o.frequency.value=freq; o2.frequency.value=freq*2; const g2=c.createGain(); g2.gain.value=.25;
     g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.008); g.gain.exponentialRampToValueAtTime(.0008,t+len); o.connect(g); o2.connect(g2); g2.connect(g); g.connect(this.out); o.start(t); o2.start(t); o.stop(t+len+.05); o2.stop(t+len+.05); } };
 // efek suara kecil buat Obby (dibikin pakai oscillator, nggak perlu file)
-g3Audio.sweep=function(f0,f1,vol=.2,len=.2,type="sine"){ const c=this.ctx; if(!c||c.state!=="running") return; const t=c.currentTime; const o=c.createOscillator(), g=c.createGain(); o.type=type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+len); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.01); g.gain.exponentialRampToValueAtTime(.0008,t+len); o.connect(g); g.connect(this.out); o.start(t); o.stop(t+len+.05); };
+g3Audio.sweep=function(f0,f1,vol=.2,len=.2,type="sine"){ const c=this.ctx; if(!c||c.state!=="running"||!this.sfxOn) return; const t=c.currentTime; const o=c.createOscillator(), g=c.createGain(); o.type=type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+len); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.01); g.gain.exponentialRampToValueAtTime(.0008,t+len); o.connect(g); g.connect(this.out); o.start(t); o.stop(t+len+.05); };
 g3Audio.sfx=function(k,v){ if(!this.get()) return;
   if(k==="jump") this.sweep(260,620,.12,.16,"triangle");
   else if(k==="land") this.sweep(160,60,Math.min(.25,.06+v*.02),.14,"sine");
@@ -741,10 +741,13 @@ g3Audio.sfx=function(k,v){ if(!this.get()) return;
   else if(k==="boing") { this.sweep(140,900,.2,.42,"triangle"); this.sweep(280,1400,.06,.42,"sine"); }
   else if(k==="slide") this.sweep(900,180,.08,2.4,"sine");
   else if(k==="fall") this.sweep(520,110,.16,.7,"triangle");
+  else if(!this.sfxOn) return;
   else if(k==="start") [0,4,7].forEach((n,i)=>setTimeout(()=>this.tone(noteFreq(n+12),.12,.3),i*80));
   else if(k==="win") [0,4,7,12,16,19,24].forEach((n,i)=>setTimeout(()=>this.tone(noteFreq(n+5),.16,.9),i*95)); };
 // suara piano yang lebih tebal: beberapa harmonik, palu, filter yang meredup, gema ruangan
-g3Audio.piano=function(freq,vel=.9,sus=false,font="grand"){ const c=this.ctx; if(!c||c.state!=="running") return; const t=c.currentTime;
+g3Audio.sfxOn=(()=>{ try{ return localStorage.getItem("casa-galeri-sfx")!=="0"; }catch{ return true; } })(); g3Audio.lastNote=0;
+g3Audio.bgm=function(freq,vol,len,type){ if(performance.now()-this.lastNote<2600) vol*=.15; this.tone(freq,vol,len,type); };
+g3Audio.piano=function(freq,vel=.9,sus=false,font="grand"){ const c=this.ctx; if(!c||c.state!=="running") return; this.lastNote=performance.now(); if(!this.sfxOn) return; const t=c.currentTime;
   if(!this.pOut){ const comp=c.createDynamicsCompressor(); comp.threshold.value=-14; comp.knee.value=10; comp.ratio.value=4; comp.attack.value=.003; comp.release.value=.2;
     const mg=c.createGain(); mg.gain.value=1.35; mg.connect(comp); comp.connect(c.destination);
     const rv=c.createConvolver(); const L=c.sampleRate*2.2, ir=c.createBuffer(2,L,c.sampleRate); for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch); for(let i=0;i<L;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3.2); } rv.buffer=ir;
@@ -889,8 +892,8 @@ function Gallery3D({photos,onOpen,onClose}){
   const zoneRef=useRef(""); useEffect(()=>{ zoneRef.current=zone; },[zone]);
   // musik pesta 20 detik
   const partyMusic=()=>{ const c=g3Audio.get(); if(!c) return; let k=0; const bass=[0,0,7,7,5,5,3,3], mel=[12,16,19,16,14,17,21,17,12,16,19,24,21,19,16,14];
-    const iv=setInterval(()=>{ if(k%2===0) g3Audio.tone(noteFreq(bass[(k/2|0)%8]-24),.22,.35,"square"); g3Audio.tone(noteFreq(mel[k%16]),.09,.25,"triangle"); if(k%4===0) g3Audio.tone(70,.3,.12,"sine"); k++; if(k>=160) clearInterval(iv); },125); };
-  const [tour,setTour]=useState(null); const [fade,setFade]=useState(false); const [music,setMusic]=useState(false);
+    const iv=setInterval(()=>{ if(k%2===0) g3Audio.bgm(noteFreq(bass[(k/2|0)%8]-24),.22,.35,"square"); g3Audio.bgm(noteFreq(mel[k%16]),.09,.25,"triangle"); if(k%4===0) g3Audio.bgm(70,.3,.12,"sine"); k++; if(k>=160) clearInterval(iv); },125); };
+  const [tour,setTour]=useState(null); const [fade,setFade]=useState(false); const [music,setMusic]=useState(false); const [sfxOn,setSfxOn]=useState(g3Audio.sfxOn);
   useEffect(()=>{ pianoRef.current=piano; },[piano]);
   useEffect(()=>{ if(spot!=="piano") setPiano(false); },[spot]);
   useEffect(()=>{ if(!piano){ api.current?.leavePiano(); return; } const iv=setInterval(()=>{ const st=api.current?.state; if(st&&!(st.sitting&&st.sitting.piano)) setPiano(false); },300); return ()=>clearInterval(iv); },[piano]);
@@ -988,7 +991,7 @@ function Gallery3D({photos,onOpen,onClose}){
   const throwCoin=e=>{ e?.preventDefault(); const w=cleanChat(wish); doPlay("coin"); mission("coin"); if(w) api.current?.say("me","🪙 "+w); setWish(""); setWishOpen(false); say("Koinnya masuk! Semoga terkabul ✨"); };
   const startTour=()=>{ if(tour){ setTour(null); return; } const s=Math.max(0,api.current?.state.near??0); setTour({i:s,start:Date.now()}); setHint(false); };
   // musik latar kotak musik
-  useEffect(()=>{ if(!music) return; const c=g3Audio.get(); if(!c) return; let k=0; const iv=setInterval(()=>{ const m=MUSIC[k%MUSIC.length]; g3Audio.tone(noteFreq(m+12)*.5*2,.07,2.2,"sine"); if(k%4===0) g3Audio.tone(noteFreq(MUSIC[(k/4|0)%4*4]-12),.05,3,"sine"); k++; },420); return ()=>clearInterval(iv); },[music]);
+  useEffect(()=>{ if(!music) return; const c=g3Audio.get(); if(!c) return; let k=0; const iv=setInterval(()=>{ const m=MUSIC[k%MUSIC.length]; g3Audio.bgm(noteFreq(m+12)*.5*2,.07,2.2,"sine"); if(k%4===0) g3Audio.bgm(noteFreq(MUSIC[(k/4|0)%4*4]-12),.05,3,"sine"); k++; },420); return ()=>clearInterval(iv); },[music]);
   const sendChat=e=>{ e.preventDefault(); const t=cleanChat(draft); if(!t) return; const ok=net.current?.sendChat(t); if(ok==="hidden"){ say("Lagi mode ngumpet, chat dimatiin dulu"); return; } if(ok===false){ say("Tunggu sebentar ya, 1 pesan tiap 2 detik"); return; } setDraft(""); };
   const snap=()=>{ const url=api.current?.snapshot(); if(!url) return; setFlash(true); setTimeout(()=>setFlash(false),350); const l=document.createElement("a"); l.href=url; l.download=`galeri-kenangan-${Date.now()}.jpg`; document.body.appendChild(l); l.click(); l.remove(); say("Foto tersimpan 📸"); };
   const toggleRun=()=>{ const v=!run; setRun(v); api.current?.setRun(v); };
@@ -1115,6 +1118,8 @@ function Gallery3D({photos,onOpen,onClose}){
     {setOpen&&<div className="g3-set"><div className="g3-set-head"><b>Pengaturan</b><button type="button" onClick={()=>setSetOpen(false)}>✕</button></div>
       <label>Grafik</label><div className="g3-seg">{[["rendah","Rendah","HP lama / biar adem"],["sedang","Sedang","seimbang"],["tinggi","Tinggi","paling bagus, ada bayangan"]].map(([k,l,d])=><button key={k} type="button" className={(quality||(window.innerWidth<700?"sedang":"tinggi"))===k?"on":""} onClick={()=>pickQuality(k)}><b>{l}</b><small>{d}</small></button>)}</div>
       <label>Musik latar</label><div className="g3-seg"><button type="button" className={music?"on":""} onClick={()=>{ g3Audio.get(); setMusic(true); }}><b>🎶 Nyala</b></button><button type="button" className={!music?"on":""} onClick={()=>setMusic(false)}><b>🔇 Mati</b></button></div>
+      <small className="g3-set-note">Musik latar & musik pesta otomatis mengecil waktu ada yang main piano.</small>
+      <label>Suara piano & efek</label><div className="g3-seg"><button type="button" className={sfxOn?"on":""} onClick={()=>{ g3Audio.get(); g3Audio.sfxOn=true; setSfxOn(true); try{ localStorage.setItem("casa-galeri-sfx","1"); }catch{} }}><b>🎹 Nyala</b></button><button type="button" className={!sfxOn?"on":""} onClick={()=>{ g3Audio.sfxOn=false; setSfxOn(false); try{ localStorage.setItem("casa-galeri-sfx","0"); }catch{} }}><b>🔇 Mati</b></button></div>
       {meAdm&&<><label>👑 Admin</label><div className="g3-seg"><button type="button" className={hidden?"on":""} onClick={()=>{ setHidden(h=>!h); say(hidden?"Kamu kelihatan lagi":"Mode ngumpet: nggak ada yang bisa lihat kamu 👻"); }}><b>👻 Mode ngumpet {hidden?"(nyala)":"(mati)"}</b><small>pinguin & namamu nggak kelihatan, chat dimatiin</small></button></div></>}
     </div>}
     {bookOpen&&<div className="g3-bigmap" onClick={()=>setBookOpen(false)}><div className="g3-book" onClick={e=>e.stopPropagation()}>

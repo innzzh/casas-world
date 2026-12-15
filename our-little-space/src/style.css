@@ -3047,3 +3047,16 @@ body.mus-open .upd-banner{bottom:auto;top:calc(60px + env(safe-area-inset-top))}
   .pv-autop{left:50%;transform:translateX(-50%)}
 }
 .pv-autop .pa-stopall{border:0;border-radius:999px;padding:9px;background:#ff4d4d;color:#fff;font:800 13px Manrope,sans-serif;cursor:pointer}
+.g3-set-note{display:block;margin:-2px 0 6px;color:#b9bce0;font:600 11px Manrope,sans-serif}
+@media (max-width:700px){
+  .g3-hud{padding:9px 10px 18px;gap:6px}
+  .g3-hud-r{gap:4px}
+  .g3-ic{width:34px;height:34px;font-size:15px}
+  .g3-hud-l b{font-size:15px!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .g3-hud-l small{font-size:9.5px}
+  .g3-chips{flex-wrap:wrap;gap:4px}
+  .g3-chips .g3-fish,.g3-chips .g3-me{font-size:10.5px;padding:2px 7px;margin-top:2px}
+  .g3-daily{top:92px}
+  .g3-obby{top:118px}
+}
+@media (max-width:380px){.g3-ic{width:31px;height:31px;font-size:14px}.g3-hud-r{gap:3px}}
