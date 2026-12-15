@@ -1,6 +1,6 @@
 // Jalur cadangan khusus Storage Supabase (upload & lihat foto) buat jaringan yang ngeblok supabase.co.
 // Rewrite biasa (/sb) nggak bisa dipakai buat Storage karena Supabase ngecek host aslinya ("Invalid tenant id").
-const SB = (process.env.VITE_SUPABASE_URL || "https://qbqrkxznegurqthvzvpr.supabase.co").replace(/\/$/, "");
+const SB = (process.env.VITE_SUPABASE_URL || "https://qbqrkxznegurqthvzvpr.supabase.co").trim().replace(/[/.\s]+$/, "");
 const PASS = ["authorization", "apikey", "content-type", "x-upsert", "cache-control", "x-client-info", "range", "if-none-match"];
 const BACK = ["content-type", "cache-control", "etag", "last-modified", "content-range", "accept-ranges"];
 

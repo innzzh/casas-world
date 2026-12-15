@@ -20,7 +20,7 @@ import "./style.css";
 const env = import.meta.env;
 // Kalau jaringan pengunjung memblokir *.supabase.co, request otomatis dialihkan
 // lewat domain web sendiri (/sb → rewrite Vercel ke Supabase).
-const SB_URL=(env.VITE_SUPABASE_URL||"").replace(/\/+$/,"");
+const SB_URL=(env.VITE_SUPABASE_URL||"").trim().replace(/[\/.\s]+$/,""); // titik/spasi nyasar di ujung bikin upload foto gagal
 let sbViaProxy=false; try{ sbViaProxy=sessionStorage.getItem("casa-sb-proxy")==="1"; }catch{}
 // Storage lewat fungsi khusus (Supabase Storage nolak kalau lewat rewrite biasa), sisanya lewat /sb
 const toProxy=u=>{ if(typeof location==="undefined"||!SB_URL||!u.startsWith(SB_URL)) return u; const rest=u.slice(SB_URL.length); return rest.startsWith("/storage/v1/")?location.origin+"/api/sbs?p="+encodeURIComponent(rest):location.origin+"/sb"+rest; };
