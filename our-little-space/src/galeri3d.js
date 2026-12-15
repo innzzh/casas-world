@@ -328,7 +328,7 @@ function animPenguin(p, o, dt, t) {
 }
 
 export async function mountGallery(container, opts) {
-  const { base = "./", onNear, onReady, onZone, onAward, onMap, onSeat, onNearOther, onSpot, onFish, onNote, onAct, onSecret, onObby, awards = [], awardsTitle = "", awardsClosing = "" } = opts;
+  const { base = "./", onNear, onReady, onZone, onAward, onMap, onSeat, onNearOther, onSpot, onFish, onNote, onAct, onSecret, onObby, onAdmGuest, awards = [], awardsTitle = "", awardsClosing = "" } = opts;
   const L = buildLayout(); const DEPTH = L.depth, SLOTS = L.slots;
   const mobile = window.matchMedia("(max-width: 700px)").matches || window.innerWidth < 700;
   const renderer = new THREE.WebGLRenderer({ antialias: !mobile, alpha: false, powerPreference: "high-performance" });
@@ -1271,7 +1271,14 @@ export async function mountGallery(container, opts) {
     // sofa + meja kopi + lampu lantai
     const sofa = new THREE.Group(); sofa.position.set(cx - 2.2, 0, -(cd + 2.9)); add(sofa);
     [[0, .3, 0, 2.2, .3, .9], [0, .68, -.36, 2.2, .6, .22], [-1.0, .48, 0, .26, .5, .9], [1.0, .48, 0, .26, .5, .9]].forEach(([x, y, z, a, b, c]) => { const m = new THREE.Mesh(RB2(a, b, c, .1), velvet); m.position.set(x, y, z); sofa.add(m); });
-    DECOR_BLOCKS.push([cx - 3.4, cx - 1.0, cd + 2.4, cd + 3.4]);
+    DECOR_BLOCKS.push([cx - 3.4, cx - 1.0, cd + 2.4, cd + 3.4, .5]); PLATS.push({ i: -2, x: cx - 2.2, d: cd + 2.9, x0: cx - 2.2, d0: cd + 2.9, top: .45, th: .45, w: 2.2, dd: .9, g: null, mat: null, solid: true, stand: 0, back: 0, vx: 0, vd: 0 });
+    A.sofa = { x: cx - 2.1, d: cd + 2.9 };
+    // tempat duduk di ruang admin (arah hadap ikut kursinya)
+    A.seats = [{ x: cx - 2.45, d: cd + 2.85, y: .42, dir: Math.PI, stand: [cx - .5, cd + 2.9], alt: [cx - 3.9, cd + 2.3] }, { x: cx - 1.75, d: cd + 2.85, y: .42, dir: Math.PI, stand: [cx - .5, cd + 2.9], alt: [cx - 3.9, cd + 2.3] },
+      { x: DX, d: DD + .85, y: .44, dir: Math.PI, stand: [DX + .9, DD + 1.4], alt: [DX - .9, DD + 1.4] }];
+    // bantal duduk di depan jendela buat merenung
+    { const cu = add(new THREE.Mesh(new THREE.CylinderGeometry(.42, .45, .14, 24), new THREE.MeshStandardMaterial({ color: "#8d97a6", roughness: 1 }))); cu.position.set(cx - 2.3, .07, -(A.d2 - 1.45)); cu.scale.z = .85;
+      A.win = { x: cx - 2.3, d: A.d2 - 1.45 }; A.seats.push({ x: cx - 2.3, d: A.d2 - 1.45, y: .06, dir: 0, reflect: true, stand: [cx - 2.3, A.d2 - 2.6], alt: [cx - 3.4, A.d2 - 2.2] }); }
     box(1.0, .06, .6, woodL, cx - 2.2, .42, cd + 1.7, 0, .02); [-1, 1].forEach(sg => box(.06, .38, .5, wood, cx - 2.2 + sg * .42, .2, cd + 1.7)); DECOR_BLOCKS.push([cx - 2.75, cx - 1.65, cd + 1.35, cd + 2.05]);
     const cup = add(new THREE.Mesh(new THREE.CylinderGeometry(.05, .04, .09, 12), paper)); cup.position.set(cx - 2.0, .5, -(cd + 1.7));
     const fpole = add(new THREE.Mesh(new THREE.CylinderGeometry(.02, .03, 1.6, 8), brass)); fpole.position.set(cx - 3.7, .8, -(cd + 3.1));
@@ -1307,9 +1314,11 @@ export async function mountGallery(container, opts) {
     // tali polaroid di atas sofa + lampu kerlip
     { const y0 = 2.55, d0 = cd + 3.9, n = 9; const line = add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 4.6, 4), new THREE.MeshBasicMaterial({ color: "#d9cdb4" }))); line.rotation.z = Math.PI / 2; line.position.set(cx - 2.2, y0 + .18, -(d0 + .3));
       for (let k = 0; k < n; k++) { const x = cx - 4.3 + k * .52, sag = Math.sin(k / (n - 1) * Math.PI) * .18; const g = new THREE.Group(); g.position.set(x, y0 - sag, -(d0 + .28)); g.rotation.set(0, 0, (k % 2 ? .1 : -.08)); add(g);
-        const card = new THREE.Mesh(new THREE.PlaneGeometry(.34, .4), new THREE.MeshStandardMaterial({ color: "#fbf7ee", roughness: 1, side: THREE.DoubleSide })); g.add(card);
-        const ph = new THREE.Mesh(new THREE.PlaneGeometry(.29, .28), new THREE.MeshStandardMaterial({ color: "#8d8a86", roughness: .8 })); ph.position.set(0, .035, .002); ph.userData.ar = .29 / .28; g.add(ph); A.frames.push(ph);
-        const pin = new THREE.Mesh(new THREE.BoxGeometry(.03, .06, .015), new THREE.MeshStandardMaterial({ color: "#c9a35c" })); pin.position.set(0, .2, .01); g.add(pin); }
+        g.position.y += .2; const hang = new THREE.Group(); hang.position.y = -.2; g.add(hang); const z0 = g.rotation.z, ph0 = k * 1.7;
+        ANIM.push(t => { if (!ADM_G.visible) return; g.rotation.z = z0 + Math.sin(t * .9 + ph0) * .05; g.rotation.x = Math.sin(t * .7 + ph0 * .6) * .06; });
+        const card = new THREE.Mesh(new THREE.PlaneGeometry(.34, .4), new THREE.MeshStandardMaterial({ color: "#fbf7ee", roughness: 1, side: THREE.DoubleSide })); hang.add(card);
+        const ph = new THREE.Mesh(new THREE.PlaneGeometry(.29, .28), new THREE.MeshStandardMaterial({ color: "#8d8a86", roughness: .8 })); ph.position.set(0, .035, .002); ph.userData.ar = .29 / .28; hang.add(ph); A.frames.push(ph);
+        const pin = new THREE.Mesh(new THREE.BoxGeometry(.03, .06, .015), new THREE.MeshStandardMaterial({ color: "#c9a35c" })); pin.position.set(0, .2, .01); hang.add(pin); }
       const fairy = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.025, 6, 5), new THREE.MeshBasicMaterial({ color: "#ffd9a0" }), 22)); for (let k = 0; k < 22; k++) { const t = k / 21; M.makeTranslation(cx - 4.5 + t * 4.6, y0 + .14 - Math.sin(t * Math.PI) * .2 + (k % 2) * .03, -(d0 + .32)); fairy.setMatrixAt(k, M); } A.fairy = fairy; }
     // kotak kenangan di lantai dengan foto berserakan
     { const bx = cx - .4, bd = cd - 2.6; const boxM = new THREE.MeshStandardMaterial({ color: "#a8845c", roughness: .8 });
@@ -1327,10 +1336,8 @@ export async function mountGallery(container, opts) {
       for (let k = 0; k < 4; k++) { const st2 = add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .35, 4), new THREE.MeshStandardMaterial({ color: "#6b7a4a" }))); st2.position.set(tx + .3 + (k - 1.5) * .03, .82, -td); st2.rotation.z = (k - 1.5) * .35; const hd = add(new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), new THREE.MeshStandardMaterial({ color: "#8c5a6a", roughness: .9 }))); hd.position.set(tx + .3 + (k - 1.5) * .12, .9 - Math.abs(k - 1.5) * .12, -td); }
       [[tx + .3 + .02, .48], [tx + .3 - .14, .47]].forEach(([x, y], k) => { const pt = add(new THREE.Mesh(new THREE.PlaneGeometry(.04, .03), new THREE.MeshStandardMaterial({ color: "#8c5a6a", side: THREE.DoubleSide }))); pt.rotation.x = -Math.PI / 2; pt.position.set(x, y, -(td + .12 + k * .05)); });
       const tb = add(new THREE.Mesh(new THREE.BoxGeometry(.22, .1, .12), new THREE.MeshStandardMaterial({ color: "#e9e4f0", roughness: .8 }))); tb.position.set(tx - .3, .5, -td); const tis = add(new THREE.Mesh(new THREE.ConeGeometry(.04, .08, 5), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 }))); tis.position.set(tx - .3, .58, -td); }
-    // selimut di sofa
-    { const bl = add(new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3, 8, 8), new THREE.MeshStandardMaterial({ color: "#9aa7b8", roughness: 1, side: THREE.DoubleSide, map: cvTex(128, 128, (g, w) => { g.fillStyle = "#9aa7b8"; g.fillRect(0, 0, w, w); g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 6; for (let x = 0; x < w; x += 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, w); g.stroke(); g.beginPath(); g.moveTo(0, x); g.lineTo(w, x); g.stroke(); } }) })));
-      const pos = bl.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); pos.setZ(i, Math.sin(pos.getX(i) * 6) * .04 + (y < -.2 ? (y + .2) * -.9 : 0)); } bl.geometry.computeVertexNormals();
-      bl.rotation.set(-Math.PI / 2 + .25, 0, .4); bl.position.set(cx - 1.7, .5, -(cd + 2.7)); }
+    // selimut terlipat di lengan sofa
+    { const bm = new THREE.MeshStandardMaterial({ color: "#9aa7b8", roughness: 1 }); [0, 1, 2].forEach(k => { const f = add(new THREE.Mesh(new RoundedBoxGeometry(.5, .06, .7, 3, .03), bm)); f.position.set(cx - 1.2, .64 + k * .055, -(cd + 2.85)); f.rotation.y = .08 * (k - 1); }); }
     // lilin (di meja & lantai dekat jendela)
     { const wax = new THREE.MeshStandardMaterial({ color: "#f4ecdc", roughness: .7 }); const flames = [];
       [[A.desk.x + .9, .82, A.desk.d - 1.2, .14], [A.desk.x + .78, .82, A.desk.d - 1.05, .09], [cx - 1.0, 0, A.d2 - .6, .22], [cx - .75, 0, A.d2 - .5, .14], [cx - 2.0, 0, A.d2 - .55, .18]].forEach(([x, y, d, h]) => { const c = add(new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, h, 12), wax)); c.position.set(x, y + h / 2, -d);
@@ -1364,7 +1371,8 @@ export async function mountGallery(container, opts) {
       DECOR_BLOCKS.push([A.x1, TX + .35, TD - 1.15, TD + 1.15]);
       // beanbag melingkar menghadap TV, kosong semua
       [["#8d97a6", 1.7, -1.0], ["#a89a8a", 2.1, 0], ["#7f8f86", 1.7, 1.0], ["#9a8fa6", 2.6, -1.6]].forEach(([c, ox, od], k) => { const r = .5; const b = add(new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }))); b.scale.set(1, .55, 1); b.position.set(TX + ox, r * .45, -(TD + od));
-        const dent = add(new THREE.Mesh(new THREE.SphereGeometry(r * .62, 16, 10), new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(.85), roughness: 1 }))); dent.scale.set(1, .25, 1); dent.position.set(TX + ox - .05, r * .62, -(TD + od)); DECOR_BLOCKS.push([TX + ox - .4, TX + ox + .4, TD + od - .4, TD + od + .4]); });
+        const dent = add(new THREE.Mesh(new THREE.SphereGeometry(r * .62, 16, 10), new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(.85), roughness: 1 }))); dent.scale.set(1, .25, 1); dent.position.set(TX + ox - .05, r * .62, -(TD + od)); DECOR_BLOCKS.push([TX + ox - .4, TX + ox + .4, TD + od - .4, TD + od + .4]);
+        (A.seats = A.seats || []).push({ x: TX + ox, d: TD + od, y: .3, dir: -Math.PI / 2, stand: [TX + ox + .8, TD + od], alt: [TX + ox + .8, TD + od + .8] }); });
       // stik game berdebu di lantai
       const pad = (x, d, ry, col) => { const g = new THREE.Group(); g.position.set(x, .04, -d); g.rotation.y = ry; add(g); const m = new THREE.MeshStandardMaterial({ color: col, roughness: .7 });
         const body = new THREE.Mesh(RB3(.26, .05, .13, .025), m); g.add(body); [-1, 1].forEach(sg => { const h = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), m); h.scale.set(1, .5, 1.3); h.position.set(sg * .11, -.005, .05); g.add(h); const st1 = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .02, 10), dark); st1.position.set(sg * .05, .035, .0); g.add(st1); });
@@ -1374,8 +1382,8 @@ export async function mountGallery(container, opts) {
       const hs = add(new THREE.Mesh(new THREE.TorusGeometry(.12, .025, 8, 20, Math.PI), dark)); hs.position.set(TX + .1, .55, -(TD - .8)); hs.rotation.set(0, Math.PI / 2, 0); }
     // kalender "mabar": awal tahun penuh tanda, makin ke sini makin kosong
     { const cal = add(new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.25), new THREE.MeshStandardMaterial({ map: cvTex(400, 500, (g, W2, H2) => { g.fillStyle = "#f6f4ef"; g.fillRect(0, 0, W2, H2); g.fillStyle = "#2b2e35"; g.font = "800 30px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("jadwal mabar", W2 / 2, 46);
-        const bl = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"], marks = [9, 8, 7, 7, 5, 4, 3, 2, 1, 1, 0, 0];
-        bl.forEach((m, k) => { const x = 22 + (k % 3) * 124, y = 72 + Math.floor(k / 3) * 104; g.strokeStyle = "rgba(0,0,0,.12)"; g.lineWidth = 2; g.strokeRect(x, y, 112, 94); g.fillStyle = "#6a7180"; g.font = "700 18px Manrope, sans-serif"; g.textAlign = "left"; g.fillText(m, x + 8, y + 22);
+        const bl = ["Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des", "Jan"], marks = [10, 9, 8, 7, 6, 4, 3, 2, 1, 1, 0, 0];
+        bl.forEach((m, k) => { const x = 22 + (k % 3) * 124, y = 72 + Math.floor(k / 3) * 104; g.strokeStyle = "rgba(0,0,0,.12)"; g.lineWidth = 2; g.strokeRect(x, y, 112, 94); g.fillStyle = "#6a7180"; g.font = "700 18px Manrope, sans-serif"; g.textAlign = "left"; g.fillText(m, x + 8, y + 22); if (k === 0) { g.fillStyle = "#d1495b"; g.font = "600 13px Manrope, sans-serif"; g.fillText("awal Casa ♡", x + 44, y + 22); } if (k === 11) { g.fillStyle = "rgba(0,0,0,.35)"; g.font = "italic 600 26px Georgia, serif"; g.fillText("?", x + 50, y + 66); }
           for (let q = 0; q < marks[k]; q++) { g.strokeStyle = "#d1495b"; g.lineWidth = 3; g.beginPath(); g.arc(x + 18 + (q % 5) * 20, y + 44 + Math.floor(q / 5) * 26, 8, 0, 7); g.stroke(); } });
         g.fillStyle = "#d1495b"; g.font = "italic 600 20px Georgia, serif"; g.textAlign = "center"; g.fillText("kapan lagi ya?", W2 * .78, H2 - 22); }), roughness: .9 })));
       cal.position.set(A.x1 + .03, 2.0, -(TD - 2.2)); cal.rotation.y = Math.PI / 2; }
@@ -1390,10 +1398,55 @@ export async function mountGallery(container, opts) {
         const lt = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(170,210,255,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .35 })); lt.scale.set(.5, .5, 1); lt.position.set(0, .62, .3); p.body.add(lt); add(p.root); return p; };
       sitAlone(cx - 3.0, .44, cd + 2.9, 0, .78);            // ujung sofa
       sitAlone(A.x2 - .9, 0, A.d1 + 3.2, -Math.PI / 2 - .4, .72); // pojok dekat rak
-      sitAlone(cx - 1.2, 0, A.d2 - .9, Math.PI * .9, .7);    // di bawah jendela, ngadep hujan
+      sitAlone(cx + .2, 0, A.d2 - .9, Math.PI * .9, .7);    // di bawah jendela, ngadep hujan
       sitAlone(TX + 3.3, 0, TD + 2.4, -2.2, .7);             // jauh dari beanbag
-      DECOR_BLOCKS.push([A.x2 - 1.3, A.x2 - .5, A.d1 + 2.8, A.d1 + 3.6], [cx - 1.6, cx - .8, A.d2 - 1.3, A.d2 - .5], [TX + 2.9, TX + 3.7, TD + 2.0, TD + 2.8]); }
+      DECOR_BLOCKS.push([A.x2 - 1.3, A.x2 - .5, A.d1 + 2.8, A.d1 + 3.6], [cx - .2, cx + .6, A.d2 - 1.3, A.d2 - .5], [TX + 2.9, TX + 3.7, TD + 2.0, TD + 2.8]); }
     ANIM.push(t => { if (!ADM_G.visible || st.x < HALL_W / 2 - 4) return; if (A.tvGlow) A.tvGlow.material.opacity = .17 + Math.sin(t * 1.4) * .03; });
+  }
+  // déjà vu: bayangan kenangan waktu dulu masih rame main bareng
+  { const A = ADM, cx = (A.x1 + A.x2) / 2, cd = (A.d1 + A.d2) / 2; const add = o => { ADM_G.add(o); return o; };
+    const TX = A.x1 + .45, TD = A.d2 - 3.2; const ghosts = [];
+    const ghostMat = () => new THREE.MeshBasicMaterial({ color: "#bcd4ff", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    [[1.7, -1.0, -Math.PI / 2 - .3], [2.1, 0, -Math.PI / 2], [1.7, 1.0, -Math.PI / 2 + .3], [2.6, -1.6, -Math.PI / 2 - .5]].forEach(([ox, od, ry], k) => {
+      const p = makePenguin(); const m = ghostMat(); p.root.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; } if (o.isSprite) o.visible = false; }); p.aura.visible = false; p.crown.visible = false;
+      p.root.scale.setScalar(.8); p.root.position.set(TX + ox, .42, -(TD + od)); p.root.rotation.y = ry; p.footL.position.set(-.13, .1, .3); p.footR.position.set(.13, .1, .3); p.flipL.rotation.set(-1.1, 0, -.2); p.flipR.rotation.set(-1.1, 0, .2);
+      add(p.root); ghosts.push({ p, m, ph: k * 1.7 }); });
+    // emote samar di atas mereka (ketawa, seru)
+    const emo = ["😂", "🔥", "🎉", "😆"].map((e, k) => { const sp = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: cvTex(64, 64, g => { g.font = "48px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(e, 32, 36); }), transparent: true, opacity: 0, depthWrite: false }))); sp.scale.set(.3, .3, 1); return sp; });
+    // layar TV lama: lobi penuh
+    const oldScr = add(new THREE.Mesh(new THREE.PlaneGeometry(1.56, .86), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, map: cvTex(640, 352, (g, W2, H2) => { const gr = g.createLinearGradient(0, 0, 0, H2); gr.addColorStop(0, "#2a3b6a"); gr.addColorStop(1, "#162040"); g.fillStyle = gr; g.fillRect(0, 0, W2, H2);
+        g.fillStyle = "#9fb6e8"; g.font = "700 22px Manrope, sans-serif"; g.fillText("LOBI · CASA", 28, 42); g.fillStyle = "#ffffff"; g.font = "800 34px Manrope, sans-serif"; g.fillText("Siap main! 🎮", 28, 92);
+        for (let k = 0; k < 8; k++) { const x = 28 + (k % 4) * 148, y = 128 + Math.floor(k / 4) * 92; g.fillStyle = "rgba(143,214,182,.25)"; g.beginPath(); rrect(g, x, y, 136, 76, 12); g.fill(); g.strokeStyle = "#8fd6b6"; g.lineWidth = 2; g.stroke(); g.fillStyle = "#ffffff"; g.font = "700 18px Manrope, sans-serif"; g.fillText("🐧 " + ["kamu", "siap", "gas", "ikut!", "otw", "wkwk", "ayo", "sini"][k], x + 16, y + 44); }
+        g.fillStyle = "#8fd6b6"; g.font = "800 26px Manrope, sans-serif"; g.textAlign = "right"; g.fillText("8/8", W2 - 28, 92); g.fillStyle = "rgba(255,255,255,.55)"; g.font = "600 16px Manrope, sans-serif"; g.fillText("Februari", W2 - 28, H2 - 20); }) })));
+    oldScr.position.set(TX + .07, 1.0, -TD); oldScr.rotation.y = Math.PI / 2;
+    // jam dinding yang berhenti di 02.14
+    { const clk = add(new THREE.Mesh(new THREE.CircleGeometry(.36, 40), new THREE.MeshStandardMaterial({ map: cvTex(256, 256, (g, w) => { g.fillStyle = "#f4f2ee"; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.strokeStyle = "#23262d"; g.lineWidth = 8; g.stroke();
+        g.fillStyle = "#23262d"; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; g.fillRect(128 + Math.sin(a) * 100 - 3, 128 - Math.cos(a) * 100 - 8, 6, 16); }
+        const hand = (a, l, wd) => { g.lineWidth = wd; g.lineCap = "round"; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.sin(a) * l, 128 - Math.cos(a) * l); g.stroke(); };
+        g.strokeStyle = "#23262d"; hand((2 + 14 / 60) / 12 * Math.PI * 2, 58, 9); hand(14 / 60 * Math.PI * 2, 88, 6); g.fillStyle = "#d1495b"; g.beginPath(); g.arc(128, 128, 7, 0, 7); g.fill(); }), roughness: .6 })));
+      clk.position.set(A.x2 - .03, 3.1, -cd); clk.rotation.y = -Math.PI / 2; }
+    // tulisan samar di dinding
+    const words = add(new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: .0, map: cvTex(1024, 245, (g, W2, H2) => { g.clearRect(0, 0, W2, H2); g.fillStyle = "rgba(255,255,255,.95)"; g.textAlign = "center"; g.font = "italic 300 54px Georgia, serif"; g.fillText("dulu tiap malam rame di sini.", W2 / 2, 90); g.font = "italic 300 40px Georgia, serif"; g.fillText("sekarang masih ada kok, cuma… beda.", W2 / 2, 175); }) })));
+    words.position.set(A.x1 + .04, 3.55, -(TD - .6)); words.rotation.y = Math.PI / 2;
+    // tulisan jari di kaca jendela yang berembun
+    { const fog = add(new THREE.Mesh(new THREE.PlaneGeometry(2.46, 1.46), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: cvTex(1024, 608, (g, W2, H2) => { g.fillStyle = "rgba(225,232,245,.42)"; g.fillRect(0, 0, W2, H2);
+        for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .25})`; g.beginPath(); g.arc(Math.random() * W2, Math.random() * H2, Math.random() * 3 + .5, 0, 7); g.fill(); }
+        g.globalCompositeOperation = "destination-out"; g.lineCap = "round"; g.lineJoin = "round"; g.font = "54px 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive"; g.textAlign = "center";
+        const lines = ["kapan ya bisa main", "di jakarta", "sama mereka?"]; lines.forEach((l, k) => { g.lineWidth = 9; g.strokeText(l, W2 / 2 + (k - 1) * 14, 180 + k * 120); g.fillText(l, W2 / 2 + (k - 1) * 14, 180 + k * 120); });
+        g.beginPath(); g.moveTo(W2 / 2 + 230, 450); g.bezierCurveTo(W2 / 2 + 200, 410, W2 / 2 + 250, 390, W2 / 2 + 265, 420); g.bezierCurveTo(W2 / 2 + 280, 390, W2 / 2 + 330, 410, W2 / 2 + 300, 450); g.lineTo(W2 / 2 + 265, 485); g.closePath(); g.lineWidth = 7; g.stroke();
+        g.globalCompositeOperation = "source-over"; for (let k = 0; k < 26; k++) { const x = W2 / 2 - 300 + Math.random() * 600, y = 140 + Math.random() * 360; g.strokeStyle = "rgba(230,238,255,.35)"; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 4, y + 30 + Math.random() * 50); g.stroke(); } }) })));
+      fog.position.set(cx - 1.5, 2.3, -(A.d2 - .06)); }
+    // tiket ke Jakarta di meja, tanggalnya masih kosong
+    { const tk = add(new THREE.Mesh(new THREE.PlaneGeometry(.42, .17), new THREE.MeshStandardMaterial({ roughness: .8, map: cvTex(420, 170, (g, W2, H2) => { g.fillStyle = "#fbfaf6"; g.fillRect(0, 0, W2, H2); g.fillStyle = "#7d8a9a"; g.fillRect(0, 0, W2, 34); g.fillStyle = "#fff"; g.font = "800 18px Manrope, sans-serif"; g.fillText("BOARDING PASS", 14, 23);
+        g.fillStyle = "#23262d"; g.font = "800 40px Manrope, sans-serif"; g.fillText("??? → JKT", 14, 88); g.font = "600 16px Manrope, sans-serif"; g.fillStyle = "#6a7180"; g.fillText("penumpang: anak Casa", 14, 118); g.fillText("tanggal: ____", 14, 146);
+        g.setLineDash([5, 5]); g.strokeStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.moveTo(300, 40); g.lineTo(300, H2); g.stroke(); g.setLineDash([]); g.fillStyle = "#d1495b"; g.font = "italic 600 15px Georgia, serif"; g.fillText("suatu hari", 318, 110); }) })));
+      tk.rotation.set(-Math.PI / 2, 0, -.3); tk.position.set(A.desk.x - .2, .825, -(A.desk.d - 1.25)); }
+    ANIM.push(t => { if (!ADM_G.visible || st.x < HALL_W / 2 - 4) return;
+      const near = Math.max(0, 1 - Math.hypot(st.x - (TX + 2), st.d - TD) / 7);
+      ghosts.forEach((g2, k) => { const w = Math.max(0, Math.sin(t * .35 + g2.ph)); g2.m.opacity = (.05 + .32 * near) * w * w; g2.p.body.rotation.z = Math.sin(t * 3 + k) * .08; g2.p.flipL.rotation.z = -.2 - Math.abs(Math.sin(t * 6 + k)) * .2; g2.p.flipR.rotation.z = .2 + Math.abs(Math.cos(t * 6 + k)) * .2;
+        const e = emo[k]; const ph = (t * .25 + k * .25) % 1; e.position.set(g2.p.root.position.x, 1.3 + ph * .6, g2.p.root.position.z); e.material.opacity = g2.m.opacity * 2.2 * Math.sin(Math.PI * ph); });
+      const cyc = t % 11; const flash = cyc > 9.2 && cyc < 10.4 ? Math.min(1, (cyc - 9.2) * 5, (10.4 - cyc) * 5) * (Math.random() < .12 ? .4 : 1) : 0; oldScr.material.opacity = flash;
+      words.material.opacity = .1 + .28 * near * (.7 + .3 * Math.sin(t * .6)); });
   }
   // pintu STAFF ONLY (kelihatan dari aula buat semua orang)
   { const A = ADM; const frameM = new THREE.MeshStandardMaterial({ color: "#3a2a22", roughness: .5 }), doorM = new THREE.MeshStandardMaterial({ color: "#5a3a2a", roughness: .5 }), gold = new THREE.MeshStandardMaterial({ color: "#d8b46a", metalness: .8, roughness: .3 });
@@ -1629,7 +1682,7 @@ export async function mountGallery(container, opts) {
       .forEach(([x1, x2, d1, d2]) => BLOCKS.push([x1, x2, d1 + LD, d2 + LD]));
   } catch (e) { console.warn("furnitur gagal dimuat", e); }
   // tempat duduk: bangku (2 kursi) + sofa di area duduk
-  const SEATS = [];
+  const SEATS = []; (ADM.seats || []).forEach(sp => SEATS.push(sp));
   benchSpots.forEach(([x, d]) => [-.45, .45].forEach(o => SEATS.push({ x: x + o, d, y: .5, stand: [x + o, d - .75], alt: [x + o, d + .75] })));
   [-.7, .7].forEach(o => SEATS.push({ x: o, d: 7.25 + LD, y: .6, stand: [o, 6.2 + LD], alt: [o * 3, 6.2 + LD] }));
   W.forEach(w => BLOCKS.push([w.x1 - .1, w.x2 + .1, w.d1 - .12, w.d2 + .12]));
@@ -1939,7 +1992,7 @@ export async function mountGallery(container, opts) {
   }
 
 
-  function sitDown() { const sp = st.canSit; if (!sp) return false; st.sitting = sp; st.target = null; st.vx = st.vd = 0; onSeat && onSeat(true); return true; }
+  function sitDown() { const sp = st.canSit; if (!sp) return false; st.sitting = sp; if (sp.dir != null) st.wdir = sp.dir; st.target = null; st.vx = st.vd = 0; onSeat && onSeat(true); return true; }
   // isi papan pesan: kertas warna-warni ditempel pakai pin
   function drawBoard(list) { const c = BOARD.cv; if (!c) return; const g = c.getContext("2d"), W2 = c.width, H2 = c.height;
     g.fillStyle = "#c69a63"; g.fillRect(0, 0, W2, H2); let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -2060,7 +2113,7 @@ export async function mountGallery(container, opts) {
     const y = st.sitting ? st.sitting.y + .05 : st.y;
     if (st.hugT > 0) st.hugT -= dt; if (st.pushT > 0) st.pushT -= dt; if (st.spinT > 0) st.spinT = Math.max(0, st.spinT - dt);
     if (st.emo) { st.emo.t += dt; if (st.emo.t > st.emo.dur) st.emo = null; }
-    animPenguin(me3, { x: st.x, y, d: st.d, dir: st.wdir || 0, moving, speed, run, jump: st.jumpT > 0 ? 1 - st.jumpT / .6 : (st.grounded === false ? 0 : -1), dance: st.danceT > 0, sit: !!st.sitting || !!st.swing, sitDir: st.swing || st.sleeping ? Math.PI - (st.wdir || 0) : st.sitting && st.sitting.piano ? Math.PI - st.sitting.dir : undefined, sleep: !!st.sleeping, hug: st.hugT > 0, push: st.pushT > 0, emo: st.emo, spin: st.spinT > 0 ? (1 - st.spinT / .9) * Math.PI * 4 : 0 }, dt, now / 1000);
+    animPenguin(me3, { x: st.x, y, d: st.d, dir: st.wdir || 0, moving, speed, run, jump: st.jumpT > 0 ? 1 - st.jumpT / .6 : (st.grounded === false ? 0 : -1), dance: st.danceT > 0, sit: !!st.sitting || !!st.swing, sitDir: st.swing || st.sleeping ? Math.PI - (st.wdir || 0) : st.sitting && st.sitting.dir != null ? Math.PI - st.sitting.dir : undefined, sleep: !!st.sleeping, hug: st.hugT > 0, push: st.pushT > 0, emo: st.emo, spin: st.spinT > 0 ? (1 - st.spinT / .9) * Math.PI * 4 : 0 }, dt, now / 1000);
     shadow.position.set(st.x, .012 + (st.gy != null ? st.gy : st.y), -st.d); shadow.visible = !st.sitting;
     // tempat duduk terdekat
     let seat = null, sdist = 1.4; if (!st.sitting) SEATS.forEach(sp => { const dd = Math.hypot(sp.x - st.x, sp.d - st.d); if (dd < sdist) { sdist = dd; seat = sp; } });
@@ -2110,13 +2163,14 @@ export async function mountGallery(container, opts) {
     { let bo = null, bdist = 2; others.forEach((v, id) => { if (!ADM.ok && v.x > HALL_W / 2 + .2) return; const dd = Math.hypot(v.x - st.x, v.d - st.d); if (dd < bdist) { bdist = dd; bo = id; } });
       if (bo !== st.nearOther) { st.nearOther = bo; onNearOther && onNearOther(bo ? { id: bo, name: others.get(bo).name } : null); }
       const low = st.y < 1;
-      const sp = !low ? null : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.radio && Math.hypot(st.x - ADM.radio.x, st.d - ADM.radio.d) < 1.8) ? "rekaman" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.desk && Math.hypot(st.x - ADM.desk.x, st.d - ADM.desk.d) < 1.8) ? "surat" : (!ADM.ok && st.x > HALL_W / 2 - 2.2 && Math.abs(st.d - ADM.door) < 1.6) ? "staff" : (st.d > DEPTH + 1 && Math.abs(st.x - BOARD.x) < 3.8 && st.d < BOARD.d && st.d > BOARD.d - 4.2) ? "board" : Math.hypot(PIANO.x - st.x, PIANO.d - st.d) < 2.3 ? "piano" : Math.hypot(FOUNT.x - st.x, FOUNT.d - st.d) < 3.9 ? "fountain" : Math.hypot(POND.x - st.x, POND.d - st.d) < 4.3 ? "pond"
+      const sp = !low ? null : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.win && Math.hypot(st.x - ADM.win.x, st.d - ADM.win.d) < 1.9) ? "jendela" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.sofa && Math.hypot(st.x - ADM.sofa.x, st.d - ADM.sofa.d) < 2.0) ? "sofa" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.radio && Math.hypot(st.x - ADM.radio.x, st.d - ADM.radio.d) < 1.8) ? "rekaman" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.desk && Math.hypot(st.x - ADM.desk.x, st.d - ADM.desk.d) < 1.8) ? "surat" : (!ADM.ok && st.x > HALL_W / 2 - 2.2 && Math.abs(st.d - ADM.door) < 1.6) ? "staff" : (st.d > DEPTH + 1 && Math.abs(st.x - BOARD.x) < 3.8 && st.d < BOARD.d && st.d > BOARD.d - 4.2) ? "board" : Math.hypot(PIANO.x - st.x, PIANO.d - st.d) < 2.3 ? "piano" : Math.hypot(FOUNT.x - st.x, FOUNT.d - st.d) < 3.9 ? "fountain" : Math.hypot(POND.x - st.x, POND.d - st.d) < 4.3 ? "pond"
         : Math.hypot(SAKURA.x - st.x, SAKURA.d - st.d) < 3.7 ? "sakura" : Math.hypot(SCOPE.x - st.x, SCOPE.d - st.d) < 2.5 ? "telescope" : (Math.hypot(SWING.x - st.x, SWING.d - st.d) < 2.2 || st.swing) ? "swing" : (Math.abs(FLOWER.x - st.x) < 3.0 && Math.abs(FLOWER.d - st.d) < 3.0) ? "flowers" : (st.d > NIGHT.d1 + .5 && st.d < NIGHT.d2 - .5 && st.x > -HALL_W / 2) ? "lantern" : (!SECRET.open && st.x < -19.3 && Math.abs(st.d - SR.door) < 2.4) ? "shelf" : (SECRET.open && SECRET.DJ && Math.hypot(SECRET.DJ.x - st.x, SECRET.DJ.d - st.d) < 2) ? "party" : null;
       if (sp !== st.spot) { st.spot = sp; onSpot && onSpot(sp); } }
     // pintu rahasia kebuka kalau semua ikan udah ketemu
     if (!SECRET.open && st.spot === "shelf" && FISH.every(f => f.got)) { SECRET.open = true; SECRET.t = 0; confetti(-21, 1.6, SR.door, 60); onSecret && onSecret("open"); }
     if (SECRET.open && SECRET.t < 1) { SECRET.t = Math.min(1, SECRET.t + dt / 1.6); const e = 1 - Math.pow(1 - SECRET.t, 3); SECRET.shelf.position.z = -(SR.door + 2.4 * e); }
     // tamu undangan admin: begitu keluar dari ruang rahasia, lemari nutup lagi (kecuali udah punya 9 ikan / admin)
+    if (ADM.guest) { const inside = st.x > ADM.x1 + .2 && st.d > ADM.d1 && st.d < ADM.d2; if (inside) ADM.guestIn = true; else if (ADM.guestIn && st.x < ADM.x1 - .8) { ADM.guest = false; ADM.guestIn = false; setStaffFn(ADM.staff); onAdmGuest && onAdmGuest(false); } }
     if (SECRET.guest) { if (st.x < -HALL_W / 2 - 1) SECRET.guestIn = true; else if (SECRET.guestIn && st.x > -HALL_W / 2 + 1.2) { SECRET.guest = false; SECRET.guestIn = false; if (!FISH.every(f => f.got) && !SHOW_SECRET) { SECRET.open = false; SECRET.closeT = 1; onSecret && onSecret("closed"); } } }
     if (!SECRET.open && SECRET.closeT > 0) { SECRET.closeT = Math.max(0, SECRET.closeT - dt / 1.2); const e = Math.pow(SECRET.closeT, 2); SECRET.shelf.position.z = -(SR.door + 2.4 * e); }
     if (SECRET.open && !SECRET.chestOpen && Math.hypot(SECRET.chest.x - st.x, SECRET.chest.d - st.d) < 1.9) { SECRET.chestOpen = true; SECRET.ct = 0; confetti(SECRET.chest.x, 1.2, SECRET.chest.d, 120); me3.crown.visible = true; try { localStorage.setItem("casa-galeri-mahkota", "1"); } catch {} onSecret && onSecret("crown"); }
@@ -2143,6 +2197,7 @@ export async function mountGallery(container, opts) {
   raf = requestAnimationFrame(tick);
   onReady && onReady();
 
+  const setStaffFn = v => { ADM.staff = !!v; v = ADM.staff || ADM.guest; ADM.ok = !!v; ADM_G.visible = ADM.ok; if (!ADM.ok && st.x > HALL_W / 2 - .3) { st.x = HALL_W / 2 - 1.5; st.d = ADM.door; st.y = 0; } };
   return {
     capacity: SLOTS.length,
     setPhotos,
@@ -2157,7 +2212,7 @@ export async function mountGallery(container, opts) {
     look(dx, dy) { st.yaw += dx * .0055; st.pitch = Math.max(-.25, Math.min(.7, st.pitch + dy * .003)); if (!st.lock) st.basis = st.yaw; },
     setDragging(v) { st.dragging = v; },
     removeOther,
-    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), y: +st.y.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0, cr: me3.crown.visible ? 1 : 0, au: me3.aura.visible ? 1 : 0, sk: MY_SK, sl: st.sleeping ? 1 : 0, pn: st.sitting && st.sitting.piano ? 1 : 0 }; },
+    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), y: +st.y.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0, cr: me3.crown.visible ? 1 : 0, au: me3.aura.visible ? 1 : 0, sk: MY_SK, sl: st.sleeping ? 1 : 0, pn: st.sitting && st.sitting.dir != null ? 1 : 0 }; },
     setStreak(n) { MY_SK = n | 0; },
     setDaily(i) { const s = SLOTS[i]; if (!s) { if (DAILY) DAILY.G.visible = false; return null; } dailyFx(s); DAILY.G.visible = true; const z = ZONES[zoneOf(s.d)]; return s.y ? "Balkon Lobi" : z ? z.name : null; },
     pullSlot() { SECRET.pull = .5; },
@@ -2190,8 +2245,12 @@ export async function mountGallery(container, opts) {
     setRun(v) { st.run = !!v; },
     jump() { if (st.sitting) standUp(); if (st.slide) return; if (st.grounded !== false && !(st.vy > 0)) { st.vy = 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } else st.jbuf = .14; },
     obby() { return { run: OBBY.run, t0: OBBY.t0 }; },
-    setStaff(v) { ADM.ok = !!v; ADM_G.visible = ADM.ok; if (!ADM.ok && st.x > HALL_W / 2 - .3) { st.x = HALL_W / 2 - 1.5; st.d = ADM.door; st.y = 0; } },
+    admEntry() { return { x: ADM.x1 + 2.2, d: ADM.door }; },
+    admGuest(v) { ADM.guest = !!v; ADM.guestIn = false; this.setStaff(ADM.staff); },
+    setStaff(v) { ADM.staff = !!v; v = ADM.staff || ADM.guest; ADM.ok = !!v; ADM_G.visible = ADM.ok; if (!ADM.ok && st.x > HALL_W / 2 - .3) { st.x = HALL_W / 2 - 1.5; st.d = ADM.door; st.y = 0; } },
     inAdmin() { return st.x > HALL_W / 2 + .5; },
+    lieSofa() { if (!ADM.sofa) return false; if (st.sitting) st.sitting = null; st.swing = null; st.x = ADM.sofa.x; st.d = ADM.sofa.d; st.y = .45; st.vy = 0; st.grounded = true; st.wdir = Math.PI / 2; st.vx = st.vd = 0; st.sleeping = true; st.zzT = 1.5; return true; },
+    reflect() { const sp = (ADM.seats || []).find(q => q.reflect); if (!sp) return false; st.sleeping = false; st.sitting = sp; st.x = sp.x; st.d = sp.d; st.wdir = sp.dir; st.vx = st.vd = 0; st.yaw = 0; st.pitch = .02; st.zoom = .62; onSeat && onSeat(true); return true; },
     setRecordPlaying(v) { ADM.playing = !!v; },
     setBoard(list) { drawBoard(list || []); },
     pianoBusy() { for (const v of others.values()) if (v.sit && Math.hypot(v.x - PIANO_SEAT.x, v.d - PIANO_SEAT.d) < .6) return v.name || "orang lain"; return null; },
