@@ -1441,6 +1441,8 @@ export async function mountGallery(container, opts) {
   const blocked0 = (x, d) => BLOCKS.some(([x1, x2, d1, d2]) => x > x1 - .5 && x < x2 + .5 && d > d1 - .5 && d < d2 + .5) || (d > LOUNGE.d1 - .5 && d < LOUNGE.d2 + .5 && Math.abs(x) < LOUNGE.x2 + .3) || Math.abs(x) > HALL_W / 2 - .8 && d < DEPTH;
   // ---------- piano di dekat pintu masuk ----------
   const PIANO = { x: -7.2, d: 3.3 };
+  // kursi piano (cuma muat satu orang)
+  const PIANO_SEAT = { x: -7.2 + Math.sin(Math.PI * .12) * 1.45, d: 3.3 - Math.cos(Math.PI * .12) * 1.45, y: .515, dir: -Math.PI * .12, piano: true, stand: [-6.2, 1.3], alt: [-7.9, 1.2] };
   {
     const black = new THREE.MeshStandardMaterial({ color: "#0c0b10", roughness: .14, metalness: .15, envMapIntensity: 1.4 });
     const g = new THREE.Group(); g.position.set(PIANO.x, 0, -PIANO.d); g.rotation.y = Math.PI * .12; scene.add(g);
@@ -1640,7 +1642,7 @@ export async function mountGallery(container, opts) {
     if ((o.name && o.name !== v.name) || (o.sk || 0) !== v.sk || v.adm !== ADMS.has(id)) { v.adm = ADMS.has(id); v.sk = o.sk || 0; scene.remove(v.tag); v.tag.material.map.dispose(); v.tag.material.dispose(); v.tag = nameTag(tagTxt({ name: o.name || v.name, sk: v.sk }), v.adm); scene.add(v.tag); v.name = o.name || v.name; }
     if (!(v.knockUntil > performance.now())) { v.tx = o.x; v.td = o.d; } v.ty = o.y || 0; if (typeof o.dir === "number") v.dir = o.dir; v.moving = !!o.moving; v.seen = performance.now(); v.pg.crown.visible = !!o.cr; v.pg.aura.visible = !!o.au;
     if (o.act && o.actT && o.actT !== v.actT) { v.actT = o.actT; if (o.act === "jump" || o.act === "tos") v.jumpT = .6; if (o.act === "dance") v.danceT = 4; if (o.act === "hug") v.hugT = 1.8; if (o.act === "push") v.pushT = .45; if (FX_ACT[o.act]) FX_ACT[o.act]({ x: v.x, d: v.d, y: v.y }, true); }
-    v.sit = o.sit || null; v.sleepOn = !!o.sl;
+    v.sit = o.sit || null; v.sleepOn = !!o.sl; v.pn = !!o.pn;
     if (o.note != null && o.noteT && o.noteT !== v.noteT) { v.noteT = o.noteT; onNote && onNote(o.note, Math.hypot(v.x - st.x, v.d - st.d)); popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, "🎵"); }
     if (o.em && o.emT && o.emT !== v.emT) { v.emT = o.emT; v.emo = { e: o.em, t: 0, dur: o.em === "😴" ? 5 : 2.6 }; popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, o.em); if (o.em === "🎉") confetti(v.x, 1.4, v.d, 40); }
   }
@@ -1657,7 +1659,7 @@ export async function mountGallery(container, opts) {
       if (v.kx || v.kd) { const f = Math.exp(-2.4 * dt); const mx = v.kx * dt, md = v.kd * dt; v.x += mx; v.d += md; v.tx += mx; v.td += md; v.kx *= f; v.kd *= f; if (Math.hypot(v.kx, v.kd) < .05) v.kx = v.kd = 0; }
       if (v.spinT > 0) v.spinT = Math.max(0, v.spinT - dt);
       if (v.hugT > 0) v.hugT -= dt; if (v.pushT > 0) v.pushT -= dt; if (v.emo) { v.emo.t += dt; if (v.emo.t > v.emo.dur) v.emo = null; }
-      animPenguin(v.pg, { x: v.x, y, d: v.d, dir: v.dir, moving: mv && !v.sit, speed: 3, jump: v.jumpT > 0 ? 1 - v.jumpT / .6 : -1, dance: v.danceT > 0, sit: !!v.sit, sleep: !!v.sleepOn, sitDir: v.sleepOn ? Math.PI - (v.dir || 0) : undefined, hug: v.hugT > 0, push: v.pushT > 0, emo: v.emo, spin: v.spinT > 0 ? (1 - v.spinT / .9) * Math.PI * 4 : 0 }, dt, now / 1000);
+      animPenguin(v.pg, { x: v.x, y, d: v.d, dir: v.dir, moving: mv && !v.sit, speed: 3, jump: v.jumpT > 0 ? 1 - v.jumpT / .6 : -1, dance: v.danceT > 0, sit: !!v.sit, sleep: !!v.sleepOn, sitDir: v.sleepOn || v.pn ? Math.PI - (v.dir || 0) : undefined, hug: v.hugT > 0, push: v.pushT > 0, emo: v.emo, spin: v.spinT > 0 ? (1 - v.spinT / .9) * Math.PI * 4 : 0 }, dt, now / 1000);
       v.sh.position.set(v.x, .011 + v.y, -v.d); v.sh.visible = !v.sit; v.tag.position.set(v.x, 1.32 + y + (v.jumpT > 0 ? Math.sin(Math.PI * (1 - v.jumpT / .6)) * .6 : 0), -v.d);
     });
   }
@@ -1856,7 +1858,7 @@ export async function mountGallery(container, opts) {
     const y = st.sitting ? st.sitting.y + .05 : st.y;
     if (st.hugT > 0) st.hugT -= dt; if (st.pushT > 0) st.pushT -= dt; if (st.spinT > 0) st.spinT = Math.max(0, st.spinT - dt);
     if (st.emo) { st.emo.t += dt; if (st.emo.t > st.emo.dur) st.emo = null; }
-    animPenguin(me3, { x: st.x, y, d: st.d, dir: st.wdir || 0, moving, speed, run, jump: st.jumpT > 0 ? 1 - st.jumpT / .6 : (st.grounded === false ? 0 : -1), dance: st.danceT > 0, sit: !!st.sitting || !!st.swing, sitDir: st.swing || st.sleeping ? Math.PI - (st.wdir || 0) : undefined, sleep: !!st.sleeping, hug: st.hugT > 0, push: st.pushT > 0, emo: st.emo, spin: st.spinT > 0 ? (1 - st.spinT / .9) * Math.PI * 4 : 0 }, dt, now / 1000);
+    animPenguin(me3, { x: st.x, y, d: st.d, dir: st.wdir || 0, moving, speed, run, jump: st.jumpT > 0 ? 1 - st.jumpT / .6 : (st.grounded === false ? 0 : -1), dance: st.danceT > 0, sit: !!st.sitting || !!st.swing, sitDir: st.swing || st.sleeping ? Math.PI - (st.wdir || 0) : st.sitting && st.sitting.piano ? Math.PI - st.sitting.dir : undefined, sleep: !!st.sleeping, hug: st.hugT > 0, push: st.pushT > 0, emo: st.emo, spin: st.spinT > 0 ? (1 - st.spinT / .9) * Math.PI * 4 : 0 }, dt, now / 1000);
     shadow.position.set(st.x, .012 + (st.gy != null ? st.gy : st.y), -st.d); shadow.visible = !st.sitting;
     // tempat duduk terdekat
     let seat = null, sdist = 1.4; if (!st.sitting) SEATS.forEach(sp => { const dd = Math.hypot(sp.x - st.x, sp.d - st.d); if (dd < sdist) { sdist = dd; seat = sp; } });
@@ -1949,9 +1951,9 @@ export async function mountGallery(container, opts) {
     look(dx, dy) { st.yaw += dx * .0055; st.pitch = Math.max(-.25, Math.min(.7, st.pitch + dy * .003)); if (!st.lock) st.basis = st.yaw; },
     setDragging(v) { st.dragging = v; },
     removeOther,
-    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), y: +st.y.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0, cr: me3.crown.visible ? 1 : 0, au: me3.aura.visible ? 1 : 0, sk: MY_SK, sl: st.sleeping ? 1 : 0 }; },
+    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), y: +st.y.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0, cr: me3.crown.visible ? 1 : 0, au: me3.aura.visible ? 1 : 0, sk: MY_SK, sl: st.sleeping ? 1 : 0, pn: st.sitting && st.sitting.piano ? 1 : 0 }; },
     setStreak(n) { MY_SK = n | 0; },
-    setDaily(i) { const s = SLOTS[i]; if (!s) return null; dailyFx(s); const z = ZONES[zoneOf(s.d)]; return s.y ? "Balkon Lobi" : z ? z.name : null; },
+    setDaily(i) { const s = SLOTS[i]; if (!s) { if (DAILY) DAILY.G.visible = false; return null; } dailyFx(s); DAILY.G.visible = true; const z = ZONES[zoneOf(s.d)]; return s.y ? "Balkon Lobi" : z ? z.name : null; },
     pullSlot() { SECRET.pull = .5; },
     setAura(v) { me3.aura.visible = !!v; try { localStorage.setItem("casa-galeri-aura", v ? "1" : "0"); } catch {} confetti(st.x, 1.4, st.d, 90); },
     goSpot,
@@ -1983,6 +1985,9 @@ export async function mountGallery(container, opts) {
     jump() { if (st.sitting) standUp(); if (st.slide) return; if (st.grounded !== false && !(st.vy > 0)) { st.vy = 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } else st.jbuf = .14; },
     obby() { return { run: OBBY.run, t0: OBBY.t0 }; },
     setBoard(list) { drawBoard(list || []); },
+    pianoBusy() { for (const v of others.values()) if (v.sit && Math.hypot(v.x - PIANO_SEAT.x, v.d - PIANO_SEAT.d) < .6) return v.name || "orang lain"; return null; },
+    sitPiano() { const who = this.pianoBusy(); if (who) return { busy: who }; if (st.swing) stopSwing(); st.sleeping = false; if (st.sitting && !st.sitting.piano) standUp(); st.sitting = PIANO_SEAT; st.x = PIANO_SEAT.x; st.d = PIANO_SEAT.d; st.wdir = PIANO_SEAT.dir; st.target = null; st.vx = st.vd = 0; return { ok: true }; },
+    leavePiano() { if (st.sitting && st.sitting.piano) standUp(); },
     sleep() { if (st.sitting) standUp(); if (st.swing) stopSwing(); st.sleeping = !st.sleeping; st.zzT = 0; return st.sleeping; },
     swing() { if (st.swing) { stopSwing(); return false; } if (st.sitting) standUp(); st.swing = { t: 0 }; return true; },
     pick() { const x = st.x, d = st.d; burstPetals(x, d); return true; },
