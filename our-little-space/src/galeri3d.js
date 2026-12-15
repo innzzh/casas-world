@@ -1297,9 +1297,9 @@ export async function mountGallery(container, opts) {
     [-1, 1].forEach(sg => { const post = new THREE.Mesh(new THREE.BoxGeometry(.2, 2.7, .2), frameM); post.position.set(X, 1.35, -(A.door + sg * (A.dw + .1))); scene.add(post); });
     const top = new THREE.Mesh(new THREE.BoxGeometry(.2, .2, A.dw * 2 + .4), frameM); top.position.set(X, 2.7, -A.door); scene.add(top);
     [-1, 1].forEach(sg => { const hinge = new THREE.Group(); hinge.position.set(X + .03, 0, -(A.door + sg * A.dw)); scene.add(hinge);
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(.06, 2.58, A.dw), doorM); leaf.position.set(0, 1.29, sg * -A.dw / 2); hinge.add(leaf);
-      [.6, 1.7].forEach(y => { const pnl = new THREE.Mesh(new THREE.BoxGeometry(.08, .75, A.dw * .7), new THREE.MeshStandardMaterial({ color: "#4a2f22", roughness: .55 })); pnl.position.set(-.005, y, sg * -A.dw / 2); hinge.add(pnl); });
-      const kn = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 8), gold); kn.position.set(-.06, 1.15, sg * -(A.dw - .14)); hinge.add(kn);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(.06, 2.58, A.dw), doorM); leaf.position.set(0, 1.29, sg * A.dw / 2); hinge.add(leaf);
+      [.6, 1.7].forEach(y => { const pnl = new THREE.Mesh(new THREE.BoxGeometry(.08, .75, A.dw * .7), new THREE.MeshStandardMaterial({ color: "#4a2f22", roughness: .55 })); pnl.position.set(-.005, y, sg * A.dw / 2); hinge.add(pnl); });
+      const kn = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 8), gold); kn.position.set(-.06, 1.15, sg * (A.dw - .14)); hinge.add(kn);
       leaves.push([hinge, sg]); });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .42), new THREE.MeshBasicMaterial({ map: cvTex(512, 144, (g, W2, H2) => { g.fillStyle = "#b3122a"; g.beginPath(); rrect(g, 0, 0, W2, H2, 18); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 6; g.beginPath(); rrect(g, 10, 10, W2 - 20, H2 - 20, 12); g.stroke(); g.fillStyle = "#fff"; g.font = "900 70px Manrope, Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("STAFF ONLY", W2 / 2, H2 / 2 + 4); }) }));
     sign.position.set(X - .05, 3.05, -A.door); sign.rotation.y = -Math.PI / 2; scene.add(sign);
