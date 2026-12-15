@@ -1049,7 +1049,17 @@ function Gallery3D({photos,onOpen,onClose}){
     setPBusy(false); setPText(""); setTulis(false); say("Pesanmu udah nempel di papan 📌",2600); api.current?.emote("✍️"); };
   const hapusPesan=async id=>{ if(!confirm("Hapus pesan ini?")) return; if(DEMO||!supabase){ const l=pesan.filter(m=>m.id!==id); setPesan(l); try{ localStorage.setItem("casa-galeri-pesan",JSON.stringify(l)); }catch{} return; }
     const {error}=await supabase.from("galeri_pesan").delete().eq("id",id); if(error) say("Gagal hapus: "+error.message,3500); else loadPesan(); };
-  const [flashTxt,setFlashTxt]=useState("");
+  const [flashTxt,setFlashTxt]=useState(""); const [pov,setPov]=useState(()=>{ try{ return localStorage.getItem("casa-galeri-pov")==="1"; }catch{ return false; } });
+  useEffect(()=>{ const iv=setInterval(()=>{ if(api.current?.setPov){ api.current.setPov(pov); clearInterval(iv); } },300); return ()=>clearInterval(iv); },[]);
+  // hujan & petir di ruang admin (suara dibikin pakai WebAudio, pelan banget)
+  useEffect(()=>{ if(zone!=="Ruang Admin") return; const c=g3Audio.get(); if(!c) return; let alive=true, rain=null, tm=null;
+    try{ const len=c.sampleRate*2, buf=c.createBuffer(1,len,c.sampleRate), d=buf.getChannelData(0); let b=0; for(let i=0;i<len;i++){ b=b*.6+(Math.random()*2-1)*.4; d[i]=b; }
+      const src=c.createBufferSource(); src.buffer=buf; src.loop=true; const lp=c.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=1400; const g=c.createGain(); g.gain.value=0; g.gain.linearRampToValueAtTime(.05,c.currentTime+2.5); src.connect(lp); lp.connect(g); g.connect(c.destination); src.start(); rain={src,g}; }catch{}
+    const thunder=()=>{ if(!alive) return; api.current?.admThunder?.(); setTimeout(()=>{ try{ if(!alive||c.state!=="running") return; const t=c.currentTime, len=c.sampleRate*3, buf=c.createBuffer(1,len,c.sampleRate), d=buf.getChannelData(0); let b=0; for(let i=0;i<len;i++){ b=b*.92+(Math.random()*2-1)*.08; d[i]=b*Math.pow(1-i/len,2)*(i<c.sampleRate*.08?i/(c.sampleRate*.08):1); }
+        const src=c.createBufferSource(); src.buffer=buf; const lp=c.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=260; const g=c.createGain(); g.gain.value=.9; src.connect(lp); lp.connect(g); g.connect(c.destination); src.start(t); }catch{} },700+Math.random()*900);
+      tm=setTimeout(thunder,16000+Math.random()*18000); };
+    tm=setTimeout(thunder,6000);
+    return ()=>{ alive=false; clearTimeout(tm); if(rain){ try{ const t=c.currentTime; rain.g.gain.cancelScheduledValues(t); rain.g.gain.setValueAtTime(rain.g.gain.value,t); rain.g.gain.linearRampToValueAtTime(0,t+.8); rain.src.stop(t+.9); }catch{} } }; },[zone]);
   // kilasan déjà vu: sesekali ruangannya "inget" waktu masih rame
   useEffect(()=>{ if(zone!=="Ruang Admin") return; const L=["…kayak pernah ngalamin ini.","dulu jam segini masih rame.","suara ketawanya masih kerasa.","\"bentar, aku ambil minum dulu\" katanya.","8/8. semua siap."]; let k=Math.floor(Math.random()*L.length);
     const fire=()=>{ api.current?.admFlash?.(); setFlashTxt(L[k++%L.length]); setTimeout(()=>setFlashTxt(""),4200); };
@@ -1157,6 +1167,7 @@ function Gallery3D({photos,onOpen,onClose}){
       <button type="button" onClick={snap} aria-label="Foto layar"><span>📸</span><small>Foto</small></button>
       <button type="button" onClick={()=>setJump(j=>!j)} aria-label="Cari foto"><span>🔍</span><small>Cari</small></button>
       <button type="button" className={tour?"on":""} onClick={startTour} aria-label="Tur otomatis"><span>🚶</span><small>{tour?"Stop":"Tur"}</small></button>
+      <button type="button" className={pov?"on":""} onClick={()=>{ const v=!pov; setPov(v); api.current?.setPov?.(v); try{ localStorage.setItem("casa-galeri-pov",v?"1":""); }catch{} say(v?"👁️ Sudut pandang orang pertama":"🎥 Sudut pandang orang ketiga",1600); }} aria-label="Ganti sudut pandang"><span>{pov?"👁️":"🎥"}</span><small>{pov?"POV 1":"POV 3"}</small></button>
     </div>
     {emoOpen&&<div className="g3-emo">{["👋","❤️","🎉","👏","😂","😭","🔥","🙌","😍","😴"].map(e=><button key={e} type="button" onClick={()=>emote(e)}>{e}</button>)}</div>}
     {who&&<div className="g3-who"><b>🐧 {who.name}</b><div>

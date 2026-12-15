@@ -1357,6 +1357,9 @@ export async function mountGallery(container, opts) {
       for (let k = 0; k < n; k++) { const x = cx - 4.3 + k * .52, sag = Math.sin(k / (n - 1) * Math.PI) * .18; const g = new THREE.Group(); g.position.set(x, y0 - sag, -(d0 + .28)); g.rotation.set(0, 0, (k % 2 ? .1 : -.08)); add(g);
         g.position.y += .2; const hang = new THREE.Group(); hang.position.y = -.2; g.add(hang); const z0 = g.rotation.z, ph0 = k * 1.7;
         ANIM.push(t => { if (!ADM_G.visible) return; g.rotation.z = z0 + Math.sin(t * .9 + ph0) * .05; g.rotation.x = Math.sin(t * .7 + ph0 * .6) * .06; });
+        if (k === 2 || k === 5 || k === 7) { const pin = new THREE.Mesh(new THREE.BoxGeometry(.03, .06, .015), new THREE.MeshStandardMaterial({ color: "#c9a35c" })); pin.position.set(0, .2, .01); hang.add(pin);
+          if (k === 5) { const fg = new THREE.Group(); fg.position.set(x + .2, .012, -(d0 - .5)); fg.rotation.set(-Math.PI / 2, 0, .7); add(fg); fg.add(new THREE.Mesh(new THREE.PlaneGeometry(.34, .4), new THREE.MeshStandardMaterial({ color: "#efe9dc", roughness: 1 }))); const bk = new THREE.Mesh(new THREE.PlaneGeometry(.3, .3), new THREE.MeshStandardMaterial({ roughness: 1, map: cvTex(128, 128, g2 => { g2.fillStyle = "#efe9dc"; g2.fillRect(0, 0, 128, 128); g2.fillStyle = "#6a6f7a"; g2.font = "15px 'Segoe Print', 'Comic Sans MS', cursive"; g2.fillText("yg ini", 30, 56); g2.fillText("dulu paling rame", 8, 80); }) })); bk.position.z = .002; fg.add(bk); }
+          continue; }
         const card = new THREE.Mesh(new THREE.PlaneGeometry(.34, .4), new THREE.MeshStandardMaterial({ color: "#fbf7ee", roughness: 1, side: THREE.DoubleSide })); hang.add(card);
         const ph = new THREE.Mesh(new THREE.PlaneGeometry(.29, .28), new THREE.MeshStandardMaterial({ color: "#8d8a86", roughness: .8 })); ph.position.set(0, .035, .002); ph.userData.ar = .29 / .28; hang.add(ph); A.frames.push(ph);
         const pin = new THREE.Mesh(new THREE.BoxGeometry(.03, .06, .015), new THREE.MeshStandardMaterial({ color: "#c9a35c" })); pin.position.set(0, .2, .01); hang.add(pin); }
@@ -1520,6 +1523,33 @@ export async function mountGallery(container, opts) {
       const hat = add(new THREE.Mesh(new THREE.ConeGeometry(.07, .2, 14), new THREE.MeshStandardMaterial({ color: "#c9b9d6", roughness: .8 }))); hat.position.set(KX - .55, .05, -(KD + .3)); hat.rotation.set(Math.PI / 2, 0, .8);
       const card = add(new THREE.Mesh(new THREE.PlaneGeometry(.16, .11), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1, map: cvTex(160, 110, g => { g.fillStyle = "#fbf7ee"; g.fillRect(0, 0, 160, 110); g.fillStyle = "#4a4f5a"; g.font = "17px " + hand; g.fillText("nunggu", 14, 40); g.fillText("semuanya :)", 14, 72); }) }))); card.position.set(KX - .22, .66, -(KD - .25)); card.rotation.set(-.4, .3, 0);
       DECOR_BLOCKS.push([KX - .55, KX + .55, KD - .55, KD + .55]); }
+    // meja makan buat 8 orang, udah disiapin rapi; cuma satu kursi yang ditarik
+    { const MX = A.x2 - 3.6, MD = A.d2 - 5.0; const tw = new THREE.MeshStandardMaterial({ color: "#9c7a58", roughness: .55 }), cloth = new THREE.MeshStandardMaterial({ color: "#e9e3d8", roughness: 1 });
+      BX(1.1, .06, 2.7, tw, MX, .74, MD); BX(1.16, .012, 2.76, cloth, MX, .776, MD); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => BX(.07, .72, .07, tw, MX + a * .45, .36, MD + b * 1.2));
+      const run = add(new THREE.Mesh(new THREE.PlaneGeometry(.34, 2.6), new THREE.MeshStandardMaterial({ color: "#8996a8", roughness: 1 }))); run.rotation.x = -Math.PI / 2; run.position.set(MX, .784, -MD);
+      const plate = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .4 }), glass = new THREE.MeshStandardMaterial({ color: "#dfe9f5", roughness: .05, transparent: true, opacity: .45 }), cw = new THREE.MeshStandardMaterial({ color: "#8a6a4c", roughness: .6 });
+      for (let k = 0; k < 8; k++) { const side = k < 4 ? -1 : 1, d = MD - 1.0 + (k % 4) * .66, me = k === 5; const px = MX + side * .32;
+        const pl = add(new THREE.Mesh(new THREE.CylinderGeometry(.12, .09, .012, 20), plate)); pl.position.set(px, .788, -d);
+        const gl = add(new THREE.Mesh(new THREE.CylinderGeometry(.03, .025, .1, 12), glass)); gl.position.set(px - side * .12, .83, -(d - .14));
+        const card = add(new THREE.Mesh(new THREE.PlaneGeometry(.1, .05), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1, map: cvTex(100, 50, g => { g.fillStyle = "#fbf7ee"; g.fillRect(0, 0, 100, 50); g.fillStyle = me ? "#d1495b" : "#7d8494"; g.font = "18px " + hand; g.textAlign = "center"; g.fillText(me ? "aku" : "🐧", 50, 33); }) }))); card.position.set(px - side * .02, .81, -(d + .12)); card.rotation.y = side < 0 ? -Math.PI / 2 : Math.PI / 2; card.rotation.x = -.3;
+        // kursi
+        const ch = new THREE.Group(); const out = me ? .5 : 0; ch.position.set(MX + side * (.78 + out), 0, -d); ch.rotation.y = side < 0 ? -Math.PI / 2 : Math.PI / 2; if (me) ch.rotation.y += .35; add(ch);
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(.42, .04, .42), cw); seat.position.y = .45; ch.add(seat); const bk = new THREE.Mesh(new THREE.BoxGeometry(.42, .5, .04), cw); bk.position.set(0, .72, -.2); ch.add(bk);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .45, 6), cw); lg.position.set(a * .18, .225, b * .18); ch.add(lg); });
+        if (!me) { const dust = new THREE.Mesh(new THREE.PlaneGeometry(.38, .38), new THREE.MeshStandardMaterial({ color: "#cfc8bd", transparent: true, opacity: .35, roughness: 1 })); dust.rotation.x = -Math.PI / 2; dust.position.y = .472; ch.add(dust); } }
+      // lilin meja yang udah habis, belum pernah diganti
+      [-.6, .6].forEach(o => { const cd2 = add(new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, .05, 10), new THREE.MeshStandardMaterial({ color: "#efe6d4" }))); cd2.position.set(MX, .81, -(MD + o)); const dr = add(new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, .01, 12), new THREE.MeshStandardMaterial({ color: "#efe6d4" }))); dr.position.set(MX, .79, -(MD + o)); });
+      DECOR_BLOCKS.push([MX - 1.15, MX + 1.15, MD - 1.45, MD + 1.45]); }
+    // petir di luar jendela
+    const thL = add(new THREE.PointLight("#d6e4ff", 0, 14)); thL.position.set(cx - 1.5, 2.6, -(A.d2 - 1.2));
+    const thW = add(new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.5), new THREE.MeshBasicMaterial({ color: "#eef4ff", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))); thW.position.set(cx - 1.5, 2.3, -(A.d2 - .08));
+    // air mata kalau lagi duduk / rebahan / merenung di ruangan ini
+    const tearM = new THREE.MeshStandardMaterial({ color: "#cfe6ff", roughness: .05, metalness: .1, transparent: true, opacity: .85 }); const tears = [0, 1, 2, 3].map(k => { const m = add(new THREE.Mesh(new THREE.SphereGeometry(.018, 8, 6), tearM)); m.scale.y = 1.6; m.visible = false; return { m, t: k * .45 }; });
+    const hp = new THREE.Vector3(), hq = new THREE.Vector3();
+    ANIM.push((t, dt2) => { const dtt = dt2 || .016; if (!ADM_G.visible) return; const inR = st.x > A.x1 + .3;
+      ADM.thunder = Math.max(0, (ADM.thunder || 0) - dtt * 1.6); const th = ADM.thunder; const fl = th > .55 ? (Math.random() < .5 ? 1 : .3) : th * th; thL.intensity = fl * 3.2; thW.material.opacity = fl * .7;
+      const sad = inR && (st.sitting || st.sleeping) && !st.fp; tears.forEach((q, k) => { if (!sad) { q.m.visible = false; return; } q.t += dtt; const cyc = q.t % 1.8; if (cyc > .9) { q.m.visible = false; return; }
+        me3.head.getWorldPosition(hp); hq.set(k % 2 ? .1 : -.1, 0, 0).applyQuaternion(me3.root.quaternion); q.m.visible = true; q.m.position.set(hp.x + hq.x, hp.y - .08 - cyc * cyc * .9, hp.z + hq.z); }); });
     ANIM.push(t => { if (!ADM_G.visible || st.x < HALL_W / 2 - 4) return;
       const near = Math.max(0, 1 - Math.hypot(st.x - (TX + 2), st.d - TD) / 7);
       ADM.flash = Math.max(0, (ADM.flash || 0) - .004); const fl = Math.min(1, ADM.flash * 1.6);
@@ -2219,8 +2249,11 @@ export async function mountGallery(container, opts) {
     st.cx += (tx - st.cx) * ck; st.cd += (td - st.cd) * ck;
     const close = Math.max(0, 1 - cd / back);
     const camY = Math.max(1.45, (tall ? 3 : 2.6) + st.pitch * 1.6 - close * 1.15);
+    if (st.fp) { const eye = (st.sitting ? (st.sitting.y || 0) + .78 : st.sleeping ? .75 : 1.02) + st.y * (st.sitting ? 0 : 1); const lk = Math.max(-1.2, Math.min(1.2, (.3 - st.pitch) * 1.6));
+      camera.position.set(st.x + fwd[0] * .18, eye, -(st.d + fwd[1] * .18)); camera.lookAt(st.x + fwd[0] * 3, eye + lk, -(st.d + fwd[1] * 3)); st.cx = st.x; st.cd = st.d; me3.root.visible = false; }
+    else { if (!st.hideMe) me3.root.visible = true;
     camera.position.set(st.cx, Math.min(st.x < -HALL_W / 2 - .3 ? 5.7 : 99, camY + st.y), -st.cd);
-    camera.lookAt(st.x + fwd[0] * 1.4, .95 + st.y, -(st.d + fwd[1] * 1.4));
+    camera.lookAt(st.x + fwd[0] * 1.4, .95 + st.y, -(st.d + fwd[1] * 1.4)); }
     // muat/lepas foto
     streamT += dt; if (streamT > .25) { streamT = 0; stream(st.x, st.d); }
     // foto terdekat (yang ada di depan pinguin)
@@ -2259,8 +2292,8 @@ export async function mountGallery(container, opts) {
     if (SECRET_G.visible && !SECRET.photosLoaded && photos.length) { SECRET.photosLoaded = true; const list = photos.filter(Boolean); const n2 = SECRET.frames.length;
       SECRET.frames.forEach((ph, i) => { const pp = list[Math.floor((i + .5) * list.length / n2) % list.length]; if (!pp) return; texLoader.load(pp.src, t => { t.colorSpace = THREE.SRGBColorSpace; const ia = t.image.width / t.image.height, fa = 1.14 / .79; if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); } ph.material.map = t; ph.material.color.set("#fff"); ph.material.needsUpdate = true; }); }); }
     if (ADM_G.visible && st.x > HALL_W / 2 - 3 && !ADM.photosLoaded && photos.length) { ADM.photosLoaded = true; const list = photos.filter(Boolean); const n3 = ADM.frames.length;
-      ADM.frames.forEach((ph, i) => { const pp = list[(i * 7 + 3) % list.length]; if (!pp) return; texLoader.load(pp.src, t => { t.colorSpace = THREE.SRGBColorSpace; const ia = t.image.width / t.image.height, fa = ph.userData.ar || 1; if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); } ph.material.map = t; ph.material.color.set("#d8d2cc"); ph.material.needsUpdate = true; }, undefined, () => {}); }); }
-    { const inA = st.x > HALL_W / 2 + .5; const fv = inA ? 70 : 55; if (Math.abs(camera.fov - fv) > .05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } const tH = inA ? .6 : 1.15, tS = inA ? .4 : 1.2; HEMI.intensity += (tH - HEMI.intensity) * Math.min(1, dt * 2); sun.intensity += (tS - sun.intensity) * Math.min(1, dt * 2); }
+      ADM.frames.forEach((ph, i) => { const pp = list[(i * 7 + 3) % list.length]; if (!pp) return; texLoader.load(pp.src, t => { try { const im = t.image, cv = document.createElement("canvas"); const sc = Math.min(1, 512 / Math.max(im.width, im.height)); cv.width = Math.max(2, im.width * sc | 0); cv.height = Math.max(2, im.height * sc | 0); const g = cv.getContext("2d"); g.filter = "grayscale(1) sepia(.18) contrast(.9) brightness(.92)"; g.drawImage(im, 0, 0, cv.width, cv.height); t.image = cv; t.needsUpdate = true; } catch {} t.colorSpace = THREE.SRGBColorSpace; const ia = t.image.width / t.image.height, fa = ph.userData.ar || 1; if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); } ph.material.map = t; ph.material.color.set("#d8d2cc"); ph.material.needsUpdate = true; }, undefined, () => {}); }); }
+    { const inA = st.x > HALL_W / 2 + .5; const fv = inA ? 70 : 55; if (Math.abs(camera.fov - fv) > .05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } const tH = inA ? .46 : 1.15, tS = inA ? .3 : 1.2; HEMI.intensity += (tH - HEMI.intensity) * Math.min(1, dt * 2); sun.intensity += (tS - sun.intensity) * Math.min(1, dt * 2); }
     // di ruang rahasia kabutnya dijauhin biar warna dinding tetap cerah
     { const inS = st.x < -HALL_W / 2 - .5; if (inS !== st.inSecFog) { st.inSecFog = inS; if (inS) { st.fogN = scene.fog.near; st.fogF = scene.fog.far; scene.fog.near = 40; scene.fog.far = 80; } else if (st.fogN != null) { scene.fog.near = st.fogN; scene.fog.far = st.fogF; } } }
     stepPlay(dt, now / 1000);
@@ -2316,7 +2349,9 @@ export async function mountGallery(container, opts) {
     hug() { if (st.sitting) standUp(); st.hugT = 1.8; },
     pushAnim() { st.pushT = .45; },
     push(dx, dd) { if (st.sitting) standUp(); st.target = null; st.emo = null; st.kx = dx * 9; st.kd = dd * 9; st.jumpT = .6; st.spinT = .9; popEmote(() => ({ x: st.x, d: st.d }), "💫"); },
-    setHidden(v) { me3.root.visible = !v; shadow.visible = !v; },
+    setHidden(v) { st.hideMe = !!v; me3.root.visible = !v && !st.fp; shadow.visible = !v; },
+    setPov(fp) { st.fp = !!fp; me3.root.visible = !st.fp && !st.hideMe; return st.fp; },
+    admThunder() { ADM.thunder = 1; },
     goTo(x, d) { if (st.sitting) standUp(); st.target = null; st.vx = st.vd = 0; let tx = x, td = d; for (let k = 0; k < 12 && blocked(tx, td); k++) { tx = x + Math.cos(k) * (.6 + k * .15); td = d + Math.sin(k) * (.6 + k * .15); } if (blocked(tx, td)) return; st.x = tx; st.d = td; st.y = groundAt(tx, td); st.cx = st.x - Math.sin(st.yaw) * 4.6; st.cd = st.d - Math.cos(st.yaw) * 4.6; st.cdist = null; stream(st.x, st.d); },
     setAdmin(id, v) { if (v === ADMS.has(id)) return; v ? ADMS.add(id) : ADMS.delete(id); const o = others.get(id); if (o) { o.adm = v; scene.remove(o.tag); o.tag.material.map.dispose(); o.tag.material.dispose(); o.tag = nameTag(o.name || "Tamu", v); scene.add(o.tag); } },
     play(kind) { if (FX_ACT[kind]) FX_ACT[kind]({ x: st.x, d: st.d, y: st.y }); },
