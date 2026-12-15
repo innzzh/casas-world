@@ -24,6 +24,8 @@ const LOUNGE = { x1: -4.8, x2: 4.8, d1: 87.6, d2: 98.4 };
 const BAL = { y: 3, xi: 18.4, d1: .6, d2: 11.4, sb: 11.4, s1: 4.9, s2: 7.5 }; // tangga turun dari pinggir balkon ke tengah lobi
 // ruang rahasia di balik lemari buku (dinding kiri ruang Lavender)
 const SR = { x1: -49.2, x2: -22, d1: 80.8, d2: 107.2, door: 94, dw: 1.1 };
+// ruang admin (staff only) di balik dinding kanan Taman Mint
+const ADM = { x1: 22, x2: 35, d1: 37.2, d2: 49.4, door: 43, dw: 1.0, ok: false, open: 0 };
 function groundAt(x, d) {
   const ax = Math.abs(x);
   if (d < 11.9) {
@@ -95,7 +97,7 @@ function buildLayout() {
   for (let d = 1.6; d < DEPTH - .9; d += 2.1) {
     if (d < 12) continue;
     if (!nearCross(d) && Math.abs(d - SR.door) > 3.2) slots.push({ x: -HALL_W / 2 + .14, d, rot: Math.PI / 2, zd: d });
-    if (!(CROSS.some(([cd]) => Math.abs(d - cd) < .95) || walls.some(w => w.kind === "part" && w.x2 >= HALL_W / 2 - .1 && Math.abs(d - (w.d1 + w.d2) / 2) < .7))) slots.push({ x: HALL_W / 2 - .14, d, rot: -Math.PI / 2, zd: d });
+    if (Math.abs(d - ADM.door) > 2.4 && !(CROSS.some(([cd]) => Math.abs(d - cd) < .95) || walls.some(w => w.kind === "part" && w.x2 >= HALL_W / 2 - .1 && Math.abs(d - (w.d1 + w.d2) / 2) < .7))) slots.push({ x: HALL_W / 2 - .14, d, rot: -Math.PI / 2, zd: d });
   }
   for (let x = -HALL_W / 2 + 1.5; x <= HALL_W / 2 - 1.5; x += 2.1) if (Math.abs(x) > DOOR + .9 && (x < -14 || x > 14 || true)) slots.push({ x, d: DEPTH - .14, rot: 0, zd: DEPTH });
   // urutan foto: dari pintu masuk ke dalam
@@ -410,7 +412,8 @@ export async function mountGallery(container, opts) {
   const wallMat = new THREE.MeshStandardMaterial({ color: "#f3ede3", roughness: .95 });
   const WH = 5.6; // tinggi ruang penghargaan
   const mkWall = (w, x, d, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, HH), wallMat); m.position.set(x, HH / 2, -d); m.rotation.y = ry; scene.add(m); return m; };
-  [[0, SR.door - SR.dw], [SR.door + SR.dw, DEPTH]].forEach(([a, b]) => mkWall(b - a, -HALL_W / 2, (a + b) / 2, Math.PI / 2)); mkWall(DEPTH, HALL_W / 2, DEPTH / 2, -Math.PI / 2);
+  [[0, SR.door - SR.dw], [SR.door + SR.dw, DEPTH]].forEach(([a, b]) => mkWall(b - a, -HALL_W / 2, (a + b) / 2, Math.PI / 2)); [[0, ADM.door - ADM.dw], [ADM.door + ADM.dw, DEPTH]].forEach(([a, b]) => mkWall(b - a, HALL_W / 2, (a + b) / 2, -Math.PI / 2));
+  { const lt = new THREE.Mesh(new THREE.PlaneGeometry(ADM.dw * 2, HH - 2.6), wallMat); lt.position.set(HALL_W / 2, 2.6 + (HH - 2.6) / 2, -ADM.door); lt.rotation.y = -Math.PI / 2; scene.add(lt); }
   { const lt = new THREE.Mesh(new THREE.PlaneGeometry(SR.dw * 2, HH - 2.6), wallMat); lt.position.set(-HALL_W / 2, 2.6 + (HH - 2.6) / 2, -SR.door); lt.rotation.y = Math.PI / 2; scene.add(lt); }
   const sideW = HALL_W / 2 - DOOR; mkWall(sideW, -(DOOR + sideW / 2), DEPTH, 0); mkWall(sideW, DOOR + sideW / 2, DEPTH, 0);
   { const lint = new THREE.Mesh(new THREE.PlaneGeometry(DOOR * 2, HH - 3.2), wallMat); lint.position.set(0, 3.2 + (HH - 3.2) / 2, -DEPTH); scene.add(lint); }
@@ -419,7 +422,7 @@ export async function mountGallery(container, opts) {
   // pita warna ruangan di dinding samping + list
   const trimMat = new THREE.MeshStandardMaterial({ color: "#d8b46a", metalness: .6, roughness: .35 }), baseMat = new THREE.MeshStandardMaterial({ color: "#3a2f45", roughness: .6 });
   ZONES.forEach(z => { const len = z.d2 - z.d1; const mat = worldBand(new THREE.MeshStandardMaterial({ color: z.panel, roughness: .9 }));
-    [-1, 1].forEach(s => { const segs = s < 0 && SR.door > z.d1 && SR.door < z.d2 ? [[z.d1, SR.door - SR.dw], [SR.door + SR.dw, z.d2]] : [[z.d1, z.d2]];
+    [-1, 1].forEach(s => { const segs = s < 0 && SR.door > z.d1 && SR.door < z.d2 ? [[z.d1, SR.door - SR.dw], [SR.door + SR.dw, z.d2]] : s > 0 && ADM.door > z.d1 && ADM.door < z.d2 ? [[z.d1, ADM.door - ADM.dw - .2], [ADM.door + ADM.dw + .2, z.d2]] : [[z.d1, z.d2]];
       segs.forEach(([a, b]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(b - a, 2.3), mat); m.position.set(s * (HALL_W / 2 - .02), 1.55, -(a + b) / 2); m.rotation.y = -s * Math.PI / 2; scene.add(m); }); }); });
   { const bm = worldBand(new THREE.MeshStandardMaterial({ color: ZONES[ZONES.length - 1].panel })); [-1, 1].forEach(sg => { const b = new THREE.Mesh(new THREE.PlaneGeometry(sideW, 2.3), bm); b.position.set(sg * (DOOR + sideW / 2), 1.55, -(DEPTH - .02)); scene.add(b); }); }
   [-1, 1].forEach(sg => { const top = new THREE.Mesh(new THREE.BoxGeometry(.18, .22, DEPTH + 3), trimMat); top.position.set(sg * (HALL_W / 2 - .09), HH - .11, -(DEPTH - 3) / 2); const rail = new THREE.Mesh(new THREE.BoxGeometry(.08, .07, DEPTH + 3), trimMat); rail.position.set(sg * (HALL_W / 2 - .04), 2.72, -(DEPTH - 3) / 2); const bb = new THREE.Mesh(new THREE.BoxGeometry(.06, .2, DEPTH + 3), baseMat); bb.position.set(sg * (HALL_W / 2 - .03), .1, -(DEPTH - 3) / 2); scene.add(top, rail, bb); });
@@ -1210,6 +1213,98 @@ export async function mountGallery(container, opts) {
         block(-37.35, -37.05, 88.95, 89.25); }
     }
   }
+  // ---------- Ruang Admin: arsip rekaman & surat (cuma admin yang bisa masuk) ----------
+  const ADM_G = new THREE.Group(); ADM_G.visible = false; scene.add(ADM_G);
+  { const A = ADM, cx = (A.x1 + A.x2) / 2, cd = (A.d1 + A.d2) / 2, w = A.x2 - A.x1, l = A.d2 - A.d1, H = 4.2; const add = o => { ADM_G.add(o); return o; };
+    const RB2 = (x, y, z, r = .04) => new RoundedBoxGeometry(x, y, z, 3, Math.max(.005, Math.min(r, x / 2 - .002, y / 2 - .002, z / 2 - .002)));
+    const pq = parquetTexture(); pq.repeat.set(w / 3, l / 3);
+    const fl = add(new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshStandardMaterial({ map: pq, color: "#b08a66", roughness: .5 }))); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, .003, -cd);
+    const ce = add(new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshStandardMaterial({ color: "#2b2a35", roughness: .9 }))); ce.rotation.x = Math.PI / 2; ce.position.set(cx, H, -cd);
+    // dinding hijau tua + panel kayu bawah
+    const wallT = cvTex(256, 512, (g, W2, H2) => { g.fillStyle = "#2f4a3e"; g.fillRect(0, 0, W2, H2); g.fillStyle = "rgba(255,255,255,.035)"; for (let x = 0; x < W2; x += 32) g.fillRect(x, 0, 14, H2 * .66);
+      g.fillStyle = "#c9a35c"; g.fillRect(0, H2 * .66, W2, 6); g.fillStyle = "#5a3a26"; g.fillRect(0, H2 * .66 + 6, W2, H2); g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 4; g.strokeRect(20, H2 * .72, W2 - 40, H2 * .22); g.strokeStyle = "rgba(255,220,170,.15)"; g.lineWidth = 2; g.strokeRect(24, H2 * .725, W2 - 48, H2 * .21); });
+    wallT.wrapS = THREE.RepeatWrapping;
+    const wm = len => { const t = wallT.clone(); t.needsUpdate = true; t.wrapS = THREE.RepeatWrapping; t.repeat.set(len / 1.8, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: .85 }); };
+    const wall = (len, x, d, ry) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(len, H), wm(len))); m.position.set(x, H / 2, -d); m.rotation.y = ry; };
+    wall(l, A.x2, cd, -Math.PI / 2); wall(w, cx, A.d1, 0); wall(w, cx, A.d2, Math.PI);
+    [[A.d1, A.door - A.dw], [A.door + A.dw, A.d2]].forEach(([a, b]) => wall(b - a, A.x1 + .01, (a + b) / 2, Math.PI / 2));
+    { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(A.dw * 2, H - 2.6), wm(2))); m.position.set(A.x1 + .01, 2.6 + (H - 2.6) / 2, -A.door); m.rotation.y = Math.PI / 2; }
+    const wood = new THREE.MeshStandardMaterial({ color: "#6b4630", roughness: .55 }), woodL = new THREE.MeshStandardMaterial({ color: "#8a5e3c", roughness: .5 }), brass = new THREE.MeshStandardMaterial({ color: "#c9a05a", metalness: .85, roughness: .3 });
+    const paper = new THREE.MeshStandardMaterial({ color: "#f3ead8", roughness: .9 }), velvet = new THREE.MeshStandardMaterial({ color: "#6e2436", roughness: .85 });
+    const box = (sx, sy, sz, mat, x, y, d, ry = 0, r = .04) => { const m = add(new THREE.Mesh(RB2(sx, sy, sz, r), mat)); m.position.set(x, y, -d); m.rotation.y = ry; return m; };
+    // karpet
+    const rug = add(new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4.6), new THREE.MeshStandardMaterial({ map: cvTex(512, 368, (g, W2, H2) => { g.fillStyle = "#5c2232"; g.fillRect(0, 0, W2, H2); g.strokeStyle = "#c9a35c"; g.lineWidth = 8; g.strokeRect(18, 18, W2 - 36, H2 - 36); g.lineWidth = 3; g.strokeRect(34, 34, W2 - 68, H2 - 68); g.fillStyle = "rgba(201,163,92,.25)"; for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(W2 / 2, H2 / 2, 140 - k * 30, 90 - k * 20, 0, 0, 7); g.fill(); } }), roughness: 1 })));
+    rug.rotation.x = -Math.PI / 2; rug.position.set(cx + .5, .01, -cd);
+    // meja tulis + kursi + lampu meja + tumpukan surat (spot surat)
+    const DX = cx + 2.6, DD = A.d1 + 2.4; A.desk = { x: DX, d: DD + 1.0 };
+    box(2.2, .08, 1.0, woodL, DX, .78, DD, 0, .03); [-1, 1].forEach(sg => box(.5, .74, .9, wood, DX + sg * .82, .37, DD));
+    box(.6, .62, .06, wood, DX, .48, DD + .42);
+    const lampB = add(new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, .04, 16), brass)); lampB.position.set(DX - .75, .84, -DD);
+    const lampS = add(new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .4, 8), brass)); lampS.position.set(DX - .75, 1.04, -DD);
+    const shade = add(new THREE.Mesh(new THREE.ConeGeometry(.2, .2, 20, 1, true), new THREE.MeshStandardMaterial({ color: "#2f6b4f", emissive: "#2f6b4f", emissiveIntensity: .25, side: THREE.DoubleSide }))); shade.position.set(DX - .75, 1.26, -DD);
+    const bulb = add(new THREE.Mesh(new THREE.SphereGeometry(.06, 10, 8), new THREE.MeshBasicMaterial({ color: "#ffe9b0" }))); bulb.position.set(DX - .75, 1.18, -DD);
+    const glowD = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,214,140,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .55 }))); glowD.scale.set(2.4, 2.4, 1); glowD.position.set(DX - .75, 1.05, -DD);
+    for (let k = 0; k < 7; k++) { const e = box(.34, .012, .22, k % 3 === 1 ? new THREE.MeshStandardMaterial({ color: "#e9d6b4", roughness: .9 }) : paper, DX + .25 + (k % 2) * .05, .83 + k * .013, DD - .05, (k - 3) * .08, .004); }
+    const seal = add(new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .01, 14), new THREE.MeshStandardMaterial({ color: "#a01f2e", roughness: .4 }))); seal.position.set(DX + .28, .925, -(DD - .05));
+    const quill = add(new THREE.Mesh(new THREE.ConeGeometry(.02, .38, 6), new THREE.MeshStandardMaterial({ color: "#f5f1ea", roughness: .9 }))); quill.position.set(DX + .65, .9, -(DD + .1)); quill.rotation.set(.3, 0, 1.2);
+    const chair = new THREE.Group(); chair.position.set(DX, 0, -(DD + .85)); chair.rotation.y = Math.PI; add(chair);
+    [[0, .45, 0, .55, .08, .5], [0, .8, -.24, .55, .65, .06]].forEach(([x, y, z, a, b, c]) => { const m = new THREE.Mesh(RB2(a, b, c, .03), velvet); m.position.set(x, y, z); chair.add(m); });
+    [[-.22, -.2], [.22, -.2], [-.22, .2], [.22, .2]].forEach(([x, z]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.025, .02, .42, 6), wood); m.position.set(x, .21, z); chair.add(m); });
+    DECOR_BLOCKS.push([DX - 1.15, DX + 1.15, DD - .55, DD + .5]);
+    // rak arsip berisi kotak & buku di dinding belakang
+    const SX = A.x2 - .35;
+    [[A.d1 + 1.2], [A.d2 - 1.2]].forEach(([d]) => { box(.6, 2.6, 2.2, wood, SX, 1.3, d, 0, .03);
+      for (let r = 0; r < 4; r++) { const y = .35 + r * .62; for (let k = 0; k < 6; k++) { const c = ["#7a5a3a", "#3f5a4a", "#6e2436", "#c9a35c", "#e9d6b4", "#2f3a5a"][(k + r) % 6]; const m = box(.36, .42 + ((k * 7 + r) % 3) * .05, .26, new THREE.MeshStandardMaterial({ color: c, roughness: .8 }), SX - .12, y + .22, d - .85 + k * .34, 0, .02); } } });
+    DECOR_BLOCKS.push([SX - .4, A.x2, A.d1 + .1, A.d1 + 2.3], [SX - .4, A.x2, A.d2 - 2.3, A.d2 - .1]);
+    // gramofon di atas lemari kecil (spot rekaman)
+    const GX = A.x2 - 1.0, GD = cd; A.radio = { x: GX - 1.1, d: GD };
+    box(1.1, .82, .7, wood, GX, .41, GD, 0, .03); box(1.14, .05, .74, woodL, GX, .84, GD, 0, .02);
+    const plat = add(new THREE.Mesh(new THREE.CylinderGeometry(.27, .27, .03, 28), new THREE.MeshStandardMaterial({ color: "#111", roughness: .25 }))); plat.position.set(GX - .05, .88, -GD); A.plat = plat;
+    const lbl = add(new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .032, 20), new THREE.MeshStandardMaterial({ color: "#a01f2e" }))); lbl.position.set(GX - .05, .885, -GD); A.lbl = lbl;
+    const arm = add(new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .32, 6), brass)); arm.rotation.z = Math.PI / 2 - .3; arm.rotation.y = .6; arm.position.set(GX + .17, .93, -(GD - .1));
+    const neck = add(new THREE.Mesh(new THREE.CylinderGeometry(.03, .05, .45, 10), brass)); neck.position.set(GX + .32, 1.08, -(GD + .15)); neck.rotation.x = -.35;
+    const horn = add(new THREE.Mesh(new THREE.LatheGeometry([[.03, 0], [.06, .2], [.14, .4], [.32, .6], [.42, .66]].map(([a, b]) => new THREE.Vector2(a, b)), 28), new THREE.MeshStandardMaterial({ color: "#c9a05a", metalness: .8, roughness: .3, side: THREE.DoubleSide }))); horn.position.set(GX + .32, 1.27, -(GD + .25)); horn.rotation.set(-.9, 0, .5);
+    DECOR_BLOCKS.push([GX - .6, GX + .6, GD - .4, GD + .45]);
+    // not musik yang melayang kalau lagi muter
+    const notes = []; for (let k = 0; k < 5; k++) { const sp = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: cvTex(64, 64, g => { g.font = "44px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#ffe2a0"; g.fillText(k % 2 ? "♪" : "♫", 32, 36); }), transparent: true, depthWrite: false, opacity: 0 }))); sp.scale.set(.25, .25, 1); notes.push(sp); }
+    A.notes = notes;
+    // sofa + meja kopi + lampu lantai
+    const sofa = new THREE.Group(); sofa.position.set(cx - 2.2, 0, -(cd + 2.9)); add(sofa);
+    [[0, .3, 0, 2.2, .3, .9], [0, .68, -.36, 2.2, .6, .22], [-1.0, .48, 0, .26, .5, .9], [1.0, .48, 0, .26, .5, .9]].forEach(([x, y, z, a, b, c]) => { const m = new THREE.Mesh(RB2(a, b, c, .1), velvet); m.position.set(x, y, z); sofa.add(m); });
+    DECOR_BLOCKS.push([cx - 3.4, cx - 1.0, cd + 2.4, cd + 3.4]);
+    box(1.0, .06, .6, woodL, cx - 2.2, .42, cd + 1.7, 0, .02); [-1, 1].forEach(sg => box(.06, .38, .5, wood, cx - 2.2 + sg * .42, .2, cd + 1.7)); DECOR_BLOCKS.push([cx - 2.75, cx - 1.65, cd + 1.35, cd + 2.05]);
+    const cup = add(new THREE.Mesh(new THREE.CylinderGeometry(.05, .04, .09, 12), paper)); cup.position.set(cx - 2.0, .5, -(cd + 1.7));
+    const fpole = add(new THREE.Mesh(new THREE.CylinderGeometry(.02, .03, 1.6, 8), brass)); fpole.position.set(cx - 3.7, .8, -(cd + 3.1));
+    const fsh = add(new THREE.Mesh(new THREE.CylinderGeometry(.18, .28, .3, 20, 1, true), new THREE.MeshStandardMaterial({ color: "#efe2c6", emissive: "#ffcf8a", emissiveIntensity: .5, side: THREE.DoubleSide }))); fsh.position.set(cx - 3.7, 1.65, -(cd + 3.1));
+    const glowF = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,210,140,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .5 }))); glowF.scale.set(3, 3, 1); glowF.position.set(cx - 3.7, 1.5, -(cd + 3.1));
+    // jendela palsu dengan langit malam + tirai
+    const win = add(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), new THREE.MeshBasicMaterial({ map: cvTex(512, 320, (g, W2, H2) => { const gr = g.createLinearGradient(0, 0, 0, H2); gr.addColorStop(0, "#0d1033"); gr.addColorStop(1, "#2a2f66"); g.fillStyle = gr; g.fillRect(0, 0, W2, H2); for (let k = 0; k < 120; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .8 + .2})`; g.fillRect(Math.random() * W2, Math.random() * H2 * .8, 1.5, 1.5); } g.fillStyle = "#fff6d8"; g.beginPath(); g.arc(W2 * .75, H2 * .28, 26, 0, 7); g.fill(); g.fillStyle = "#2a2f66"; g.beginPath(); g.arc(W2 * .75 + 12, H2 * .28 - 6, 24, 0, 7); g.fill(); g.strokeStyle = "#5a3a26"; g.lineWidth = 14; g.strokeRect(0, 0, W2, H2); g.lineWidth = 8; g.beginPath(); g.moveTo(W2 / 2, 0); g.lineTo(W2 / 2, H2); g.moveTo(0, H2 / 2); g.lineTo(W2, H2 / 2); g.stroke(); }) })));
+    win.position.set(cx - 1.5, 2.3, -(A.d2 - .02)); win.rotation.y = Math.PI;
+    [-1, 1].forEach(sg => { const c = add(new THREE.Mesh(new THREE.PlaneGeometry(.6, 2.2), velvet)); c.position.set(cx - 1.5 + sg * 1.55, 2.1, -(A.d2 - .05)); c.rotation.y = Math.PI; });
+    // papan nama di dinding
+    const plq = add(new THREE.Mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshBasicMaterial({ map: cvTex(640, 160, (g, W2, H2) => { g.fillStyle = "#1c2a24"; g.fillRect(0, 0, W2, H2); g.strokeStyle = "#c9a35c"; g.lineWidth = 8; g.strokeRect(6, 6, W2 - 12, H2 - 12); g.fillStyle = "#e9cf8f"; g.font = "italic 600 64px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Arsip Casa", W2 / 2, H2 / 2 + 4); }) })));
+    plq.position.set(cx, 3.2, -(A.d1 + .02));
+    // lampu gantung
+    const pend = add(new THREE.Mesh(new THREE.CylinderGeometry(.25, .45, .35, 24, 1, true), new THREE.MeshStandardMaterial({ color: "#2f4a3e", emissive: "#ffcf8a", emissiveIntensity: .15, side: THREE.DoubleSide }))); pend.position.set(cx, 3.3, -cd);
+    const pg2 = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,214,150,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .45 }))); pg2.scale.set(4, 4, 1); pg2.position.set(cx, 3.0, -cd);
+    ANIM.push((t, dt) => { if (!ADM_G.visible || st.x < HALL_W / 2 - 4) return; const on = !!A.playing; A.plat.rotation.y += dt * (on ? 3.5 : 0); A.lbl.rotation.y = A.plat.rotation.y;
+      A.notes.forEach((n, k) => { const ph = (t * .4 + k / 5) % 1; n.position.set(GX + .32 + Math.sin(t + k) * .3, 1.5 + ph * 1.4, -(GD + .4 + Math.cos(t * .7 + k) * .2)); n.material.opacity = on ? Math.sin(Math.PI * ph) * .9 : 0; });
+      glowD.material.opacity = .5 + Math.sin(t * 2.3) * .05; });
+  }
+  // pintu STAFF ONLY (kelihatan dari aula buat semua orang)
+  { const A = ADM; const frameM = new THREE.MeshStandardMaterial({ color: "#3a2a22", roughness: .5 }), doorM = new THREE.MeshStandardMaterial({ color: "#5a3a2a", roughness: .5 }), gold = new THREE.MeshStandardMaterial({ color: "#d8b46a", metalness: .8, roughness: .3 });
+    const X = HALL_W / 2 - .02; const leaves = [];
+    [-1, 1].forEach(sg => { const post = new THREE.Mesh(new THREE.BoxGeometry(.2, 2.7, .2), frameM); post.position.set(X, 1.35, -(A.door + sg * (A.dw + .1))); scene.add(post); });
+    const top = new THREE.Mesh(new THREE.BoxGeometry(.2, .2, A.dw * 2 + .4), frameM); top.position.set(X, 2.7, -A.door); scene.add(top);
+    [-1, 1].forEach(sg => { const hinge = new THREE.Group(); hinge.position.set(X + .03, 0, -(A.door + sg * A.dw)); scene.add(hinge);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(.06, 2.58, A.dw), doorM); leaf.position.set(0, 1.29, sg * -A.dw / 2); hinge.add(leaf);
+      [.6, 1.7].forEach(y => { const pnl = new THREE.Mesh(new THREE.BoxGeometry(.08, .75, A.dw * .7), new THREE.MeshStandardMaterial({ color: "#4a2f22", roughness: .55 })); pnl.position.set(-.005, y, sg * -A.dw / 2); hinge.add(pnl); });
+      const kn = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 8), gold); kn.position.set(-.06, 1.15, sg * -(A.dw - .14)); hinge.add(kn);
+      leaves.push([hinge, sg]); });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .42), new THREE.MeshBasicMaterial({ map: cvTex(512, 144, (g, W2, H2) => { g.fillStyle = "#b3122a"; g.beginPath(); rrect(g, 0, 0, W2, H2, 18); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 6; g.beginPath(); rrect(g, 10, 10, W2 - 20, H2 - 20, 12); g.stroke(); g.fillStyle = "#fff"; g.font = "900 70px Manrope, Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("STAFF ONLY", W2 / 2, H2 / 2 + 4); }) }));
+    sign.position.set(X - .05, 3.05, -A.door); sign.rotation.y = -Math.PI / 2; scene.add(sign);
+    const lockI = new THREE.Mesh(new THREE.PlaneGeometry(.22, .22), new THREE.MeshBasicMaterial({ map: cvTex(64, 64, g => { g.font = "48px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("🔒", 32, 36); }), transparent: true })); lockI.position.set(X - .08, 1.55, -A.door); lockI.rotation.y = -Math.PI / 2; scene.add(lockI); A.lockI = lockI;
+    ANIM.push((t, dt) => { if (Math.abs(st.d - A.door) > 14) return; const near = A.ok && Math.abs(st.d - A.door) < 3 && st.x > HALL_W / 2 - 4; A.open += ((near || st.x > HALL_W / 2 - .3 && A.ok ? 1 : 0) - A.open) * Math.min(1, dt * 4); leaves.forEach(([h, sg]) => h.rotation.y = sg * A.open * 1.45); lockI.visible = A.open < .1; }); }
   // ---------- benda yang bisa dimainin ----------
   const FOUNT = { x: 0, d: 6.6 }, POND = { x: -7, d: 44 }, SAKURA = { x: 0, d: 68 };
   const NIGHT = ZONES.find(q => q.floor === "night");
@@ -1540,6 +1635,8 @@ export async function mountGallery(container, opts) {
     if (d < .4) return false;
     if (SECRET.open && x < -HALL_W / 2 + .5 && Math.abs(d - SR.door) < SR.dw - .3 && x > SR.x2 - .6) return true;   // lewat pintu rahasia
     if (SECRET.open && x <= SR.x2 - .6) return x > SR.x1 + .45 && d > SR.d1 + .45 && d < SR.d2 - .45;
+    if (ADM.ok && x >= HALL_W / 2 - .5 && x < ADM.x1 + .6 && Math.abs(d - ADM.door) < ADM.dw - .3) return true;   // lewat pintu admin
+    if (ADM.ok && x >= ADM.x1 + .6) return x < ADM.x2 - .45 && d > ADM.d1 + .45 && d < ADM.d2 - .45;
     if (d <= DEPTH - .45) return x > -HALL_W / 2 + .45 && x < HALL_W / 2 - .45;
     if (d < DEPTH + .45) return Math.abs(x) < DOOR - .35;               // lewat pintu
     return d < DEPTH + AD - .45 && Math.abs(x) < AW / 2 - .45;            // di ruang penghargaan
@@ -1722,9 +1819,9 @@ export async function mountGallery(container, opts) {
     return null;
   }
   // titik teleport tiap ruangan
-  const SPOTS = [["Lobi", "⛲", 0, 1.6, 0], ["Balkon", "🏛️", 20, 5.6, Math.PI], ["Biru Malam", "💙", 0, 13.4, 0], ["Senja", "🌅", 6, 25.4, 0], ["Taman Mint", "🌿", 0, 37.4, 0], ["Salju", "❄️", -11, 51.4, 0], ["Sakura", "🌸", -4, 63.4, 0], ["Langit Malam", "🌙", -9, 75.4, 0], ["Lavender", "💜", 11, 87.4, 0], ["Ruang Penghargaan", "🏆", 0, DEPTH + 1.4, 0], ["Ruang Rahasia", "🗝️", -23.1, 94, -Math.PI / 2]];
+  const SPOTS = [["Lobi", "⛲", 0, 1.6, 0], ["Balkon", "🏛️", 20, 5.6, Math.PI], ["Biru Malam", "💙", 0, 13.4, 0], ["Senja", "🌅", 6, 25.4, 0], ["Taman Mint", "🌿", 0, 37.4, 0], ["Salju", "❄️", -11, 51.4, 0], ["Sakura", "🌸", -4, 63.4, 0], ["Langit Malam", "🌙", -9, 75.4, 0], ["Lavender", "💜", 11, 87.4, 0], ["Ruang Penghargaan", "🏆", 0, DEPTH + 1.4, 0], ["Ruang Rahasia", "🗝️", -23.1, 94, -Math.PI / 2], ["Ruang Admin", "🔐", 27.5, 43, -Math.PI / 2]];
   let SHOW_SECRET = false;
-  function goSpot(name) { st.vy = 0; st.grounded = true; st.plat = null; st.slide = null; const sp = SPOTS.find(q => q[0] === name); if (!sp) return; if (name === "Ruang Rahasia" && !SECRET.open) { if (!SHOW_SECRET && !SECRET.guest) return; SECRET.open = true; SECRET.t = 1; SECRET.shelf.position.z = -(SR.door + 2.4); }
+  function goSpot(name) { if (name === "Ruang Admin" && !ADM.ok) return; st.vy = 0; st.grounded = true; st.plat = null; st.slide = null; const sp = SPOTS.find(q => q[0] === name); if (!sp) return; if (name === "Ruang Rahasia" && !SECRET.open) { if (!SHOW_SECRET && !SECRET.guest) return; SECRET.open = true; SECRET.t = 1; SECRET.shelf.position.z = -(SR.door + 2.4); }
     if (st.sitting) standUp(); st.target = null; st.vx = st.vd = 0; st.x = sp[2]; st.d = sp[3]; st.y = groundAt(st.x, st.d); st.yaw = sp[4]; st.wdir = sp[4]; st.pitch = 0;
     st.cx = st.x - Math.sin(st.yaw) * 4.6; st.cd = st.d - Math.cos(st.yaw) * 4.6; st.cdist = null; stream(st.x, st.d); }
   function jumpTo(i) { st.vy = 0; st.grounded = true; st.plat = null; st.slide = null;
@@ -1897,7 +1994,7 @@ export async function mountGallery(container, opts) {
     glow.material.opacity += ((best >= 0 ? .9 : 0) - glow.material.opacity) * Math.min(1, dt * 8);
     const ni = best >= 0 ? photos[best].index : -1;
     if (ni !== st.near) { st.near = ni; onNear && onNear(ni); }
-    const zn = st.x < -HALL_W / 2 - .5 ? 98 : st.d > DEPTH ? 99 : (st.d < 12 && st.y > 2.4) ? 97 : zoneOf(st.d); if (zn !== st.zone) { st.zone = zn; setFx(zn >= 97 ? (zn === 98 ? "firefly" : "dust") : ZONES[zn].fx); onZone && onZone(zn === 99 ? "Ruang Penghargaan" : zn === 98 ? "Ruang Rahasia" : zn === 97 ? "Balkon" : ZONES[zn].name, zn); }
+    const zn = st.x < -HALL_W / 2 - .5 ? 98 : st.x > HALL_W / 2 + .5 ? 96 : st.d > DEPTH ? 99 : (st.d < 12 && st.y > 2.4) ? 97 : zoneOf(st.d); if (zn !== st.zone) { st.zone = zn; setFx(zn >= 96 ? (zn === 98 ? "firefly" : "dust") : ZONES[zn].fx); onZone && onZone(zn === 99 ? "Ruang Penghargaan" : zn === 98 ? "Ruang Rahasia" : zn === 97 ? "Balkon" : zn === 96 ? "Ruang Admin" : ZONES[zn].name, zn); }
     // penghargaan terdekat
     let ba = -1, bad = 2.2; if (st.d > DEPTH) AWARD_SPOTS.forEach(sp => { const dd = Math.hypot(sp.x - st.x, sp.d - st.d); if (dd < bad) { bad = dd; ba = sp.i; } });
     if (ba !== st.award) { st.award = ba; onAward && onAward(ba); if (ba >= 0) { const sp = AWARD_SPOTS.find(q => q.i === ba); if (sp) confetti(sp.x, 1.6, sp.d, 60); } }
@@ -1907,7 +2004,7 @@ export async function mountGallery(container, opts) {
     { let bo = null, bdist = 2; others.forEach((v, id) => { const dd = Math.hypot(v.x - st.x, v.d - st.d); if (dd < bdist) { bdist = dd; bo = id; } });
       if (bo !== st.nearOther) { st.nearOther = bo; onNearOther && onNearOther(bo ? { id: bo, name: others.get(bo).name } : null); }
       const low = st.y < 1;
-      const sp = !low ? null : (st.d > DEPTH + 1 && Math.abs(st.x - BOARD.x) < 3.8 && st.d < BOARD.d && st.d > BOARD.d - 4.2) ? "board" : Math.hypot(PIANO.x - st.x, PIANO.d - st.d) < 2.3 ? "piano" : Math.hypot(FOUNT.x - st.x, FOUNT.d - st.d) < 3.9 ? "fountain" : Math.hypot(POND.x - st.x, POND.d - st.d) < 4.3 ? "pond"
+      const sp = !low ? null : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.radio && Math.hypot(st.x - ADM.radio.x, st.d - ADM.radio.d) < 1.8) ? "rekaman" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.desk && Math.hypot(st.x - ADM.desk.x, st.d - ADM.desk.d) < 1.8) ? "surat" : (!ADM.ok && st.x > HALL_W / 2 - 2.2 && Math.abs(st.d - ADM.door) < 1.6) ? "staff" : (st.d > DEPTH + 1 && Math.abs(st.x - BOARD.x) < 3.8 && st.d < BOARD.d && st.d > BOARD.d - 4.2) ? "board" : Math.hypot(PIANO.x - st.x, PIANO.d - st.d) < 2.3 ? "piano" : Math.hypot(FOUNT.x - st.x, FOUNT.d - st.d) < 3.9 ? "fountain" : Math.hypot(POND.x - st.x, POND.d - st.d) < 4.3 ? "pond"
         : Math.hypot(SAKURA.x - st.x, SAKURA.d - st.d) < 3.7 ? "sakura" : Math.hypot(SCOPE.x - st.x, SCOPE.d - st.d) < 2.5 ? "telescope" : (Math.hypot(SWING.x - st.x, SWING.d - st.d) < 2.2 || st.swing) ? "swing" : (Math.abs(FLOWER.x - st.x) < 3.0 && Math.abs(FLOWER.d - st.d) < 3.0) ? "flowers" : (st.d > NIGHT.d1 + .5 && st.d < NIGHT.d2 - .5 && st.x > -HALL_W / 2) ? "lantern" : (!SECRET.open && st.x < -19.3 && Math.abs(st.d - SR.door) < 2.4) ? "shelf" : (SECRET.open && SECRET.DJ && Math.hypot(SECRET.DJ.x - st.x, SECRET.DJ.d - st.d) < 2) ? "party" : null;
       if (sp !== st.spot) { st.spot = sp; onSpot && onSpot(sp); } }
     // pintu rahasia kebuka kalau semua ikan udah ketemu
@@ -1947,7 +2044,7 @@ export async function mountGallery(container, opts) {
     emote(e) { if (st.sitting && e !== "😴") standUp(); st.emo = { e, t: 0, dur: e === "😴" ? 5 : 2.6 }; popEmote(() => ({ x: st.x, d: st.d }), e); if (e === "😴") setTimeout(() => popEmote(() => ({ x: st.x, d: st.d }), "💤"), 900); if (e === "🎉" || e === "👏") confetti(st.x, 1.5, st.d, e === "🎉" ? 70 : 30); },
     goAwards() { st.y = 0; st.x = 0; st.d = DEPTH + 1.4; st.yaw = 0; st.wdir = 0; st.basis = 0; st.cx = 0; st.cd = st.d - 4.6; st.dir = "back"; },
     goHall() { st.y = 0; st.x = START.x; st.d = START.d; st.yaw = 0; st.wdir = 0; st.basis = 0; st.cx = START.x; st.cd = START.d - 4.6; st.dir = "back"; },
-    mapData() { return { W: HALL_W, depth: DEPTH, AW, AD, door: DOOR, walls: W.map(w => ({ x1: w.x1, x2: w.x2, d1: w.d1, d2: w.d2, cross: w.kind === "cross" })), rooms: ZONES.map(z => ({ name: z.name, d1: z.d1, d2: z.d2, color: z.panel })), spots: SPOTS.filter(q => q[0] !== "Ruang Rahasia" || SECRET.open || SHOW_SECRET).map(q => ({ name: q[0], icon: q[1] })), marks: [{ x: 0, d: 6.6, i: "⛲" }, { x: PIANO.x, d: PIANO.d, i: "🎹" }, { x: -7, d: 44, i: "🪷" }, { x: 9, d: 45, i: "🌳" }, { x: 0, d: 55.6, i: "❄️" }, { x: 0, d: 68, i: "🌸" }, { x: 14, d: 77, i: "🌙" }, { x: 0, d: 93, i: "🛋️" }, { x: 0, d: DEPTH + AD - 3.4, i: "🏆" }], lounge: { ...LOUNGE }, awards: AWARD_SPOTS.map(a => ({ x: a.x, d: a.d })), photos: photos.map((p, i) => p ? { x: SLOTS[i].x, d: SLOTS[i].d } : null).filter(Boolean), me: { x: st.x, d: st.d }, others: [...others.entries()].map(([id, v]) => ({ id, name: v.name, x: v.x, d: v.d, adm: ADMS.has(id) })) }; },
+    mapData() { return { W: HALL_W, depth: DEPTH, AW, AD, door: DOOR, walls: W.map(w => ({ x1: w.x1, x2: w.x2, d1: w.d1, d2: w.d2, cross: w.kind === "cross" })), rooms: ZONES.map(z => ({ name: z.name, d1: z.d1, d2: z.d2, color: z.panel })), spots: SPOTS.filter(q => (q[0] !== "Ruang Rahasia" || SECRET.open || SHOW_SECRET) && (q[0] !== "Ruang Admin" || ADM.ok)).map(q => ({ name: q[0], icon: q[1] })), marks: [{ x: 0, d: 6.6, i: "⛲" }, { x: PIANO.x, d: PIANO.d, i: "🎹" }, { x: -7, d: 44, i: "🪷" }, { x: 9, d: 45, i: "🌳" }, { x: 0, d: 55.6, i: "❄️" }, { x: 0, d: 68, i: "🌸" }, { x: 14, d: 77, i: "🌙" }, { x: 0, d: 93, i: "🛋️" }, { x: 0, d: DEPTH + AD - 3.4, i: "🏆" }], lounge: { ...LOUNGE }, awards: AWARD_SPOTS.map(a => ({ x: a.x, d: a.d })), photos: photos.map((p, i) => p ? { x: SLOTS[i].x, d: SLOTS[i].d } : null).filter(Boolean), me: { x: st.x, d: st.d }, others: [...others.entries()].map(([id, v]) => ({ id, name: v.name, x: v.x, d: v.d, adm: ADMS.has(id) })) }; },
     look(dx, dy) { st.yaw += dx * .0055; st.pitch = Math.max(-.25, Math.min(.7, st.pitch + dy * .003)); if (!st.lock) st.basis = st.yaw; },
     setDragging(v) { st.dragging = v; },
     removeOther,
@@ -1984,6 +2081,9 @@ export async function mountGallery(container, opts) {
     setRun(v) { st.run = !!v; },
     jump() { if (st.sitting) standUp(); if (st.slide) return; if (st.grounded !== false && !(st.vy > 0)) { st.vy = 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } else st.jbuf = .14; },
     obby() { return { run: OBBY.run, t0: OBBY.t0 }; },
+    setStaff(v) { ADM.ok = !!v; ADM_G.visible = ADM.ok; if (!ADM.ok && st.x > HALL_W / 2 - .3) { st.x = HALL_W / 2 - 1.5; st.d = ADM.door; st.y = 0; } },
+    inAdmin() { return st.x > HALL_W / 2 + .5; },
+    setRecordPlaying(v) { ADM.playing = !!v; },
     setBoard(list) { drawBoard(list || []); },
     pianoBusy() { for (const v of others.values()) if (v.sit && Math.hypot(v.x - PIANO_SEAT.x, v.d - PIANO_SEAT.d) < .6) return v.name || "orang lain"; return null; },
     sitPiano() { const who = this.pianoBusy(); if (who) return { busy: who }; if (st.swing) stopSwing(); st.sleeping = false; if (st.sitting && !st.sitting.piano) standUp(); st.sitting = PIANO_SEAT; st.x = PIANO_SEAT.x; st.d = PIANO_SEAT.d; st.wdir = PIANO_SEAT.dir; st.target = null; st.vx = st.vd = 0; return { ok: true }; },
