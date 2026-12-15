@@ -1054,12 +1054,16 @@ function Gallery3D({photos,onOpen,onClose}){
   const [admPanel,setAdmPanel]=useState(null); const [ambKey,setAmbKey]=useState(0); const [ambOn,setAmbOn]=useState(false); const [ambRow,setAmbRow]=useState(null); const [nowId,setNowId]=useState(null);
   // suara ruangan diputar lewat WebAudio (lebih jarang diblokir browser), muncul & hilang pelan-pelan
   const ambBuf=useRef(null), ambNode=useRef(null);
-  const stopAmbient=(ms=700)=>{ const n=ambNode.current; ambNode.current=null; setAmbOn(false); setNowId(null); api.current?.setRecordPlaying(false); if(!n) return; const c=g3Audio.ctx; try{ const t=c.currentTime; n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value,t); n.g.gain.linearRampToValueAtTime(0,t+ms/1000); n.src.stop(t+ms/1000+.05); }catch{} };
-  const playAmbient=async(row,fade=3.5)=>{ const c=g3Audio.get(); if(!c||!row) return false; if(ambNode.current&&ambNode.current.id===row.id) return true; try{ if(c.state!=="running") await c.resume(); }catch{}
+  // diputar streaming lewat <audio> (langsung bunyi, nggak nunggu file kedownload semua), volumenya lewat WebAudio biar bisa fade
+  const stopAmbient=(ms=700)=>{ const n=ambNode.current; ambNode.current=null; setAmbOn(false); setNowId(null); api.current?.setRecordPlaying(false); if(!n) return; const c=g3Audio.ctx; try{ const t=c.currentTime; n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value,t); n.g.gain.linearRampToValueAtTime(0,t+ms/1000); }catch{} setTimeout(()=>{ try{ n.el.pause(); n.el.removeAttribute("src"); n.el.load(); n.src.disconnect(); }catch{} },ms+60); };
+  const playAmbient=async(row,fade=2)=>{ const c=g3Audio.get(); if(!c||!row) return false; if(ambNode.current&&ambNode.current.id===row.id) return true; try{ if(c.state!=="running") await c.resume(); }catch{}
     if(c.state!=="running") return false;
-    try{ const u=await rekUrl(row); if(!u) return false; if(ambBuf.current?.id!==row.id){ const r=await fetch(u); if(!r.ok){ let t=""; try{ t=(await r.text()).slice(0,140); }catch{} throw new Error(admErr({message:t||("HTTP "+r.status),status:r.status})); } const buf=await c.decodeAudioData(await r.arrayBuffer()); ambBuf.current={id:row.id,buf}; }
-      if(ambNode.current) stopAmbient(200); const src=c.createBufferSource(); src.buffer=ambBuf.current.buf; src.loop=true; const g=c.createGain(); const t=c.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.8,t+fade); src.connect(g); g.connect(c.destination); src.start();
-      ambNode.current={src,g,id:row.id}; setAmbOn(true); setNowId(row.id); setAmbRow(row); api.current?.setRecordPlaying(true); return true; }catch(err){ say("Suara ruangan gagal diputar: "+(err?.message||"coba lagi"),6000); return false; } };
+    try{ let u=ambBuf.current?.id===row.id&&Date.now()-ambBuf.current.t<50*60e3?ambBuf.current.u:null; if(!u){ u=await rekUrl(row); if(!u) return false; ambBuf.current={id:row.id,u,t:Date.now()}; }
+      if(ambNode.current) stopAmbient(200);
+      const el=new Audio(); el.crossOrigin="anonymous"; el.loop=true; el.preload="auto"; el.src=u; const src=c.createMediaElementSource(el); const g=c.createGain(); const t=c.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.8,t+fade); src.connect(g); g.connect(c.destination);
+      ambNode.current={el,src,g,id:row.id}; setAmbOn(true); setNowId(row.id); setAmbRow(row); api.current?.setRecordPlaying(true);
+      try{ await el.play(); }catch(err){ if(ambNode.current?.el===el){ ambNode.current=null; setAmbOn(false); setNowId(null); api.current?.setRecordPlaying(false); } if(err?.name==="NotAllowedError") return false; throw new Error(el.error?admErr({message:"file nggak bisa dibuka",status:0}):(err?.message||"gagal")); }
+      return true; }catch(err){ say("Suara ruangan gagal diputar: "+(err?.message||"coba lagi"),6000); return false; } };
   useEffect(()=>{ const inRoom=zone==="Ruang Admin"&&(meAdm||DEMO||admGuest); let dead=false;
     if(!inRoom){ stopAmbient(); return; }
     (async()=>{ let row=null; if(admGuest&&!meAdm&&!DEMO){ row=admGuest.u?{id:"tamu"+admGuest.t,url:admGuest.u,ambient:true}:null; } else if(DEMO||!supabase) row=(g3Audio.demoRek||ADM_DEMO_REK).find(r=>r.ambient); else { const {data}=await supabase.from("admin_rekaman").select("*").eq("ambient",true).limit(1); row=data?.[0]; }
