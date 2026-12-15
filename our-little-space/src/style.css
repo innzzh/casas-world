@@ -3082,3 +3082,4 @@ body.mus-open .upd-banner{bottom:auto;top:calc(60px + env(safe-area-inset-top))}
 .adm-letter small{font:700 11.5px Manrope,sans-serif;opacity:.6}.adm-letter h3{margin:6px 0 10px;font:600 22px Georgia,serif}.adm-letter p{margin:0 0 14px;font:500 16px/1.7 Georgia,serif;white-space:pre-wrap}
 .adm-letter .adm-row button{background:#2b221812;color:#2b2218}.adm-letter .adm-row button.danger{background:#a01f2e;color:#fff}
 .adm-recbar small{opacity:.6;font:600 12px Manrope,sans-serif}
+.adm-msg{margin:0 0 10px;padding:10px 12px;border-radius:11px;background:#fff6d6;color:#3b2a00;font:700 13px/1.45 Manrope,sans-serif;cursor:pointer}

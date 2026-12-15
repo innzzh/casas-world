@@ -864,9 +864,19 @@ function PesanAll({list,onClose,canDel,onDel}){
   </div></div>,document.body); }
 // ---------- Ruang Admin: surat & rekaman (data dilindungi RLS, cuma admin) ----------
 const ADM_DEMO_REK=[{id:"demo",judul:"Suara ruangan",path:null,url:"./ruang-admin-demo.mp3",ambient:true,created_at:new Date().toISOString()}];
-async function rekUrl(r){ if(r.url) return r.url; if(!supabase||!r.path) return null; const {data,error}=await supabase.storage.from("admin-rekaman").createSignedUrl(r.path,3600); return error?null:data.signedUrl; }
+async function rekUrl(r){ if(r.url) return r.url; if(!supabase||!r.path) return null; const {data,error}=await supabase.storage.from("admin-rekaman").createSignedUrl(r.path,3600); if(error) throw new Error(admErr(error)); return sbPub(data.signedUrl); }
+// pesan error yang jelas buat ruang admin
+function admErr(e){ const m=String(e?.message||e||""); const sc=String(e?.statusCode||e?.status||"");
+  if(/bucket not found/i.test(m)) return "Tempat rekaman belum ada. Jalankan SQL Ruang Admin (add_ruang_admin.sql) dulu di Supabase.";
+  if(/relation .*admin_|admin_rekaman|admin_surat/i.test(m)) return "Tabel Ruang Admin belum ada. Jalankan SQL Ruang Admin dulu di Supabase.";
+  if(/row-level security|unauthorized|permission|not allowed|403/i.test(m)||sc==="403") return "Akun ini belum kebaca sebagai admin. Coba logout terus login lagi.";
+  if(/payload too large|too large|413|maximum allowed size/i.test(m)||sc==="413") return "Filenya kebesaran. Coba file di bawah 4 MB (atau kompres mp3-nya).";
+  if(/object not found|not_found|404/i.test(m)) return "File rekamannya nggak ketemu di penyimpanan. Coba upload ulang.";
+  if(/failed to fetch|network|load failed/i.test(m)) return "Koneksi ke penyimpanan putus. Coba lagi pakai jaringan lain.";
+  return (m||"error tidak dikenal")+(sc?` (${sc})`:""); }
 function AdmModal({title,onClose,children}){ return createPortal(<div className="adm-ov" onClick={onClose}><div className="adm-box" onClick={e=>e.stopPropagation()}><div className="adm-h"><b>{title}</b><button type="button" onClick={onClose}>✕</button></div>{children}</div></div>,document.body); }
-function SuratPanel({onClose,say,me}){
+function SuratPanel({onClose,say:say0,me}){
+  const [msg,setMsg]=useState(""); const say=(t,ms)=>{ setMsg(t); say0(t,ms); };
   const [list,setList]=useState(null); const [baca,setBaca]=useState(null); const [tulis,setTulis]=useState(false); const [j,setJ]=useState(""); const [isi,setIsi]=useState(""); const [busy,setBusy]=useState(false);
   const load=useCallback(async()=>{ if(DEMO||!supabase){ try{ setList(JSON.parse(localStorage.getItem("casa-admin-surat")||"[]")); }catch{ setList([]); } return; } const {data,error}=await supabase.from("admin_surat").select("*").order("created_at",{ascending:false}); if(error){ setList([]); say(/admin_surat|relation/.test(error.message)?"Ruang admin belum aktif. Jalankan add_ruang_admin.sql ya.":"Gagal buka surat: "+error.message,4000); } else setList(data||[]); },[]);
   useEffect(()=>{ load(); },[load]);
@@ -877,23 +887,25 @@ function SuratPanel({onClose,say,me}){
   const hapus=async r=>{ if(!confirm(`Hapus surat "${r.judul}"?`)) return; if(DEMO||!supabase){ const l=list.filter(x=>x.id!==r.id); localStorage.setItem("casa-admin-surat",JSON.stringify(l)); setList(l); } else { const {error}=await supabase.from("admin_surat").delete().eq("id",r.id); if(error) say("Gagal hapus: "+error.message,3500); else load(); } setBaca(null); };
   const tgl=d=>new Date(d).toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
   return <AdmModal title="✉️ Surat-surat" onClose={onClose}>
+    {msg&&<p className="adm-msg" onClick={()=>setMsg("")}>{msg}</p>}
     {baca?<div className="adm-letter"><small>{tgl(baca.created_at)}{baca.penulis?` · ${baca.penulis}`:""}</small><h3>{baca.judul}</h3><p>{baca.isi}</p><div className="adm-row"><button type="button" onClick={()=>setBaca(null)}>← Kembali</button><button type="button" className="danger" onClick={()=>hapus(baca)}>Hapus</button></div></div>
     :tulis?<div className="adm-form"><input value={j} onChange={e=>setJ(e.target.value)} maxLength={120} placeholder="judul surat" autoFocus/><textarea value={isi} onChange={e=>setIsi(e.target.value)} rows={10} placeholder="tulis suratnya di sini…"/><div className="adm-row"><button type="button" onClick={()=>setTulis(false)}>Batal</button><button type="button" className="pri" disabled={busy||!j.trim()||!isi.trim()} onClick={simpan}>{busy?"Nyimpen…":"Simpan surat"}</button></div></div>
     :<><button type="button" className="adm-new" onClick={()=>setTulis(true)}>✎ Tulis surat baru</button>
       {list==null?<p className="adm-empty">Lagi buka laci…</p>:list.length?<ul className="adm-list">{list.map(r=><li key={r.id} onClick={()=>setBaca(r)}><span className="env">✉️</span><div><b>{r.judul}</b><small>{tgl(r.created_at)}{r.penulis?` · ${r.penulis}`:""}</small></div></li>)}</ul>:<p className="adm-empty">Belum ada surat.</p>}</>}
   </AdmModal>; }
-function RekamanPanel({onClose,say,me,onAmbientChange,stopAmbient}){
+function RekamanPanel({onClose,say:say0,me,onAmbientChange,stopAmbient}){
+  const [msg,setMsg]=useState(""); const say=(t,ms)=>{ setMsg(t); say0(t,ms); };
   const [list,setList]=useState(null); const [judul,setJudul]=useState(""); const [busy,setBusy]=useState(false); const [rec,setRec]=useState(null); const [secs,setSecs]=useState(0); const [playing,setPlaying]=useState(null); const audio=useRef(null); const fileRef=useRef(null);
-  const load=useCallback(async()=>{ if(DEMO||!supabase){ setList(g3Audio.demoRek||(g3Audio.demoRek=ADM_DEMO_REK.slice())); return; } const {data,error}=await supabase.from("admin_rekaman").select("*").order("created_at",{ascending:false}); if(error){ setList([]); say(/admin_rekaman|relation/.test(error.message)?"Ruang admin belum aktif. Jalankan add_ruang_admin.sql ya.":"Gagal buka rekaman: "+error.message,4000); } else setList(data||[]); },[]);
+  const load=useCallback(async()=>{ if(DEMO||!supabase){ setList(g3Audio.demoRek||(g3Audio.demoRek=ADM_DEMO_REK.slice())); return; } const {data,error}=await supabase.from("admin_rekaman").select("*").order("created_at",{ascending:false}); if(error){ setList([]); say("Gagal buka rekaman: "+admErr(error),7000); } else setList(data||[]); },[]);
   useEffect(()=>{ load(); return ()=>{ audio.current?.pause(); rec?.stream?.getTracks().forEach(t=>t.stop()); }; },[load]);
   useEffect(()=>{ if(!rec) return; const iv=setInterval(()=>setSecs(s=>s+1),1000); return ()=>clearInterval(iv); },[rec]);
-  const play=async r=>{ if(playing===r.id){ audio.current?.pause(); setPlaying(null); return; } const u=await rekUrl(r); if(!u){ say("Rekamannya nggak bisa dibuka",3000); return; } stopAmbient(); audio.current?.pause(); const a=new Audio(u); audio.current=a; a.onended=()=>setPlaying(null); a.play().catch(()=>{}); setPlaying(r.id); };
+  const play=async r=>{ if(playing===r.id){ audio.current?.pause(); setPlaying(null); return; } let u=null; try{ u=await rekUrl(r); }catch(err){ say(err.message,6000); return; } if(!u){ say("Rekamannya nggak bisa dibuka",3000); return; } stopAmbient(); audio.current?.pause(); const a=new Audio(u); audio.current=a; a.onended=()=>setPlaying(null); a.play().catch(()=>{}); setPlaying(r.id); };
   const upload=async(blob,ext,name)=>{ setBusy(true); const title=(judul.trim()||name||"Rekaman").slice(0,120);
     if(DEMO||!supabase){ g3Audio.demoRek=[{id:"r"+Date.now(),judul:title,url:URL.createObjectURL(blob),ambient:false,created_at:new Date().toISOString()},...(g3Audio.demoRek||[])]; setList(g3Audio.demoRek); setBusy(false); setJudul(""); say("Rekaman tersimpan (preview: cuma sampai halaman ditutup)",3000); return; }
     const path=`${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`; const {error}=await supabase.storage.from("admin-rekaman").upload(path,blob,{contentType:blob.type||"audio/mpeg",upsert:false});
-    if(error){ setBusy(false); say("Gagal upload: "+error.message,4000); return; }
-    const {error:e2}=await supabase.from("admin_rekaman").insert({judul:title,path,penulis:(me||"").slice(0,40)||null}); setBusy(false); if(e2){ say("Gagal simpan: "+e2.message,4000); return; } setJudul(""); say("Rekaman tersimpan 🎙️",2200); load(); };
-  const pickFile=e=>{ const f=e.target.files?.[0]; e.target.value=""; if(!f) return; if(f.size>30*1024*1024){ say("Maksimal 30 MB ya",3000); return; } const ext=(f.name.split(".").pop()||"mp3").toLowerCase().slice(0,5); upload(f,ext,f.name.replace(/\.[^.]+$/,"")); };
+    if(error){ setBusy(false); say("Gagal upload: "+admErr(error),7000); return; }
+    const {error:e2}=await supabase.from("admin_rekaman").insert({judul:title,path,penulis:(me||"").slice(0,40)||null}); setBusy(false); if(e2){ say("Gagal simpan: "+admErr(e2),7000); return; } setJudul(""); say("Rekaman tersimpan 🎙️",2200); load(); };
+  const pickFile=e=>{ const f=e.target.files?.[0]; e.target.value=""; if(!f) return; if(f.size>30*1024*1024){ say("Maksimal 30 MB ya",3000); return; } if(sbViaProxy&&f.size>4*1024*1024){ say("Koneksimu lagi lewat jalur cadangan yang cuma muat file di bawah 4 MB. Coba kompres mp3-nya atau pakai jaringan lain.",7000); return; } const ext=(f.name.split(".").pop()||"mp3").toLowerCase().slice(0,5); upload(f,ext,f.name.replace(/\.[^.]+$/,"")); };
   const startRec=async()=>{ try{ const stream=await navigator.mediaDevices.getUserMedia({audio:true}); const mt=["audio/webm;codecs=opus","audio/mp4","audio/ogg"].find(t=>window.MediaRecorder?.isTypeSupported?.(t))||""; const mr=new MediaRecorder(stream,mt?{mimeType:mt}:undefined); const parts=[];
       mr.ondataavailable=e=>{ if(e.data.size) parts.push(e.data); }; mr.onstop=()=>{ stream.getTracks().forEach(t=>t.stop()); const type=mr.mimeType||"audio/webm"; const blob=new Blob(parts,{type}); upload(blob,type.includes("mp4")?"m4a":type.includes("ogg")?"ogg":"webm","Rekaman "+new Date().toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})); };
       mr.start(); stopAmbient(); setSecs(0); setRec({mr,stream}); }catch{ say("Mikrofon nggak bisa dipakai. Cek izin mikrofon di browser ya",4000); } };
@@ -905,6 +917,7 @@ function RekamanPanel({onClose,say,me,onAmbientChange,stopAmbient}){
     if(r.path) await supabase.storage.from("admin-rekaman").remove([r.path]); const {error}=await supabase.from("admin_rekaman").delete().eq("id",r.id); if(error) say("Gagal hapus: "+error.message,3500); load(); onAmbientChange(); };
   const mm=x=>`${Math.floor(x/60)}:${String(x%60).padStart(2,"0")}`;
   return <AdmModal title="🎙️ Rekaman" onClose={onClose}>
+    {msg&&<p className="adm-msg" onClick={()=>setMsg("")}>{msg}</p>}
     <div className="adm-recbar">
       <input value={judul} onChange={e=>setJudul(e.target.value)} maxLength={120} placeholder="judul rekaman (opsional)"/>
       <div className="adm-row">{rec?<button type="button" className="danger" onClick={stopRec}>■ Stop · {mm(secs)}</button>:<button type="button" className="pri" disabled={busy} onClick={startRec}>● Rekam suara</button>}
@@ -1036,9 +1049,9 @@ function Gallery3D({photos,onOpen,onClose}){
   const stopAmbient=(ms=700)=>{ const n=ambNode.current; ambNode.current=null; setAmbOn(false); api.current?.setRecordPlaying(false); if(!n) return; const c=g3Audio.ctx; try{ const t=c.currentTime; n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value,t); n.g.gain.linearRampToValueAtTime(0,t+ms/1000); n.src.stop(t+ms/1000+.05); }catch{} };
   const playAmbient=async(row,fade=3.5)=>{ const c=g3Audio.get(); if(!c||!row) return false; try{ if(c.state!=="running") await c.resume(); }catch{}
     if(c.state!=="running") return false;
-    try{ const u=await rekUrl(row); if(!u) return false; if(ambBuf.current?.id!==row.id){ const r=await fetch(u); if(!r.ok) throw new Error("http "+r.status); const buf=await c.decodeAudioData(await r.arrayBuffer()); ambBuf.current={id:row.id,buf}; }
+    try{ const u=await rekUrl(row); if(!u) return false; if(ambBuf.current?.id!==row.id){ const r=await fetch(u); if(!r.ok){ let t=""; try{ t=(await r.text()).slice(0,140); }catch{} throw new Error(admErr({message:t||("HTTP "+r.status),status:r.status})); } const buf=await c.decodeAudioData(await r.arrayBuffer()); ambBuf.current={id:row.id,buf}; }
       if(ambNode.current) stopAmbient(200); const src=c.createBufferSource(); src.buffer=ambBuf.current.buf; src.loop=true; const g=c.createGain(); const t=c.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.8,t+fade); src.connect(g); g.connect(c.destination); src.start();
-      ambNode.current={src,g}; setAmbOn(true); api.current?.setRecordPlaying(true); return true; }catch(err){ say("Suara ruangan gagal diputar: "+(err?.message||"coba lagi"),3500); return false; } };
+      ambNode.current={src,g}; setAmbOn(true); api.current?.setRecordPlaying(true); return true; }catch(err){ say("Suara ruangan gagal diputar: "+(err?.message||"coba lagi"),6000); return false; } };
   useEffect(()=>{ const inRoom=zone==="Ruang Admin"&&(meAdm||DEMO); let dead=false;
     if(!inRoom){ stopAmbient(); return; }
     (async()=>{ let row=null; if(DEMO||!supabase) row=(g3Audio.demoRek||ADM_DEMO_REK).find(r=>r.ambient); else { const {data}=await supabase.from("admin_rekaman").select("*").eq("ambient",true).limit(1); row=data?.[0]; }
