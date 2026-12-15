@@ -1740,8 +1740,8 @@ export async function mountGallery(container, opts) {
     if (!(v.knockUntil > performance.now())) { v.tx = o.x; v.td = o.d; } v.ty = o.y || 0; if (typeof o.dir === "number") v.dir = o.dir; v.moving = !!o.moving; v.seen = performance.now(); v.pg.crown.visible = !!o.cr; v.pg.aura.visible = !!o.au;
     if (o.act && o.actT && o.actT !== v.actT) { v.actT = o.actT; if (o.act === "jump" || o.act === "tos") v.jumpT = .6; if (o.act === "dance") v.danceT = 4; if (o.act === "hug") v.hugT = 1.8; if (o.act === "push") v.pushT = .45; if (FX_ACT[o.act]) FX_ACT[o.act]({ x: v.x, d: v.d, y: v.y }, true); }
     v.sit = o.sit || null; v.sleepOn = !!o.sl; v.pn = !!o.pn;
-    if (o.note != null && o.noteT && o.noteT !== v.noteT) { v.noteT = o.noteT; onNote && onNote(o.note, Math.hypot(v.x - st.x, v.d - st.d)); popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, "🎵"); }
-    if (o.em && o.emT && o.emT !== v.emT) { v.emT = o.emT; v.emo = { e: o.em, t: 0, dur: o.em === "😴" ? 5 : 2.6 }; popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, o.em); if (o.em === "🎉") confetti(v.x, 1.4, v.d, 40); }
+    if (o.note != null && o.noteT && o.noteT !== v.noteT) { v.noteT = o.noteT; if (ADM.ok || v.x <= HALL_W / 2 + .2) onNote && onNote(o.note, Math.hypot(v.x - st.x, v.d - st.d)); popEmote(() => others.has(id) && (ADM.ok || v.x <= HALL_W / 2 + .2) ? { x: v.x, d: v.d } : null, "🎵"); }
+    if (o.em && o.emT && o.emT !== v.emT) { v.emT = o.emT; v.emo = { e: o.em, t: 0, dur: o.em === "😴" ? 5 : 2.6 }; popEmote(() => others.has(id) && (ADM.ok || v.x <= HALL_W / 2 + .2) ? { x: v.x, d: v.d } : null, o.em); if (o.em === "🎉") confetti(v.x, 1.4, v.d, 40); }
   }
   function removeOther(id) { const v = others.get(id); if (!v) return; scene.remove(v.pg.root, v.sh, v.tag); v.tag.material.map.dispose(); v.tag.material.dispose(); others.delete(id); }
   function stepOthers(dt, now) {
@@ -1757,7 +1757,8 @@ export async function mountGallery(container, opts) {
       if (v.spinT > 0) v.spinT = Math.max(0, v.spinT - dt);
       if (v.hugT > 0) v.hugT -= dt; if (v.pushT > 0) v.pushT -= dt; if (v.emo) { v.emo.t += dt; if (v.emo.t > v.emo.dur) v.emo = null; }
       animPenguin(v.pg, { x: v.x, y, d: v.d, dir: v.dir, moving: mv && !v.sit, speed: 3, jump: v.jumpT > 0 ? 1 - v.jumpT / .6 : -1, dance: v.danceT > 0, sit: !!v.sit, sleep: !!v.sleepOn, sitDir: v.sleepOn || v.pn ? Math.PI - (v.dir || 0) : undefined, hug: v.hugT > 0, push: v.pushT > 0, emo: v.emo, spin: v.spinT > 0 ? (1 - v.spinT / .9) * Math.PI * 4 : 0 }, dt, now / 1000);
-      v.sh.position.set(v.x, .011 + v.y, -v.d); v.sh.visible = !v.sit; v.tag.position.set(v.x, 1.32 + y + (v.jumpT > 0 ? Math.sin(Math.PI * (1 - v.jumpT / .6)) * .6 : 0), -v.d);
+      const hideAdm = !ADM.ok && v.x > HALL_W / 2 + .2; v.pg.root.visible = !hideAdm; v.tag.visible = !hideAdm;
+      v.sh.position.set(v.x, .011 + v.y, -v.d); v.sh.visible = !v.sit && !hideAdm; v.tag.position.set(v.x, 1.32 + y + (v.jumpT > 0 ? Math.sin(Math.PI * (1 - v.jumpT / .6)) * .6 : 0), -v.d);
     });
   }
 
@@ -1797,7 +1798,7 @@ export async function mountGallery(container, opts) {
     mg.fillStyle = "rgba(20,22,46,.72)"; mg.fillRect(0, sy(DEPTH), map.width, map.height - sy(DEPTH));
     mg.fillStyle = "rgba(216,180,106,.55)"; mg.fillRect(sx(-AW / 2), 0, AW / HALL_W * MW * 2, sy(DEPTH));
     mg.fillStyle = "#f3d38f"; AWARD_SPOTS.forEach(a => mg.fillRect(sx(a.x) - 2, sy(a.d) - 2, 4, 4));
-    mg.fillStyle = "#7fe0ff"; others.forEach(v => { mg.beginPath(); mg.arc(sx(v.x), sy(v.d), 4, 0, Math.PI * 2); mg.fill(); });
+    mg.fillStyle = "#7fe0ff"; others.forEach(v => { if (!ADM.ok && v.x > HALL_W / 2 + .2) return; mg.beginPath(); mg.arc(sx(v.x), sy(v.d), 4, 0, Math.PI * 2); mg.fill(); });
     ZONES.forEach(z => { mg.fillStyle = z.panel + "55"; mg.fillRect(0, sy(z.d2), map.width, sy(z.d1) - sy(z.d2)); });
     mg.fillStyle = "rgba(255,255,255,.55)"; W.forEach(w => mg.fillRect(sx(w.x1), sy(w.d2), Math.max(2, (w.x2 - w.x1) / HALL_W * MW * 2), Math.max(2, sy(w.d1) - sy(w.d2))));
     mg.fillStyle = "rgba(255,214,150,.5)"; mg.fillRect(sx(LOUNGE.x1), sy(LOUNGE.d2), (LOUNGE.x2 - LOUNGE.x1) / HALL_W * MW * 2, (LOUNGE.d2 - LOUNGE.d1) / DEPTH * MH * 2);
@@ -2001,7 +2002,7 @@ export async function mountGallery(container, opts) {
     if (sun.castShadow) { sun.position.set(st.x - 6, 14, -st.d + 8); sun.target.position.set(st.x, 0, -st.d); }
     stepFx(dt, now); stepOthers(dt, now); stepFish(dt, now); { const tt = now / 1000; for (let i = 0; i < ANIM.length; i++) ANIM[i](tt, dt); }
     // pinguin lain yang paling deket (buat tombol sapa) & tempat spesial (piano)
-    { let bo = null, bdist = 2; others.forEach((v, id) => { const dd = Math.hypot(v.x - st.x, v.d - st.d); if (dd < bdist) { bdist = dd; bo = id; } });
+    { let bo = null, bdist = 2; others.forEach((v, id) => { if (!ADM.ok && v.x > HALL_W / 2 + .2) return; const dd = Math.hypot(v.x - st.x, v.d - st.d); if (dd < bdist) { bdist = dd; bo = id; } });
       if (bo !== st.nearOther) { st.nearOther = bo; onNearOther && onNearOther(bo ? { id: bo, name: others.get(bo).name } : null); }
       const low = st.y < 1;
       const sp = !low ? null : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.radio && Math.hypot(st.x - ADM.radio.x, st.d - ADM.radio.d) < 1.8) ? "rekaman" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.desk && Math.hypot(st.x - ADM.desk.x, st.d - ADM.desk.d) < 1.8) ? "surat" : (!ADM.ok && st.x > HALL_W / 2 - 2.2 && Math.abs(st.d - ADM.door) < 1.6) ? "staff" : (st.d > DEPTH + 1 && Math.abs(st.x - BOARD.x) < 3.8 && st.d < BOARD.d && st.d > BOARD.d - 4.2) ? "board" : Math.hypot(PIANO.x - st.x, PIANO.d - st.d) < 2.3 ? "piano" : Math.hypot(FOUNT.x - st.x, FOUNT.d - st.d) < 3.9 ? "fountain" : Math.hypot(POND.x - st.x, POND.d - st.d) < 4.3 ? "pond"
@@ -2062,7 +2063,7 @@ export async function mountGallery(container, opts) {
       NEAR_LOAD = q === "rendah" ? 10 : q === "sedang" ? 12 : 15; FAR_DROP = NEAR_LOAD + 6;
       camera.far = q === "rendah" ? 48 : 60; scene.fog.near = q === "rendah" ? 9 : 14; scene.fog.far = q === "rendah" ? 26 : 34; camera.updateProjectionMatrix(); },
     // efek dorong langsung kelihatan di layar yang ngedorong (posisi aslinya nyusul dari HP dia)
-    knockOther(id, dx, dd) { const v = others.get(id); if (!v) return; v.kx = dx * 9; v.kd = dd * 9; v.jumpT = .6; v.spinT = .9; v.knockUntil = performance.now() + 1300; popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, "💫"); },
+    knockOther(id, dx, dd) { const v = others.get(id); if (!v) return; v.kx = dx * 9; v.kd = dd * 9; v.jumpT = .6; v.spinT = .9; v.knockUntil = performance.now() + 1300; popEmote(() => others.has(id) && (ADM.ok || v.x <= HALL_W / 2 + .2) ? { x: v.x, d: v.d } : null, "💫"); },
     // dipanggil admin ke ruang rahasia (akses sementara)
     adminInvite() { SECRET.guest = true; SECRET.guestIn = false; SECRET.closeT = 0; if (!SECRET.open) { SECRET.open = true; SECRET.t = 1; SECRET.shelf.position.z = -(SR.door + 2.4); } },
     adminSecret(v) { SHOW_SECRET = !!v; },
@@ -2095,12 +2096,12 @@ export async function mountGallery(container, opts) {
     toggleSit() { if (st.sitting) { standUp(); return false; } return sitDown(); },
     isSitting() { return !!st.sitting; },
     zoomBy(f) { st.zoom = Math.max(.6, Math.min(1.6, st.zoom * f)); },
-    say(key, text) { if (key === "me") say("me", text, () => ({ x: st.x, d: st.d, y: st.sitting ? st.sitting.y : 0 })); else say(key, text, () => { const v = others.get(key); return v ? { x: v.x, d: v.d, y: v.sit || 0 } : null; }); },
+    say(key, text) { if (key === "me") say("me", text, () => ({ x: st.x, d: st.d, y: st.sitting ? st.sitting.y : 0 })); else say(key, text, () => { const v = others.get(key); return v && (ADM.ok || v.x <= HALL_W / 2 + .2) ? { x: v.x, d: v.d, y: v.sit || 0 } : null; }); },
     fish() { return { got: FISH.filter(q => q.got).length, total: FISH.length }; },
     note() { popEmote(() => ({ x: st.x, d: st.d }), "🎵"); },
     walkToOther(id) { const v = others.get(id); if (!v) return; if (st.sitting) standUp(); const a = Math.atan2(st.x - v.x, st.d - v.d); st.target = { x: v.x + Math.sin(a) * .9, d: v.d + Math.cos(a) * .9 }; },
     resetFish() { fishFound = []; try { localStorage.removeItem(FISH_KEY); } catch {} FISH.forEach(f => { f.got = false; f.m.visible = true; }); },
-    emoteOther(id, e) { const v = others.get(id); if (v) popEmote(() => others.has(id) ? { x: v.x, d: v.d } : null, e); },
+    emoteOther(id, e) { const v = others.get(id); if (v) popEmote(() => others.has(id) && (ADM.ok || v.x <= HALL_W / 2 + .2) ? { x: v.x, d: v.d } : null, e); },
     snapshot() { renderer.render(scene, camera); try { return renderer.domElement.toDataURL("image/jpeg", .9); } catch { return null; } },
     reset() { st.y = 0; st.x = START.x; st.d = START.d; st.dir = "back"; st.yaw = 0; st.cx = START.x; st.cd = START.d - 4.6; st.keys = {}; st.input = { x: 0, y: 0 }; },
     destroy() { running = false; cancelAnimationFrame(raf); ro.disconnect(); live.forEach(v => dropSlot(v)); [...others.keys()].forEach(removeOther); renderer.dispose(); scene.traverse(o => { o.geometry && o.geometry.dispose(); const m = o.material; if (m) { (Array.isArray(m) ? m : [m]).forEach(x => { x.map && x.map.dispose(); x.dispose(); }); } }); renderer.domElement.remove(); map.remove(); },
