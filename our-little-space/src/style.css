@@ -3086,3 +3086,6 @@ body.mus-open .upd-banner{bottom:auto;top:calc(60px + env(safe-area-inset-top))}
 .adm-think{position:fixed;left:50%;top:max(96px,16%);transform:translateX(-50%);width:min(86vw,520px);text-align:center;pointer-events:none;z-index:30}
 .adm-think p{margin:0;font:italic 500 clamp(15px,2.2vw,19px)/1.5 Georgia,serif;color:#eef2fa;text-shadow:0 2px 12px rgba(10,14,24,.85);animation:admThink 5.2s ease both}
 @keyframes admThink{0%{opacity:0;transform:translateY(6px)}18%,78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-4px)}}
+.adm-flash{position:fixed;inset:0;pointer-events:none;z-index:25;background:radial-gradient(ellipse at center,rgba(255,226,180,.16) 20%,rgba(120,90,60,.42) 100%);mix-blend-mode:normal;animation:admFlash 4.2s ease both;display:flex;align-items:flex-start;justify-content:center}
+.adm-flash p{margin-top:max(130px,22vh);font:italic 500 clamp(15px,2.2vw,19px)/1.5 Georgia,serif;color:#fff6e8;text-shadow:0 2px 14px rgba(40,24,10,.8);padding:0 20px;text-align:center}
+@keyframes admFlash{0%{opacity:0;filter:blur(2px)}15%{opacity:1;filter:none}70%{opacity:1}100%{opacity:0}}

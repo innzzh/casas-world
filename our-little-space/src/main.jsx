@@ -1049,6 +1049,11 @@ function Gallery3D({photos,onOpen,onClose}){
     setPBusy(false); setPText(""); setTulis(false); say("Pesanmu udah nempel di papan 📌",2600); api.current?.emote("✍️"); };
   const hapusPesan=async id=>{ if(!confirm("Hapus pesan ini?")) return; if(DEMO||!supabase){ const l=pesan.filter(m=>m.id!==id); setPesan(l); try{ localStorage.setItem("casa-galeri-pesan",JSON.stringify(l)); }catch{} return; }
     const {error}=await supabase.from("galeri_pesan").delete().eq("id",id); if(error) say("Gagal hapus: "+error.message,3500); else loadPesan(); };
+  const [flashTxt,setFlashTxt]=useState("");
+  // kilasan déjà vu: sesekali ruangannya "inget" waktu masih rame
+  useEffect(()=>{ if(zone!=="Ruang Admin") return; const L=["…kayak pernah ngalamin ini.","dulu jam segini masih rame.","suara ketawanya masih kerasa.","\"bentar, aku ambil minum dulu\" katanya.","8/8. semua siap."]; let k=Math.floor(Math.random()*L.length);
+    const fire=()=>{ api.current?.admFlash?.(); setFlashTxt(L[k++%L.length]); setTimeout(()=>setFlashTxt(""),4200); };
+    const t0=setTimeout(fire,9000); const iv=setInterval(fire,32000); return ()=>{ clearTimeout(t0); clearInterval(iv); setFlashTxt(""); }; },[zone]);
   const [admGuest,setAdmGuest]=useState(null); const [think,setThink]=useState(false); const [thinkI,setThinkI]=useState(0);
   useEffect(()=>{ if(!think) return; setThinkI(0); const iv=setInterval(()=>{ setThinkI(i=>i+1); if(!api.current?.isSitting?.()) setThink(false); },5200); const iv2=setInterval(()=>{ if(!api.current?.isSitting?.()) setThink(false); },400); return ()=>{ clearInterval(iv); clearInterval(iv2); }; },[think]);
   const [admPanel,setAdmPanel]=useState(null); const [ambKey,setAmbKey]=useState(0); const [ambOn,setAmbOn]=useState(false); const [ambRow,setAmbRow]=useState(null); const [nowId,setNowId]=useState(null);
@@ -1194,6 +1199,7 @@ function Gallery3D({photos,onOpen,onClose}){
       {spot==="party"&&<button type="button" className="mus-look alt" onClick={()=>{ g3Audio.get(); doPlay("party"); }}>🪩 Mulai pesta!</button>}
       {spot==="pond"&&<button type="button" className="mus-look alt" onClick={()=>{ doPlay("feed"); mission("feed"); say("Ikan koinya dateng 🐟"); }}>🍞 Kasih makan ikan</button>}
       {spot==="sakura"&&<button type="button" className="mus-look alt" onClick={()=>{ doPlay("sakura"); mission("sakura"); }}>🌸 Goyang pohon</button>}
+      {flashTxt&&<div className="adm-flash"><p>{flashTxt}</p></div>}
       {think&&<div className="adm-think" aria-live="polite"><p key={thinkI}>{THINK[thinkI%THINK.length]}</p></div>}
       {sleeping&&<button type="button" className="mus-look alt" onClick={()=>{ api.current?.sleep(); setSleeping(false); }}>☀️ Bangun</button>}
       {spot==="board"&&!tulis&&<><button type="button" className="mus-look alt" onClick={()=>setTulis(true)}>✎ Tulis pesan</button><button type="button" className="mus-look alt" onClick={()=>setBaca(true)}>📖 Baca semua ({pesan.length})</button></>}
