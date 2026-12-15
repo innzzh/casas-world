@@ -328,7 +328,7 @@ function animPenguin(p, o, dt, t) {
 }
 
 export async function mountGallery(container, opts) {
-  const { base = "./", onNear, onReady, onZone, onAward, onMap, onSeat, onNearOther, onSpot, onFish, onNote, onAct, onSecret, onObby, onAdmGuest, awards = [], awardsTitle = "", awardsClosing = "" } = opts;
+  const { base = "./", onNear, onReady, onZone, onAward, onMap, onSeat, onNearOther, onSpot, onFish, onNote, onAct, onSecret, onObby, onAdmGuest, onCine, awards = [], awardsTitle = "", awardsClosing = "" } = opts;
   const L = buildLayout(); const DEPTH = L.depth, SLOTS = L.slots;
   const mobile = window.matchMedia("(max-width: 700px)").matches || window.innerWidth < 700;
   const renderer = new THREE.WebGLRenderer({ antialias: !mobile, alpha: false, powerPreference: "high-performance" });
@@ -2249,7 +2249,13 @@ export async function mountGallery(container, opts) {
     st.cx += (tx - st.cx) * ck; st.cd += (td - st.cd) * ck;
     const close = Math.max(0, 1 - cd / back);
     const camY = Math.max(1.45, (tall ? 3 : 2.6) + st.pitch * 1.6 - close * 1.15);
-    if (st.fp) { const eye = (st.sitting ? (st.sitting.y || 0) + .78 : st.sleeping ? .75 : 1.02) + st.y * (st.sitting ? 0 : 1); const lk = Math.max(-1.2, Math.min(1.2, (.3 - st.pitch) * 1.6));
+    if (st.cine) { const c = st.cine; c.t += dt; const u0 = Math.min(1, c.t / c.dur); const u = u0 * u0 * (3 - 2 * u0);
+      const fx = Math.sin(st.wdir || 0), fz = Math.cos(st.wdir || 0), sx = fz, sz = -fx, H0 = .95 + st.y;
+      const P = [[st.x + fx * 3.2, H0 + 3.6, st.d + fz * 3.2], [st.x + sx * 3.4 + fx * 1.2, H0 + 2.0, st.d + sz * 3.4 + fz * 1.2], [st.x + sx * 2.6 - fx * 2.2, H0 + 1.5, st.d + sz * 2.6 - fz * 2.2], [st.cx, Math.min(5.4, camY + st.y), st.cd]];
+      const T = [[st.x, H0 - .3, st.d], [st.x, H0, st.d], [st.x + fx * 2, H0 + .4, st.d + fz * 2], [st.x + fwd[0] * 1.4, .95 + st.y, st.d + fwd[1] * 1.4]];
+      const cr = pts => new THREE.CatmullRomCurve3(pts.map(([x, y, d]) => new THREE.Vector3(x, y, -d)), false, "centripetal").getPoint(u);
+      camera.position.copy(cr(P)); camera.lookAt(cr(T)); if (u0 >= 1) { st.cine = null; onCine && onCine(false); } }
+    else if (st.fp) { const eye = (st.sitting ? (st.sitting.y || 0) + .78 : st.sleeping ? .75 : 1.02) + st.y * (st.sitting ? 0 : 1); const lk = Math.max(-1.2, Math.min(1.2, (.3 - st.pitch) * 1.6));
       camera.position.set(st.x + fwd[0] * .18, eye, -(st.d + fwd[1] * .18)); camera.lookAt(st.x + fwd[0] * 3, eye + lk, -(st.d + fwd[1] * 3)); st.cx = st.x; st.cd = st.d; me3.root.visible = false; }
     else { if (!st.hideMe) me3.root.visible = true;
     camera.position.set(st.cx, Math.min(st.x < -HALL_W / 2 - .3 ? 5.7 : 99, camY + st.y), -st.cd);
@@ -2350,6 +2356,8 @@ export async function mountGallery(container, opts) {
     pushAnim() { st.pushT = .45; },
     push(dx, dd) { if (st.sitting) standUp(); st.target = null; st.emo = null; st.kx = dx * 9; st.kd = dd * 9; st.jumpT = .6; st.spinT = .9; popEmote(() => ({ x: st.x, d: st.d }), "💫"); },
     setHidden(v) { st.hideMe = !!v; me3.root.visible = !v && !st.fp; shadow.visible = !v; },
+    cinematic(dur = 9) { st.cine = { t: 0, dur }; onCine && onCine(true); },
+    skipCine() { if (st.cine) st.cine.t = st.cine.dur; },
     setPov(fp) { st.fp = !!fp; me3.root.visible = !st.fp && !st.hideMe; return st.fp; },
     admThunder() { ADM.thunder = 1; },
     goTo(x, d) { if (st.sitting) standUp(); st.target = null; st.vx = st.vd = 0; let tx = x, td = d; for (let k = 0; k < 12 && blocked(tx, td); k++) { tx = x + Math.cos(k) * (.6 + k * .15); td = d + Math.sin(k) * (.6 + k * .15); } if (blocked(tx, td)) return; st.x = tx; st.d = td; st.y = groundAt(tx, td); st.cx = st.x - Math.sin(st.yaw) * 4.6; st.cd = st.d - Math.cos(st.yaw) * 4.6; st.cdist = null; stream(st.x, st.d); },
@@ -2367,6 +2375,7 @@ export async function mountGallery(container, opts) {
     lieSofa() { if (!ADM.sofa) return false; if (st.sitting) st.sitting = null; st.swing = null; st.x = ADM.sofa.x; st.d = ADM.sofa.d; st.y = .45; st.vy = 0; st.grounded = true; st.wdir = Math.PI / 2; st.vx = st.vd = 0; st.sleeping = true; st.zzT = 1.5; return true; },
     reflect() { const sp = (ADM.seats || []).find(q => q.reflect); if (!sp) return false; st.sleeping = false; st.sitting = sp; st.x = sp.x; st.d = sp.d; st.wdir = sp.dir; st.vx = st.vd = 0; st.yaw = 0; st.pitch = .02; st.zoom = .62; onSeat && onSeat(true); return true; },
     setRecordPlaying(v) { ADM.playing = !!v; },
+    stopParty() { SECRET.partyT = 0; st.danceT = 0; },
     admFlash() { ADM.flash = 1; },
     setBoard(list) { drawBoard(list || []); },
     pianoBusy() { for (const v of others.values()) if (v.sit && Math.hypot(v.x - PIANO_SEAT.x, v.d - PIANO_SEAT.d) < .6) return v.name || "orang lain"; return null; },

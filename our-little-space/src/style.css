@@ -3089,3 +3089,15 @@ body.mus-open .upd-banner{bottom:auto;top:calc(60px + env(safe-area-inset-top))}
 .adm-flash{position:fixed;inset:0;pointer-events:none;z-index:25;background:radial-gradient(ellipse at center,rgba(255,226,180,.16) 20%,rgba(120,90,60,.42) 100%);mix-blend-mode:normal;animation:admFlash 4.2s ease both;display:flex;align-items:flex-start;justify-content:center}
 .adm-flash p{margin-top:max(130px,22vh);font:italic 500 clamp(15px,2.2vw,19px)/1.5 Georgia,serif;color:#fff6e8;text-shadow:0 2px 14px rgba(40,24,10,.8);padding:0 20px;text-align:center}
 @keyframes admFlash{0%{opacity:0;filter:blur(2px)}15%{opacity:1;filter:none}70%{opacity:1}100%{opacity:0}}
+.g3-cine{position:fixed;inset:0;z-index:60;cursor:pointer;background:radial-gradient(ellipse at center,rgba(0,0,0,.28) 0%,rgba(0,0,0,.05) 45%,rgba(0,0,0,.35) 100%);animation:cineBg 9s ease both}
+@keyframes cineBg{0%,85%{opacity:1}100%{opacity:0}}
+.g3-cine>i{position:absolute;left:0;right:0;height:11vh;background:#05060a;animation:cineBar 9s ease both}
+.g3-cine>i:first-child{top:0}.g3-cine>i:nth-child(2){bottom:0}
+@keyframes cineBar{0%{height:0}8%,90%{height:11vh}100%{height:0}}
+.g3-cine-t{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.7);animation:cineT 9s ease both;pointer-events:none}
+.g3-cine-t small{display:block;letter-spacing:.5em;font:600 clamp(10px,1.4vw,13px) Manrope,sans-serif;opacity:.8;margin-bottom:10px}
+.g3-cine-t b{display:block;font:italic 600 clamp(34px,7vw,72px)/1.05 Georgia,serif}
+.g3-cine-t em{display:block;margin-top:12px;font:500 clamp(12px,1.6vw,15px) Manrope,sans-serif;opacity:.85;font-style:normal}
+@keyframes cineT{0%,12%{opacity:0;letter-spacing:.2em;filter:blur(6px)}30%,62%{opacity:1;letter-spacing:0;filter:none}78%,100%{opacity:0}}
+.g3-cine>span{position:absolute;right:18px;bottom:calc(11vh + 12px);color:rgba(255,255,255,.7);font:500 12px Manrope,sans-serif}
+body.g3-cining :is(.g3-map,.mus-joy,.g3-hud,.g3-pad,.g3-acts,.mus-look,.g3-chips,.g3-feed,.g3-daily,.mus-hint,.g3-hint,.g3-toast,.mus-toast,.g3-stamps,.g3-me,.g3-who,.g3-emo){opacity:0!important;pointer-events:none!important;transition:opacity .4s}
