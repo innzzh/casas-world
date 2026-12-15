@@ -1030,16 +1030,21 @@ function Gallery3D({photos,onOpen,onClose}){
     setPBusy(false); setPText(""); setTulis(false); say("Pesanmu udah nempel di papan 📌",2600); api.current?.emote("✍️"); };
   const hapusPesan=async id=>{ if(!confirm("Hapus pesan ini?")) return; if(DEMO||!supabase){ const l=pesan.filter(m=>m.id!==id); setPesan(l); try{ localStorage.setItem("casa-galeri-pesan",JSON.stringify(l)); }catch{} return; }
     const {error}=await supabase.from("galeri_pesan").delete().eq("id",id); if(error) say("Gagal hapus: "+error.message,3500); else loadPesan(); };
-  const [admPanel,setAdmPanel]=useState(null); const ambA=useRef(null); const ambFade=useRef(null); const [ambKey,setAmbKey]=useState(0);
-  const fadeTo=(a,target,ms,done)=>{ clearInterval(ambFade.current); const st0=a.volume, t0=performance.now(); ambFade.current=setInterval(()=>{ const k=Math.min(1,(performance.now()-t0)/ms); a.volume=Math.max(0,Math.min(1,st0+(target-st0)*k)); if(k>=1){ clearInterval(ambFade.current); done&&done(); } },60); };
-  const stopAmbient=()=>{ const a=ambA.current; if(a){ fadeTo(a,0,600,()=>a.pause()); } api.current?.setRecordPlaying(false); };
+  const [admPanel,setAdmPanel]=useState(null); const [ambKey,setAmbKey]=useState(0); const [ambOn,setAmbOn]=useState(false); const [ambRow,setAmbRow]=useState(null);
+  // suara ruangan diputar lewat WebAudio (lebih jarang diblokir browser), muncul & hilang pelan-pelan
+  const ambBuf=useRef(null), ambNode=useRef(null);
+  const stopAmbient=(ms=700)=>{ const n=ambNode.current; ambNode.current=null; setAmbOn(false); api.current?.setRecordPlaying(false); if(!n) return; const c=g3Audio.ctx; try{ const t=c.currentTime; n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value,t); n.g.gain.linearRampToValueAtTime(0,t+ms/1000); n.src.stop(t+ms/1000+.05); }catch{} };
+  const playAmbient=async(row,fade=3.5)=>{ const c=g3Audio.get(); if(!c||!row) return false; try{ if(c.state!=="running") await c.resume(); }catch{}
+    if(c.state!=="running") return false;
+    try{ const u=await rekUrl(row); if(!u) return false; if(ambBuf.current?.id!==row.id){ const r=await fetch(u); if(!r.ok) throw new Error("http "+r.status); const buf=await c.decodeAudioData(await r.arrayBuffer()); ambBuf.current={id:row.id,buf}; }
+      if(ambNode.current) stopAmbient(200); const src=c.createBufferSource(); src.buffer=ambBuf.current.buf; src.loop=true; const g=c.createGain(); const t=c.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.8,t+fade); src.connect(g); g.connect(c.destination); src.start();
+      ambNode.current={src,g}; setAmbOn(true); api.current?.setRecordPlaying(true); return true; }catch(err){ say("Suara ruangan gagal diputar: "+(err?.message||"coba lagi"),3500); return false; } };
   useEffect(()=>{ const inRoom=zone==="Ruang Admin"&&(meAdm||DEMO); let dead=false;
     if(!inRoom){ stopAmbient(); return; }
     (async()=>{ let row=null; if(DEMO||!supabase) row=(g3Audio.demoRek||ADM_DEMO_REK).find(r=>r.ambient); else { const {data}=await supabase.from("admin_rekaman").select("*").eq("ambient",true).limit(1); row=data?.[0]; }
-      if(dead||!row) return; const u=await rekUrl(row); if(dead||!u) return; let a=ambA.current; if(!a||a._src!==u){ a?.pause(); a=new Audio(u); a._src=u; a.loop=true; a.volume=0; ambA.current=a; }
-      a.play().then(()=>{ fadeTo(a,.75,3500); api.current?.setRecordPlaying(true); }).catch(()=>{}); })();
+      if(dead) return; setAmbRow(row||null); if(row) playAmbient(row); })();
     return ()=>{ dead=true; }; },[zone,meAdm,ambKey]);
-  useEffect(()=>()=>{ ambA.current?.pause(); },[]);
+  useEffect(()=>()=>stopAmbient(100),[]);
   const [scope,setScope]=useState(false); const [swinging,setSwinging]=useState(false); const [sleeping,setSleeping]=useState(false);
   useEffect(()=>{ if(!sleeping&&!swinging) return; const iv=setInterval(()=>{ const st=api.current?.state; if(sleeping&&!st?.sleeping) setSleeping(false); if(swinging&&!st?.swing) setSwinging(false); },400); return ()=>clearInterval(iv); },[sleeping,swinging]);
   useEffect(()=>{ const ev=["pointerdown","touchend","keydown","click"]; const un=()=>{ g3Audio.unlock(); };
@@ -1166,6 +1171,7 @@ function Gallery3D({photos,onOpen,onClose}){
       {sleeping&&<button type="button" className="mus-look alt" onClick={()=>{ api.current?.sleep(); setSleeping(false); }}>☀️ Bangun</button>}
       {spot==="board"&&!tulis&&<><button type="button" className="mus-look alt" onClick={()=>setTulis(true)}>✎ Tulis pesan</button><button type="button" className="mus-look alt" onClick={()=>setBaca(true)}>📖 Baca semua ({pesan.length})</button></>}
       {spot==="staff"&&<button type="button" className="mus-look alt locked" onClick={()=>say("🔒 Ruangan ini khusus admin",2200)}>🔒 Staff only</button>}
+      {zone==="Ruang Admin"&&(meAdm||DEMO)&&(ambRow?<button type="button" className="mus-look alt" onClick={()=>{ if(ambOn) stopAmbient(); else playAmbient(ambRow,1.5); }}>{ambOn?"🔇 Matikan suara ruangan":"🔊 Putar suara ruangan"}</button>:<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("rekaman")}>🔊 Pilih suara ruangan</button>)}
       {spot==="rekaman"&&<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("rekaman")}>🎙️ Buka rekaman</button>}
       {spot==="surat"&&<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("surat")}>✉️ Buka surat</button>}
       {spot==="telescope"&&<button type="button" className="mus-look alt" onClick={()=>{ setScope(true); mission("scope"); }}>🔭 Lihat rasi bintang</button>}
