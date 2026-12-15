@@ -893,13 +893,13 @@ function SuratPanel({onClose,say:say0,me}){
     :<><button type="button" className="adm-new" onClick={()=>setTulis(true)}>✎ Tulis surat baru</button>
       {list==null?<p className="adm-empty">Lagi buka laci…</p>:list.length?<ul className="adm-list">{list.map(r=><li key={r.id} onClick={()=>setBaca(r)}><span className="env">✉️</span><div><b>{r.judul}</b><small>{tgl(r.created_at)}{r.penulis?` · ${r.penulis}`:""}</small></div></li>)}</ul>:<p className="adm-empty">Belum ada surat.</p>}</>}
   </AdmModal>; }
-function RekamanPanel({onClose,say:say0,me,onAmbientChange,stopAmbient}){
+function RekamanPanel({onClose,say:say0,me,onAmbientChange,stopAmbient,nowId,onPlay}){
   const [msg,setMsg]=useState(""); const say=(t,ms)=>{ setMsg(t); say0(t,ms); };
   const [list,setList]=useState(null); const [judul,setJudul]=useState(""); const [busy,setBusy]=useState(false); const [rec,setRec]=useState(null); const [secs,setSecs]=useState(0); const [playing,setPlaying]=useState(null); const audio=useRef(null); const fileRef=useRef(null);
   const load=useCallback(async()=>{ if(DEMO||!supabase){ setList(g3Audio.demoRek||(g3Audio.demoRek=ADM_DEMO_REK.slice())); return; } const {data,error}=await supabase.from("admin_rekaman").select("*").order("created_at",{ascending:false}); if(error){ setList([]); say("Gagal buka rekaman: "+admErr(error),7000); } else setList(data||[]); },[]);
   useEffect(()=>{ load(); return ()=>{ audio.current?.pause(); rec?.stream?.getTracks().forEach(t=>t.stop()); }; },[load]);
   useEffect(()=>{ if(!rec) return; const iv=setInterval(()=>setSecs(s=>s+1),1000); return ()=>clearInterval(iv); },[rec]);
-  const play=async r=>{ if(playing===r.id){ audio.current?.pause(); setPlaying(null); return; } let u=null; try{ u=await rekUrl(r); }catch(err){ say(err.message,6000); return; } if(!u){ say("Rekamannya nggak bisa dibuka",3000); return; } stopAmbient(); audio.current?.pause(); const a=new Audio(u); audio.current=a; a.onended=()=>setPlaying(null); a.play().catch(()=>{}); setPlaying(r.id); };
+  const play=r=>{ if(nowId===r.id){ stopAmbient(); return; } onPlay(r); };
   const upload=async(blob,ext,name)=>{ setBusy(true); const title=(judul.trim()||name||"Rekaman").slice(0,120);
     if(DEMO||!supabase){ g3Audio.demoRek=[{id:"r"+Date.now(),judul:title,url:URL.createObjectURL(blob),ambient:false,created_at:new Date().toISOString()},...(g3Audio.demoRek||[])]; setList(g3Audio.demoRek); setBusy(false); setJudul(""); say("Rekaman tersimpan (preview: cuma sampai halaman ditutup)",3000); return; }
     const path=`${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`; const {error}=await supabase.storage.from("admin-rekaman").upload(path,blob,{contentType:blob.type||"audio/mpeg",upsert:false});
@@ -912,7 +912,7 @@ function RekamanPanel({onClose,say:say0,me,onAmbientChange,stopAmbient}){
   const stopRec=()=>{ rec?.mr.stop(); setRec(null); };
   const setAmb=async r=>{ const v=!r.ambient; if(DEMO||!supabase){ g3Audio.demoRek=(g3Audio.demoRek||[]).map(x=>({...x,ambient:x.id===r.id?v:false})); setList(g3Audio.demoRek); onAmbientChange(); return; }
     if(v) await supabase.from("admin_rekaman").update({ambient:false}).neq("id",r.id); const {error}=await supabase.from("admin_rekaman").update({ambient:v}).eq("id",r.id); if(error) say("Gagal: "+error.message,3500); await load(); onAmbientChange(); };
-  const hapus=async r=>{ if(!confirm(`Hapus rekaman "${r.judul}"?`)) return; if(playing===r.id){ audio.current?.pause(); setPlaying(null); }
+  const hapus=async r=>{ if(!confirm(`Hapus rekaman "${r.judul}"?`)) return; if(nowId===r.id) stopAmbient();
     if(DEMO||!supabase){ g3Audio.demoRek=(g3Audio.demoRek||[]).filter(x=>x.id!==r.id); setList(g3Audio.demoRek); onAmbientChange(); return; }
     if(r.path) await supabase.storage.from("admin-rekaman").remove([r.path]); const {error}=await supabase.from("admin_rekaman").delete().eq("id",r.id); if(error) say("Gagal hapus: "+error.message,3500); load(); onAmbientChange(); };
   const mm=x=>`${Math.floor(x/60)}:${String(x%60).padStart(2,"0")}`;
@@ -924,11 +924,11 @@ function RekamanPanel({onClose,say:say0,me,onAmbientChange,stopAmbient}){
         <button type="button" disabled={busy||!!rec} onClick={()=>fileRef.current?.click()}>⬆ Upload file</button><input ref={fileRef} type="file" accept="audio/*" hidden onChange={pickFile}/></div>
       {busy&&<small>Lagi nyimpen…</small>}</div>
     {list==null?<p className="adm-empty">Lagi buka arsip…</p>:list.length?<ul className="adm-list rek">{list.map(r=><li key={r.id}>
-      <button type="button" className="playb" onClick={()=>play(r)}>{playing===r.id?"❚❚":"▶"}</button>
-      <div><b>{r.judul}</b><small>{new Date(r.created_at).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}{r.ambient?" · 🔊 diputar di ruangan":""}</small></div>
+      <button type="button" className="playb" onClick={()=>play(r)}>{nowId===r.id?"❚❚":"▶"}</button>
+      <div><b>{r.judul}</b><small>{new Date(r.created_at).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}{r.ambient?" · 🔊 suara ruangan":""}{nowId===r.id?" · ♪ lagi diputar":""}</small></div>
       <button type="button" className={"amb"+(r.ambient?" on":"")} onClick={()=>setAmb(r)} title="Putar otomatis di ruangan">🔊</button>
       <button type="button" className="del" onClick={()=>hapus(r)}>🗑</button></li>)}</ul>:<p className="adm-empty">Belum ada rekaman.</p>}
-    <small className="adm-note">🔊 = rekaman yang otomatis diputar pelan-pelan tiap kamu masuk ruangan ini. Semua rekaman & surat cuma bisa dibuka admin.</small>
+    <small className="adm-note">▶ muter rekaman di ruangan (tetap jalan walau panel ditutup). 🔊 = rekaman yang otomatis diputar pelan-pelan tiap kamu masuk ruangan ini. Semua rekaman & surat cuma bisa dibuka admin.</small>
   </AdmModal>; }
 function Gallery3D({photos,onOpen,onClose}){
   const box=useRef(null), api=useRef(null), knob=useRef(null), joyRef=useRef(null), net=useRef(null), outbox=useRef([]), chatEnd=useRef(null);
@@ -1043,19 +1043,19 @@ function Gallery3D({photos,onOpen,onClose}){
     setPBusy(false); setPText(""); setTulis(false); say("Pesanmu udah nempel di papan 📌",2600); api.current?.emote("✍️"); };
   const hapusPesan=async id=>{ if(!confirm("Hapus pesan ini?")) return; if(DEMO||!supabase){ const l=pesan.filter(m=>m.id!==id); setPesan(l); try{ localStorage.setItem("casa-galeri-pesan",JSON.stringify(l)); }catch{} return; }
     const {error}=await supabase.from("galeri_pesan").delete().eq("id",id); if(error) say("Gagal hapus: "+error.message,3500); else loadPesan(); };
-  const [admPanel,setAdmPanel]=useState(null); const [ambKey,setAmbKey]=useState(0); const [ambOn,setAmbOn]=useState(false); const [ambRow,setAmbRow]=useState(null);
+  const [admPanel,setAdmPanel]=useState(null); const [ambKey,setAmbKey]=useState(0); const [ambOn,setAmbOn]=useState(false); const [ambRow,setAmbRow]=useState(null); const [nowId,setNowId]=useState(null);
   // suara ruangan diputar lewat WebAudio (lebih jarang diblokir browser), muncul & hilang pelan-pelan
   const ambBuf=useRef(null), ambNode=useRef(null);
-  const stopAmbient=(ms=700)=>{ const n=ambNode.current; ambNode.current=null; setAmbOn(false); api.current?.setRecordPlaying(false); if(!n) return; const c=g3Audio.ctx; try{ const t=c.currentTime; n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value,t); n.g.gain.linearRampToValueAtTime(0,t+ms/1000); n.src.stop(t+ms/1000+.05); }catch{} };
-  const playAmbient=async(row,fade=3.5)=>{ const c=g3Audio.get(); if(!c||!row) return false; try{ if(c.state!=="running") await c.resume(); }catch{}
+  const stopAmbient=(ms=700)=>{ const n=ambNode.current; ambNode.current=null; setAmbOn(false); setNowId(null); api.current?.setRecordPlaying(false); if(!n) return; const c=g3Audio.ctx; try{ const t=c.currentTime; n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value,t); n.g.gain.linearRampToValueAtTime(0,t+ms/1000); n.src.stop(t+ms/1000+.05); }catch{} };
+  const playAmbient=async(row,fade=3.5)=>{ const c=g3Audio.get(); if(!c||!row) return false; if(ambNode.current&&ambNode.current.id===row.id) return true; try{ if(c.state!=="running") await c.resume(); }catch{}
     if(c.state!=="running") return false;
     try{ const u=await rekUrl(row); if(!u) return false; if(ambBuf.current?.id!==row.id){ const r=await fetch(u); if(!r.ok){ let t=""; try{ t=(await r.text()).slice(0,140); }catch{} throw new Error(admErr({message:t||("HTTP "+r.status),status:r.status})); } const buf=await c.decodeAudioData(await r.arrayBuffer()); ambBuf.current={id:row.id,buf}; }
       if(ambNode.current) stopAmbient(200); const src=c.createBufferSource(); src.buffer=ambBuf.current.buf; src.loop=true; const g=c.createGain(); const t=c.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.8,t+fade); src.connect(g); g.connect(c.destination); src.start();
-      ambNode.current={src,g}; setAmbOn(true); api.current?.setRecordPlaying(true); return true; }catch(err){ say("Suara ruangan gagal diputar: "+(err?.message||"coba lagi"),6000); return false; } };
+      ambNode.current={src,g,id:row.id}; setAmbOn(true); setNowId(row.id); setAmbRow(row); api.current?.setRecordPlaying(true); return true; }catch(err){ say("Suara ruangan gagal diputar: "+(err?.message||"coba lagi"),6000); return false; } };
   useEffect(()=>{ const inRoom=zone==="Ruang Admin"&&(meAdm||DEMO); let dead=false;
     if(!inRoom){ stopAmbient(); return; }
     (async()=>{ let row=null; if(DEMO||!supabase) row=(g3Audio.demoRek||ADM_DEMO_REK).find(r=>r.ambient); else { const {data}=await supabase.from("admin_rekaman").select("*").eq("ambient",true).limit(1); row=data?.[0]; }
-      if(dead) return; setAmbRow(row||null); if(row) playAmbient(row); })();
+      if(dead) return; if(ambNode.current) return; setAmbRow(row||null); if(row) playAmbient(row); })();
     return ()=>{ dead=true; }; },[zone,meAdm,ambKey]);
   useEffect(()=>()=>stopAmbient(100),[]);
   const [scope,setScope]=useState(false); const [swinging,setSwinging]=useState(false); const [sleeping,setSleeping]=useState(false);
@@ -1184,7 +1184,7 @@ function Gallery3D({photos,onOpen,onClose}){
       {sleeping&&<button type="button" className="mus-look alt" onClick={()=>{ api.current?.sleep(); setSleeping(false); }}>☀️ Bangun</button>}
       {spot==="board"&&!tulis&&<><button type="button" className="mus-look alt" onClick={()=>setTulis(true)}>✎ Tulis pesan</button><button type="button" className="mus-look alt" onClick={()=>setBaca(true)}>📖 Baca semua ({pesan.length})</button></>}
       {spot==="staff"&&<button type="button" className="mus-look alt locked" onClick={()=>say("🔒 Ruangan ini khusus admin",2200)}>🔒 Staff only</button>}
-      {zone==="Ruang Admin"&&(meAdm||DEMO)&&(ambRow?<button type="button" className="mus-look alt" onClick={()=>{ if(ambOn) stopAmbient(); else playAmbient(ambRow,1.5); }}>{ambOn?"🔇 Matikan suara ruangan":"🔊 Putar suara ruangan"}</button>:<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("rekaman")}>🔊 Pilih suara ruangan</button>)}
+      {zone==="Ruang Admin"&&(meAdm||DEMO)&&(ambRow?<button type="button" className="mus-look alt" onClick={()=>{ if(ambOn) stopAmbient(); else playAmbient(ambRow,1.5); }}>{ambOn?"🔇 Matikan lagu":"🔊 Putar suara ruangan"}</button>:<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("rekaman")}>🔊 Pilih suara ruangan</button>)}
       {spot==="rekaman"&&<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("rekaman")}>🎙️ Buka rekaman</button>}
       {spot==="surat"&&<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("surat")}>✉️ Buka surat</button>}
       {spot==="telescope"&&<button type="button" className="mus-look alt" onClick={()=>{ setScope(true); mission("scope"); }}>🔭 Lihat rasi bintang</button>}
@@ -1200,7 +1200,7 @@ function Gallery3D({photos,onOpen,onClose}){
       <small className="gd-foot">Misi baru tiap jam 00.00. Streak kamu kelihatan di samping nama buat pemain lain.</small></div>}
     {scope&&<StarScope onClose={()=>setScope(false)}/>}
     {admPanel==="surat"&&(meAdm||DEMO)&&<SuratPanel onClose={()=>setAdmPanel(null)} say={say} me={myName||nameRef.current}/>}
-    {admPanel==="rekaman"&&(meAdm||DEMO)&&<RekamanPanel onClose={()=>{ setAdmPanel(null); setAmbKey(k=>k+1); }} say={say} me={myName||nameRef.current} onAmbientChange={()=>setAmbKey(k=>k+1)} stopAmbient={stopAmbient}/>}
+    {admPanel==="rekaman"&&(meAdm||DEMO)&&<RekamanPanel onClose={()=>setAdmPanel(null)} say={say} me={myName||nameRef.current} onAmbientChange={()=>{ stopAmbient(300); setAmbKey(k=>k+1); }} stopAmbient={stopAmbient} nowId={nowId} onPlay={row=>{ stopAmbient(250); setTimeout(()=>playAmbient(row,1.2),280); }}/>}
     {baca&&<PesanAll list={pesan} onClose={()=>setBaca(false)} canDel={meAdm} onDel={hapusPesan}/>}
     {tulis&&<form className="g3-wish g3-pesan" onSubmit={kirimPesan}><b>📌 Tulis di Papan Pesan</b><small>Ditulis sebagai {pAnon?"anonim":(myName||nameRef.current||"anonim")} · semua pengunjung bisa baca</small>
       <textarea value={pText} onChange={e=>setPText(e.target.value)} maxLength={120} rows={3} placeholder="tulis sesuatu buat anak Casa…" autoFocus/>

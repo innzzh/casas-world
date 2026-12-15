@@ -342,7 +342,7 @@ export async function mountGallery(container, opts) {
   // pantulan cahaya ruangan (bikin emas, kayu mengkilap & piano kelihatan nyata), dihitung sekali aja
   { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); scene.environmentIntensity = .45; }
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 60);
-  scene.add(new THREE.HemisphereLight("#fff7ee", "#5a5070", 1.15));
+  const HEMI = new THREE.HemisphereLight("#fff7ee", "#5a5070", 1.15); scene.add(HEMI);
   const sun = new THREE.DirectionalLight("#fff1df", 1.2); sun.position.set(-6, 14, 8); scene.add(sun);
   { renderer.shadowMap.type = THREE.PCFShadowMap; sun.shadow.mapSize.set(1024, 1024); const sc = sun.shadow.camera; sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 1; sc.far = 50; sun.shadow.bias = -.0008; scene.add(sun.target); }
 
@@ -1226,7 +1226,7 @@ export async function mountGallery(container, opts) {
     wallT.wrapS = THREE.RepeatWrapping;
     const wm = len => { const t = wallT.clone(); t.needsUpdate = true; t.wrapS = THREE.RepeatWrapping; t.repeat.set(len / 1.8, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: .85 }); };
     const wall = (len, x, d, ry) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(len, H), wm(len))); m.position.set(x, H / 2, -d); m.rotation.y = ry; };
-    wall(l, A.x2, cd, -Math.PI / 2); wall(w, cx, A.d1, 0); wall(w, cx, A.d2, Math.PI);
+    wall(l, A.x2, cd, -Math.PI / 2); wall(w, cx, A.d1, Math.PI); wall(w, cx, A.d2, 0);
     [[A.d1, A.door - A.dw], [A.door + A.dw, A.d2]].forEach(([a, b]) => wall(b - a, A.x1 + .01, (a + b) / 2, Math.PI / 2));
     { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(A.dw * 2, H - 2.6), wm(2))); m.position.set(A.x1 + .01, 2.6 + (H - 2.6) / 2, -A.door); m.rotation.y = Math.PI / 2; }
     const wood = new THREE.MeshStandardMaterial({ color: "#6b4630", roughness: .55 }), woodL = new THREE.MeshStandardMaterial({ color: "#8a5e3c", roughness: .5 }), brass = new THREE.MeshStandardMaterial({ color: "#c9a05a", metalness: .85, roughness: .3 });
@@ -1279,17 +1279,72 @@ export async function mountGallery(container, opts) {
     const glowF = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,210,140,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .5 }))); glowF.scale.set(3, 3, 1); glowF.position.set(cx - 3.7, 1.5, -(cd + 3.1));
     // jendela palsu dengan langit malam + tirai
     const win = add(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), new THREE.MeshBasicMaterial({ map: cvTex(512, 320, (g, W2, H2) => { const gr = g.createLinearGradient(0, 0, 0, H2); gr.addColorStop(0, "#0d1033"); gr.addColorStop(1, "#2a2f66"); g.fillStyle = gr; g.fillRect(0, 0, W2, H2); for (let k = 0; k < 120; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .8 + .2})`; g.fillRect(Math.random() * W2, Math.random() * H2 * .8, 1.5, 1.5); } g.fillStyle = "#fff6d8"; g.beginPath(); g.arc(W2 * .75, H2 * .28, 26, 0, 7); g.fill(); g.fillStyle = "#2a2f66"; g.beginPath(); g.arc(W2 * .75 + 12, H2 * .28 - 6, 24, 0, 7); g.fill(); g.strokeStyle = "#5a3a26"; g.lineWidth = 14; g.strokeRect(0, 0, W2, H2); g.lineWidth = 8; g.beginPath(); g.moveTo(W2 / 2, 0); g.lineTo(W2 / 2, H2); g.moveTo(0, H2 / 2); g.lineTo(W2, H2 / 2); g.stroke(); }) })));
-    win.position.set(cx - 1.5, 2.3, -(A.d2 - .02)); win.rotation.y = Math.PI;
-    [-1, 1].forEach(sg => { const c = add(new THREE.Mesh(new THREE.PlaneGeometry(.6, 2.2), velvet)); c.position.set(cx - 1.5 + sg * 1.55, 2.1, -(A.d2 - .05)); c.rotation.y = Math.PI; });
+    win.position.set(cx - 1.5, 2.3, -(A.d2 - .02));
+    [-1, 1].forEach(sg => { const c = add(new THREE.Mesh(new THREE.PlaneGeometry(.6, 2.2), velvet)); c.position.set(cx - 1.5 + sg * 1.55, 2.1, -(A.d2 - .05)); });
     // papan nama di dinding
     const plq = add(new THREE.Mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshBasicMaterial({ map: cvTex(640, 160, (g, W2, H2) => { g.fillStyle = "#1c2a24"; g.fillRect(0, 0, W2, H2); g.strokeStyle = "#c9a35c"; g.lineWidth = 8; g.strokeRect(6, 6, W2 - 12, H2 - 12); g.fillStyle = "#e9cf8f"; g.font = "italic 600 64px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Arsip Casa", W2 / 2, H2 / 2 + 4); }) })));
-    plq.position.set(cx, 3.2, -(A.d1 + .02));
+    plq.position.set(cx, 3.2, -(A.d1 + .02)); plq.rotation.y = Math.PI;
     // lampu gantung
     const pend = add(new THREE.Mesh(new THREE.CylinderGeometry(.25, .45, .35, 24, 1, true), new THREE.MeshStandardMaterial({ color: "#2f4a3e", emissive: "#ffcf8a", emissiveIntensity: .15, side: THREE.DoubleSide }))); pend.position.set(cx, 3.3, -cd);
     const pg2 = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,214,150,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .45 }))); pg2.scale.set(4, 4, 1); pg2.position.set(cx, 3.0, -cd);
     ANIM.push((t, dt) => { if (!ADM_G.visible || st.x < HALL_W / 2 - 4) return; const on = !!A.playing; A.plat.rotation.y += dt * (on ? 3.5 : 0); A.lbl.rotation.y = A.plat.rotation.y;
       A.notes.forEach((n, k) => { const ph = (t * .4 + k / 5) % 1; n.position.set(GX + .32 + Math.sin(t + k) * .3, 1.5 + ph * 1.4, -(GD + .4 + Math.cos(t * .7 + k) * .2)); n.material.opacity = on ? Math.sin(Math.PI * ph) * .9 : 0; });
       glowD.material.opacity = .5 + Math.sin(t * 2.3) * .05; });
+  }
+  // suasana sedih di ruang admin: foto kenangan, hujan di jendela, lilin, barang-barang yang ditinggal
+  { const A = ADM, cx = (A.x1 + A.x2) / 2, cd = (A.d1 + A.d2) / 2; const add = o => { ADM_G.add(o); return o; }; A.frames = [];
+    const frameW = new THREE.MeshStandardMaterial({ color: "#3b2a20", roughness: .55 }), gold = new THREE.MeshStandardMaterial({ color: "#b8935a", metalness: .7, roughness: .35 });
+    const photo = (x, y, d, ry, w, h, gm = frameW, tilt = 0) => { const g = new THREE.Group(); g.position.set(x, y, -d); g.rotation.set(0, ry, tilt); add(g);
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(w + .12, h + .12, .05), gm); g.add(fr); const mat = new THREE.Mesh(new THREE.PlaneGeometry(w + .02, h + .02), new THREE.MeshStandardMaterial({ color: "#efe6d4", roughness: 1 })); mat.position.z = .027; g.add(mat);
+      const ph = new THREE.Mesh(new THREE.PlaneGeometry(w - .08, h - .08), new THREE.MeshStandardMaterial({ color: "#8d8a86", roughness: .8 })); ph.position.z = .03; g.add(ph); ph.userData.ar = (w - .08) / (h - .08); A.frames.push(ph); return g; };
+    // dinding kiri (sebelah pintu) & dinding samping: foto-foto berbingkai
+    photo(A.x1 + .04, 2.25, A.d1 + 2.0, Math.PI / 2, .9, 1.15, gold); photo(A.x1 + .04, 2.05, A.d2 - 2.1, Math.PI / 2, 1.1, .8);
+    photo(cx - 3.4, 2.3, A.d1 + .04, Math.PI, .8, 1.0, frameW, .03); photo(cx - 2.1, 2.55, A.d1 + .04, Math.PI, .65, .5, gold, -.04); photo(cx - 2.1, 1.85, A.d1 + .04, Math.PI, .65, .5, frameW, .02);
+    photo(cx + 3.6, 2.2, A.d2 - .04, 0, .85, 1.05, gold, -.02); photo(cx + 2.3, 2.35, A.d2 - .04, 0, .6, .75, frameW, .05);
+    // foto kecil berdiri di meja, satu ketelungkup
+    { const DX = A.desk.x, DD = A.desk.d - 1.0; const g = photo(DX + .62, .94, DD + .12, Math.PI + .3, .26, .32, gold); g.rotation.x = -.18;
+      const fd = add(new THREE.Mesh(new THREE.BoxGeometry(.3, .02, .36), frameW)); fd.position.set(DX - .3, .83, -(DD + .2)); fd.rotation.y = .4; }
+    // tali polaroid di atas sofa + lampu kerlip
+    { const y0 = 2.55, d0 = cd + 3.9, n = 9; const line = add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 4.6, 4), new THREE.MeshBasicMaterial({ color: "#d9cdb4" }))); line.rotation.z = Math.PI / 2; line.position.set(cx - 2.2, y0 + .18, -(d0 + .3));
+      for (let k = 0; k < n; k++) { const x = cx - 4.3 + k * .52, sag = Math.sin(k / (n - 1) * Math.PI) * .18; const g = new THREE.Group(); g.position.set(x, y0 - sag, -(d0 + .28)); g.rotation.set(0, 0, (k % 2 ? .1 : -.08)); add(g);
+        const card = new THREE.Mesh(new THREE.PlaneGeometry(.34, .4), new THREE.MeshStandardMaterial({ color: "#fbf7ee", roughness: 1, side: THREE.DoubleSide })); g.add(card);
+        const ph = new THREE.Mesh(new THREE.PlaneGeometry(.29, .28), new THREE.MeshStandardMaterial({ color: "#8d8a86", roughness: .8 })); ph.position.set(0, .035, .002); ph.userData.ar = .29 / .28; g.add(ph); A.frames.push(ph);
+        const pin = new THREE.Mesh(new THREE.BoxGeometry(.03, .06, .015), new THREE.MeshStandardMaterial({ color: "#c9a35c" })); pin.position.set(0, .2, .01); g.add(pin); }
+      const fairy = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.025, 6, 5), new THREE.MeshBasicMaterial({ color: "#ffd9a0" }), 22)); for (let k = 0; k < 22; k++) { const t = k / 21; M.makeTranslation(cx - 4.5 + t * 4.6, y0 + .14 - Math.sin(t * Math.PI) * .2 + (k % 2) * .03, -(d0 + .32)); fairy.setMatrixAt(k, M); } A.fairy = fairy; }
+    // kotak kenangan di lantai dengan foto berserakan
+    { const bx = cx - .4, bd = cd - 2.6; const boxM = new THREE.MeshStandardMaterial({ color: "#a8845c", roughness: .8 });
+      [[0, .16, 0, .7, .32, .5]].forEach(([x, y, z, a, b, c]) => { const m = add(new THREE.Mesh(new THREE.BoxGeometry(a, b, c), boxM)); m.position.set(bx + x, y, -(bd + z)); m.rotation.y = .3; });
+      const lid = add(new THREE.Mesh(new THREE.BoxGeometry(.74, .05, .54), boxM)); lid.position.set(bx + .65, .025, -(bd - .2)); lid.rotation.y = -.5;
+      for (let k = 0; k < 5; k++) { const g = new THREE.Group(); g.position.set(bx - .4 + k * .25, .012 + k * .002, -(bd + .45 + (k % 2) * .15)); g.rotation.set(-Math.PI / 2, 0, (k - 2) * .45); add(g);
+        const card = new THREE.Mesh(new THREE.PlaneGeometry(.22, .26), new THREE.MeshStandardMaterial({ color: "#fbf7ee", roughness: 1 })); g.add(card); const ph = new THREE.Mesh(new THREE.PlaneGeometry(.19, .18), new THREE.MeshStandardMaterial({ color: "#8d8a86" })); ph.position.set(0, .02, .002); ph.userData.ar = .19 / .18; g.add(ph); A.frames.push(ph); }
+      DECOR_BLOCKS.push([bx - .45, bx + .45, bd - .35, bd + .35]); }
+    // kertas diremas & amplop yang nggak jadi dikirim
+    { const pm = new THREE.MeshStandardMaterial({ color: "#efe8da", roughness: 1, flatShading: true }); [[A.desk.x - 1.3, A.desk.d - .2], [A.desk.x + 1.2, A.desk.d + .3], [A.desk.x - .6, A.desk.d + .6], [cx - .9, cd + .2]].forEach(([x, d], k) => { const m = add(new THREE.Mesh(new THREE.IcosahedronGeometry(.08 + (k % 2) * .02, 0), pm)); m.position.set(x, .08, -d); m.rotation.set(k, k * 2, 0); });
+      const env = add(new THREE.Mesh(new THREE.PlaneGeometry(.32, .2), new THREE.MeshStandardMaterial({ color: "#f3ead8", roughness: .9 }))); env.rotation.set(-Math.PI / 2, 0, .5); env.position.set(cx + .6, .012, -(cd - .9));
+      const seal = add(new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .006, 12), new THREE.MeshStandardMaterial({ color: "#8a1c2a" }))); seal.position.set(cx + .6, .016, -(cd - .9)); }
+    // vas bunga layu + teh dingin + kotak tisu di meja kopi
+    { const tx = cx - 2.2, td = cd + 1.7; const vase = add(new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.07, .02], [.09, .12], [.05, .22], [.06, .26]].map(([a, b]) => new THREE.Vector2(a, b)), 16), new THREE.MeshStandardMaterial({ color: "#7d9aa8", roughness: .2, metalness: .1 }))); vase.position.set(tx + .3, .45, -td);
+      for (let k = 0; k < 4; k++) { const st2 = add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .35, 4), new THREE.MeshStandardMaterial({ color: "#6b7a4a" }))); st2.position.set(tx + .3 + (k - 1.5) * .03, .82, -td); st2.rotation.z = (k - 1.5) * .35; const hd = add(new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), new THREE.MeshStandardMaterial({ color: "#8c5a6a", roughness: .9 }))); hd.position.set(tx + .3 + (k - 1.5) * .12, .9 - Math.abs(k - 1.5) * .12, -td); }
+      [[tx + .3 + .02, .48], [tx + .3 - .14, .47]].forEach(([x, y], k) => { const pt = add(new THREE.Mesh(new THREE.PlaneGeometry(.04, .03), new THREE.MeshStandardMaterial({ color: "#8c5a6a", side: THREE.DoubleSide }))); pt.rotation.x = -Math.PI / 2; pt.position.set(x, y, -(td + .12 + k * .05)); });
+      const tb = add(new THREE.Mesh(new THREE.BoxGeometry(.22, .1, .12), new THREE.MeshStandardMaterial({ color: "#e9e4f0", roughness: .8 }))); tb.position.set(tx - .3, .5, -td); const tis = add(new THREE.Mesh(new THREE.ConeGeometry(.04, .08, 5), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 }))); tis.position.set(tx - .3, .58, -td); }
+    // selimut di sofa
+    { const bl = add(new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3, 8, 8), new THREE.MeshStandardMaterial({ color: "#9aa7b8", roughness: 1, side: THREE.DoubleSide, map: cvTex(128, 128, (g, w) => { g.fillStyle = "#9aa7b8"; g.fillRect(0, 0, w, w); g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 6; for (let x = 0; x < w; x += 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, w); g.stroke(); g.beginPath(); g.moveTo(0, x); g.lineTo(w, x); g.stroke(); } }) })));
+      const pos = bl.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); pos.setZ(i, Math.sin(pos.getX(i) * 6) * .04 + (y < -.2 ? (y + .2) * -.9 : 0)); } bl.geometry.computeVertexNormals();
+      bl.rotation.set(-Math.PI / 2 + .25, 0, .4); bl.position.set(cx - 1.7, .5, -(cd + 2.7)); }
+    // lilin (di meja & lantai dekat jendela)
+    { const wax = new THREE.MeshStandardMaterial({ color: "#f4ecdc", roughness: .7 }); const flames = [];
+      [[A.desk.x + .9, .82, A.desk.d - 1.2, .14], [A.desk.x + .78, .82, A.desk.d - 1.05, .09], [cx - 1.0, 0, A.d2 - .6, .22], [cx - .75, 0, A.d2 - .5, .14], [cx - 2.0, 0, A.d2 - .55, .18]].forEach(([x, y, d, h]) => { const c = add(new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, h, 12), wax)); c.position.set(x, y + h / 2, -d);
+        const f = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,190,100,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); f.position.set(x, y + h + .05, -d); f.scale.set(.14, .22, 1); flames.push(f);
+        const halo = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,170,90,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .35 }))); halo.position.copy(f.position); halo.scale.set(.9, .9, 1); flames.push(halo); });
+      A.flames = flames; }
+    // hujan di kaca jendela + cahaya bulan biru di lantai
+    { const rainT = cvTex(256, 256, (g, w) => { g.clearRect(0, 0, w, w); for (let k = 0; k < 90; k++) { const x = Math.random() * w, y = Math.random() * w, l = 8 + Math.random() * 18; g.strokeStyle = `rgba(200,220,255,${.25 + Math.random() * .35})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 2, y + l); g.stroke(); }
+        for (let k = 0; k < 40; k++) { g.fillStyle = "rgba(210,230,255,.35)"; g.beginPath(); g.arc(Math.random() * w, Math.random() * w, 1.5 + Math.random() * 2.5, 0, 7); g.fill(); } }, [2, 1.3]);
+      const rain = add(new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.5), new THREE.MeshBasicMaterial({ map: rainT, transparent: true, depthWrite: false }))); rain.position.set(cx - 1.5, 2.3, -(A.d2 - .04)); A.rainT = rainT;
+      const beam = add(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.2), new THREE.MeshBasicMaterial({ map: glowTexture("rgba(150,180,255,1)"), transparent: true, opacity: .22, depthWrite: false, blending: THREE.AdditiveBlending }))); beam.rotation.x = -Math.PI / 2; beam.position.set(cx - 1.5, .02, -(A.d2 - 2.3)); }
+    ANIM.push((t, dt) => { if (!ADM_G.visible || st.x < HALL_W / 2 - 4) return; if (A.rainT) A.rainT.offset.y -= dt * .45;
+      if (A.flames) A.flames.forEach((f, k) => { const fl = .85 + Math.sin(t * 9 + k * 1.7) * .08 + Math.sin(t * 23 + k) * .05; if (k % 2) f.material.opacity = .3 * fl; else f.scale.set(.14 * fl, .22 * (2 - fl), 1); });
+      if (A.fairy) A.fairy.material.color.setHSL(.09, .9, .7 + Math.sin(t * 1.3) * .08); });
   }
   // pintu STAFF ONLY (kelihatan dari aula buat semua orang)
   { const A = ADM; const frameM = new THREE.MeshStandardMaterial({ color: "#3a2a22", roughness: .5 }), doorM = new THREE.MeshStandardMaterial({ color: "#5a3a2a", roughness: .5 }), gold = new THREE.MeshStandardMaterial({ color: "#d8b46a", metalness: .8, roughness: .3 });
@@ -2019,6 +2074,9 @@ export async function mountGallery(container, opts) {
     SECRET_G.visible = st.x < -16 && st.d > 80;
     if (SECRET_G.visible && !SECRET.photosLoaded && photos.length) { SECRET.photosLoaded = true; const list = photos.filter(Boolean); const n2 = SECRET.frames.length;
       SECRET.frames.forEach((ph, i) => { const pp = list[Math.floor((i + .5) * list.length / n2) % list.length]; if (!pp) return; texLoader.load(pp.src, t => { t.colorSpace = THREE.SRGBColorSpace; const ia = t.image.width / t.image.height, fa = 1.14 / .79; if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); } ph.material.map = t; ph.material.color.set("#fff"); ph.material.needsUpdate = true; }); }); }
+    if (ADM_G.visible && st.x > HALL_W / 2 - 3 && !ADM.photosLoaded && photos.length) { ADM.photosLoaded = true; const list = photos.filter(Boolean); const n3 = ADM.frames.length;
+      ADM.frames.forEach((ph, i) => { const pp = list[(i * 7 + 3) % list.length]; if (!pp) return; texLoader.load(pp.src, t => { t.colorSpace = THREE.SRGBColorSpace; const ia = t.image.width / t.image.height, fa = ph.userData.ar || 1; if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); } ph.material.map = t; ph.material.color.set("#d8d2cc"); ph.material.needsUpdate = true; }, undefined, () => {}); }); }
+    { const inA = st.x > HALL_W / 2 + .5; const tH = inA ? .5 : 1.15, tS = inA ? .35 : 1.2; HEMI.intensity += (tH - HEMI.intensity) * Math.min(1, dt * 2); sun.intensity += (tS - sun.intensity) * Math.min(1, dt * 2); }
     // di ruang rahasia kabutnya dijauhin biar warna dinding tetap cerah
     { const inS = st.x < -HALL_W / 2 - .5; if (inS !== st.inSecFog) { st.inSecFog = inS; if (inS) { st.fogN = scene.fog.near; st.fogF = scene.fog.far; scene.fog.near = 40; scene.fog.far = 80; } else if (st.fogN != null) { scene.fog.near = st.fogN; scene.fog.far = st.fogF; } } }
     stepPlay(dt, now / 1000);
