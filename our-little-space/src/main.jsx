@@ -1112,13 +1112,14 @@ function Gallery3D({photos,onOpen,onClose}){
   const [obbyNow,setObbyNow]=useState(0);
   useEffect(()=>{ if(!obby?.t0||obby.done) return; const iv=setInterval(()=>setObbyNow(Date.now()),100); return ()=>clearInterval(iv); },[obby?.t0,obby?.done]);
   const onObby=e=>{ const fmt=s=>s.toFixed(1)+" dtk"; g3Audio.sfx(e.t,e.n||e.v||0); if(e.t==="jump"||e.t==="land"||e.t==="boing"||e.t==="slide") return;
-    if(e.t==="ob-enter"){ setObby(null); say("Menara Obby! Lompat ke balok pertama buat mulai. Kalau jatuh, balik ke bendera terakhir",4200); loadObBoard(); return; }
+    if(e.t==="ob-enter"){ setObby(null); say("Lompat ke balok pertama buat mulai. Mau keluar? Masuk ke portal di pojok start",4200); loadObBoard(); return; }
     if(e.t==="ob-exit"||e.t==="ob-reset"){ setObby(null); return; }
     if(e.t==="ob-start"){ setObby({t0:Date.now(),n:0,of:2,ob:true,falls:0}); g3Audio.sfx("start"); return; }
     if(e.t==="ob-cp"){ setObby(o=>o&&{...o,n:e.n}); say(`🚩 Checkpoint ${e.n}/${e.of}`,1600); g3Audio.sfx("step",e.n*3); return; }
-    if(e.t==="ob-fall"){ setObby(o=>o&&{...o,falls:(o.falls||0)+1}); g3Audio.sfx("fall"); return; }
+    if(e.t==="ob-fall"){ g3Audio.sfx("fall"); return; }
     if(e.t==="hit"){ g3Audio.sfx("land",8); return; }
-    if(e.t==="ob-win"){ setObby(null); const sec=(e.ms/1000).toFixed(2); g3Audio.sfx("win"); kirimObby(e.ms).then(r=>{ say(`🏆 Finish ${sec} detik${e.falls?` · jatuh ${e.falls}x`:""}${r?.rank?` · peringkat ${r.rank}`:""}${r?.best&&r.best<e.ms?` · rekormu ${(r.best/1000).toFixed(2)}s`:""}`,6000); }); api.current?.emote("🎉"); outbox.current.push({em:"🎉",emT:Date.now()}); return; }
+    if(e.t==="ob-star"){ setObby(o=>o&&{...o,stars:e.n}); g3Audio.sfx("step",10+e.n); say(`⭐ ${e.n}/${e.of}`,1000); return; }
+    if(e.t==="ob-win"){ setObby(null); const sec=(e.ms/1000).toFixed(2); g3Audio.sfx("win"); kirimObby(e.ms).then(r=>{ say(`🏆 Finish ${sec} detik · ⭐ ${e.stars||0}/${e.of||6}${r?.rank?` · peringkat ${r.rank}`:""}${r?.best&&r.best<e.ms?` · rekormu ${(r.best/1000).toFixed(2)}s`:""}`,6000); }); api.current?.emote("🎉"); outbox.current.push({em:"🎉",emT:Date.now()}); return; }
     if(e.t==="start") setObby({t0:Date.now(),n:0,of:9});
     else if(e.t==="step") setObby(o=>o&&{...o,n:e.n,of:e.of});
     else if(e.t==="fall"){ setObby(null); say(`Jatuh di balok ${e.n}/${e.of}. Ulang dari MULAI ya`); }
@@ -1244,7 +1245,6 @@ function Gallery3D({photos,onOpen,onClose}){
       {ambOn&&zone!=="Ruang Admin"&&<button type="button" className="mus-look alt" onClick={()=>stopAmbient()}>🔇 Matikan lagu</button>}
       {zone==="Ruang Admin"&&(meAdm||DEMO)&&(ambRow?<button type="button" className="mus-look alt" onClick={()=>{ if(ambOn) stopAmbient(); else playAmbient(ambRow,1.5); }}>{ambOn?"🔇 Matikan lagu":"🔊 Putar suara ruangan"}</button>:<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("rekaman")}>🔊 Pilih suara ruangan</button>)}
       {spot==="obby"&&<button type="button" className="mus-look alt" onClick={()=>{ g3Audio.get(); setFade(true); setTimeout(()=>{ api.current?.obbyEnter(); setFade(false); },300); }}>🌀 Masuk Menara Obby</button>}
-      {zone==="Menara Obby"&&<><button type="button" className="mus-look" onClick={()=>{ setFade(true); setTimeout(()=>{ api.current?.obbyEnter(); setFade(false); },240); }}>🔄 Ulang</button><button type="button" className="mus-look" onClick={()=>{ loadObBoard(); setObBoardOpen(true); }}>🏆 Juara</button><button type="button" className="mus-look" onClick={()=>{ setFade(true); setTimeout(()=>{ api.current?.obbyExit(); setFade(false); },240); }}>🚪 Keluar</button></>}
       {spot==="kolam"&&<>{api.current?.inPit?.()?<button type="button" className="mus-look alt" onClick={()=>{ const v=api.current?.pitDive(!diving); setDiving(!!v); if(v) say("Ngumpet di bawah bola 🫧",1600); }}>{diving?"🙃 Muncul":"🫧 Nyelam"}</button>:<button type="button" className="mus-look alt" onClick={()=>{ g3Audio.get(); if(api.current?.pitJump()){ outbox.current.push({act:"jump",actT:Date.now()}); g3Audio.sfx&&g3Audio.sfx("boing"); } }}>🫧 Nyebur!</button>}<button type="button" className="mus-look" onClick={()=>{ g3Audio.get(); doPlay("ball"); g3Audio.sfx&&g3Audio.sfx("step",3); }}>🔴 Lempar bola</button></>}
       {spot==="sofa"&&!sleeping&&<button type="button" className="mus-look alt" onClick={()=>{ if(api.current?.lieSofa()){ setSleeping(true); say("Rebahan dulu… gerakin analog buat bangun",2600); } }}>🛋️ Rebahan</button>}
       {spot==="jendela"&&!think&&<button type="button" className="mus-look alt" onClick={()=>{ if(api.current?.reflect()){ setSitting(true); setThink(true); } }}>🌧️ Merenung</button>}
@@ -1270,7 +1270,7 @@ function Gallery3D({photos,onOpen,onClose}){
       <div className="gp-cols">{PESAN_COL.map(([k,c])=><button type="button" key={k} className={pCol===k?"on":""} style={{background:c}} onClick={()=>setPCol(k)} aria-label={"kertas "+k}/>)}<em>{pText.length}/120</em></div>
       <label className="gp-anon"><input type="checkbox" checked={pAnon} onChange={e=>setPAnon(e.target.checked)}/> Kirim sebagai anonim (nama nggak ditampilin)</label>
       <div><button type="submit" disabled={!pText.trim()||pBusy}>{pBusy?"Nempel…":"Tempel"}</button><button type="button" className="ghost" onClick={()=>setTulis(false)}>Batal</button></div></form>}
-    {obby&&!obby.done&&<div className="g3-obby"><span>{obby.ob?`🚩 ${obby.n}/${obby.of}${obby.falls?` · 💥${obby.falls}`:""}`:`🧗 ${obby.n}/${obby.of}`}</span><b>{(((obbyNow||Date.now())-obby.t0)/1000).toFixed(1)}s</b></div>}
+    {obby&&!obby.done&&<div className="g3-obby"><span>{obby.ob?`🚩 ${obby.n}/${obby.of} · ⭐ ${obby.stars||0}`:`🧗 ${obby.n}/${obby.of}`}</span><b>{(((obbyNow||Date.now())-obby.t0)/1000).toFixed(1)}s</b></div>}
     {wishOpen&&<form className="g3-wish" onSubmit={throwCoin}><b>🪙 Lempar koin ke air mancur</b><small>Tulis harapanmu (opsional, nggak disimpan)</small><input value={wish} onChange={e=>setWish(e.target.value)} maxLength={80} placeholder="semoga…" autoFocus/><div><button type="submit">Lempar</button><button type="button" className="ghost" onClick={()=>setWishOpen(false)}>Batal</button></div></form>}
     {setOpen&&<div className="g3-set"><div className="g3-set-head"><b>Pengaturan</b><button type="button" onClick={()=>setSetOpen(false)}>✕</button></div>
       <label>Grafik</label><div className="g3-seg">{[["rendah","Rendah","HP lama / biar adem"],["sedang","Sedang","seimbang"],["tinggi","Tinggi","paling bagus, ada bayangan"]].map(([k,l,d])=><button key={k} type="button" className={(quality||(window.innerWidth<700?"sedang":"tinggi"))===k?"on":""} onClick={()=>pickQuality(k)}><b>{l}</b><small>{d}</small></button>)}</div>

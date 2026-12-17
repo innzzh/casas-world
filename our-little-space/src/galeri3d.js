@@ -2147,18 +2147,19 @@ export async function mountGallery(container, opts) {
     // balok-balok: [x, d, puncak, lebar, panjang, jenis, ekstra]
     const C = [
       [0, -100, 0, 6, 6, "start"],
-      [0, -104.6, .3, 1.4, 1.4], [1.6, -106.6, .6, 1.2, 1.2], [.2, -108.6, .9, 1.1, 1.1], [-1.6, -110.4, 1.3, 1, 1],
-      [0, -112.6, 1.6, 1, 1, "mv", { ax: 1.6, per: 4 }], [0, -115, 1.9, 1, 1],
-      [1.4, -116.8, 2.1, .9, .9, "van"], [2.6, -118.4, 2.2, .9, .9, "van"], [1.6, -120, 2.3, .9, .9, "van"],
-      [0, -122.4, 2.4, 2.4, 2.4, "cp"],
-      [0, -125.4, 2.4, .45, 3.4], [0, -129.6, 2.4, 3.2, 3.2, "sweep", { sp: 1.5, n: 1 }],
-      [0, -133, 2.0, 1.6, 1.6, "tramp"], [0, -136.6, 4.4, 1.6, 1.6],
-      [0, -139.6, 4.6, 1, 1, "mv", { ad: 1.2, per: 3.5 }], [1.8, -142, 4.6, 1.1, 1.1, "mv", { ay: 1.0, per: 4 }], [3.4, -143.8, 5.6, 1, 1],
-      [2, -146.4, 5.8, 2.4, 2.4, "cp"],
-      [.2, -148.6, 6.1, .7, .7], [-1.4, -150.2, 6.4, .65, .65], [-2.8, -152, 6.7, .6, .6],
-      [-1, -154.4, 6.9, .9, .9, "mv", { ax: 2, per: 2.6 }], [.8, -156.4, 7.1, .8, .8, "van"], [2.2, -158, 7.3, .8, .8, "van"],
-      [1, -161, 7.4, 3, 3, "sweep", { sp: 2.3, n: 2 }], [1, -164.2, 7.4, .45, 2.6],
-      [1, -167.2, 7.0, 1.4, 1.4, "tramp"], [1, -171, 9.6, 3, 3, "end"]];
+      [0, -104.6, .3, 1.4, 1.4], [1.6, -106.6, .6, 1.2, 1.2], [.2, -108.6, .9, 1.1, 1.1], [0, -111, 1.2, 1.1, 1.1, "mv", { ax: 1.6, per: 4 }],
+      [0, -115.2, 1.4, 1.4, 5, "belt", { vd: 2.2 }], [0, -120.2, 1.6, 2.6, 2.6, "spin", { w: 1.1 }],
+      [0, -123.8, 1.8, 2.4, 2.4, "cp"],
+      [0, -128.8, 1.8, 1.3, 7, "wind", { fx: 3.2, per: 4.2 }], [0, -134.9, 1.8, 3, 3, "sweep", { sp: 1.6, n: 1 }],
+      [0, -138.3, 1.4, 1.6, 1.6, "tramp"], [0, -142, 3.8, 1.6, 1.6],
+      [0, -146.2, 3.8, 1.4, 5, "ice", { hammers: [-.9, 1.3] }], [1.8, -151.2, 3.8, 1.2, 1.2, "mv", { ay: 1.2, per: 4 }], [3.4, -153.2, 5, 1, 1],
+      [2, -155.8, 5.2, 2.4, 2.4, "cp"],
+      [.2, -158.2, 5.5, .75, .75], [-1.4, -159.8, 5.8, .7, .7], [-1, -162.2, 6, .9, .9, "mv", { ax: 2, per: 2.6 }],
+      [1, -166.2, 6.2, 1.2, 3, "belt", { vd: -3.4 }], [1, -170.2, 6.4, 3, 3, "sweep", { sp: 2.3, n: 2 }],
+      [1, -174, 6.6, 2.2, 2.2, "spin", { w: -2 }], [1, -178.8, 6.6, 1, 4.4, "hammer", { hammers: [-1.2, 1.0] }],
+      [1, -182.6, 6.2, 1.4, 1.4, "tramp"], [1, -186.6, 8.8, 3, 3, "end"]];
+    // bintang bonus (sengaja agak keluar jalur)
+    const STARS = [[0, -120.2, 3.0], [1.7, -115.2, 2.4], [-1.7, -128.8, 2.6], [0, -146.2, 5.0], [3.3, -155.8, 6.6], [1, -174, 8.0]];
     const PAL = [["#f4a7bf", "#ffd3e0"], ["#8fc3ec", "#cfe6fa"], ["#f2cf72", "#fff0b8"], ["#8fd6b6", "#cdf3e1"], ["#b9a3ec", "#e2d8ff"]];
     const vanT = cvTex(128, 128, (g, w) => { g.fillStyle = "#ff9fbf"; g.fillRect(0, 0, w, w); g.fillStyle = "#ffe3ec"; for (let k = -w; k < w * 2; k += 32) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 16, 0); g.lineTo(k + 16 - w, w); g.lineTo(k - w, w); g.fill(); } });
     let cpN = 0;
@@ -2166,9 +2167,36 @@ export async function mountGallery(container, opts) {
       const g = new THREE.Group(); g.position.set(x, top - th / 2, -d); oadd(g); let mat;
       if (kind === "tramp") { mat = new THREE.MeshStandardMaterial({ color: "#8fc3ec", roughness: .4 }); const rim = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2 + .05, th, 28), mat); g.add(rim); }
       else if (kind === "van") { mat = new THREE.MeshStandardMaterial({ map: vanT, roughness: .5, transparent: true, opacity: .85 }); g.add(new THREE.Mesh(new THREE.BoxGeometry(w, th, dd), mat)); }
+      else if (kind === "spin") { mat = new THREE.MeshStandardMaterial({ color: "#b9a3ec", roughness: .45 }); const disc = new THREE.Group(); g.add(disc); disc.add(new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, th, 40), mat));
+        const top2 = new THREE.Mesh(new THREE.CircleGeometry(w / 2 - .04, 40), new THREE.MeshStandardMaterial({ roughness: .6, map: cvTex(256, 256, (g2, W) => { for (let k = 0; k < 8; k++) { g2.fillStyle = k % 2 ? "#e2d8ff" : "#c9b6ff"; g2.beginPath(); g2.moveTo(W / 2, W / 2); g2.arc(W / 2, W / 2, W / 2, k * Math.PI / 4, (k + 1) * Math.PI / 4); g2.fill(); } }) })); top2.rotation.x = -Math.PI / 2; top2.position.y = th / 2 + .005; disc.add(top2); ex.disc = disc; }
+      else if (kind === "belt") { mat = new THREE.MeshStandardMaterial({ color: "#2b2e35", roughness: .6 }); g.add(new THREE.Mesh(new THREE.BoxGeometry(w, th, dd), mat));
+        const bt = cvTex(64, 128, g2 => { g2.fillStyle = "#3a3e48"; g2.fillRect(0, 0, 64, 128); g2.strokeStyle = "#ffd27a"; g2.lineWidth = 7; g2.lineCap = "round"; [24, 88].forEach(y => { g2.beginPath(); g2.moveTo(12, y + 18); g2.lineTo(32, y); g2.lineTo(52, y + 18); g2.stroke(); }); }); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(1, dd / 1.2);
+        const belt = new THREE.Mesh(new THREE.PlaneGeometry(w - .1, dd - .05), new THREE.MeshStandardMaterial({ map: bt, roughness: .7 })); belt.rotation.x = -Math.PI / 2; if (ex.vd > 0) belt.rotation.z = Math.PI; belt.position.y = th / 2 + .006; g.add(belt);
+        [-1, 1].forEach(sg => { const roll = new THREE.Mesh(new THREE.CylinderGeometry(th / 2 + .02, th / 2 + .02, w + .04, 16), new THREE.MeshStandardMaterial({ color: "#d9dde3", metalness: .6, roughness: .3 })); roll.rotation.z = Math.PI / 2; roll.position.z = sg * dd / 2; g.add(roll); });
+        ANIM.push(t => { if (OB_G.visible) bt.offset.y = -t * Math.abs(ex.vd) / 1.2; }); }
+      else if (kind === "ice") { mat = new THREE.MeshStandardMaterial({ color: "#cfeaff", roughness: .05, metalness: .15, transparent: true, opacity: .9 }); g.add(new THREE.Mesh(RB(w, th, dd, .06), mat));
+        const shine = new THREE.Mesh(new THREE.PlaneGeometry(w - .1, dd - .1), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: .25 })); shine.rotation.x = -Math.PI / 2; shine.position.y = th / 2 + .006; g.add(shine); }
       else { mat = new THREE.MeshStandardMaterial({ color: c1, roughness: .45 }); g.add(new THREE.Mesh(RB(w, th, dd, Math.min(.08, w / 6)), mat)); const cap = new THREE.Mesh(new THREE.BoxGeometry(w - .02, .05, dd - .02), new THREE.MeshStandardMaterial({ color: c2, roughness: .6 })); cap.position.y = th / 2; g.add(cap); }
       g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      const pl = { i: -5, ob: true, x, d, x0: x, d0: d, top, top0: top, th, w, dd, g, mat, mv: kind === "mv" ? ex : null, solid: true, van: kind === "van", stand: 0, back: 0, vx: 0, vd: 0, obStart: kind === "start", obEnd: kind === "end" };
+      const pl = { i: -5, ob: true, x, d, x0: x, d0: d, top, top0: top, th, w: kind === "spin" ? w * .82 : w, dd: kind === "spin" ? dd * .82 : dd, g, mat, mv: kind === "mv" ? ex : null, solid: true, van: kind === "van", stand: 0, back: 0, vx: 0, vd: 0, obStart: kind === "start", obEnd: kind === "end",
+        belt: kind === "belt" ? ex : null, spin: kind === "spin" ? ex : null, ice: kind === "ice" };
+      if (kind === "wind") { // kipas angin di samping jembatan, anginnya datang-pergi
+        const fanX = x - Math.sign(ex.fx) * (w / 2 + 1.1); const zone = { x1: x - w / 2 - .3, x2: x + w / 2 + .3, d1: d - dd / 2, d2: d + dd / 2, y1: top - .2, y2: top + 2.2, fx: ex.fx, per: ex.per, on: 0 }; OB.winds = OB.winds || []; OB.winds.push(zone);
+        for (let k = 0; k < 3; k++) { const fd = d - dd / 2 + dd * (k + .5) / 3; const fg = new THREE.Group(); fg.position.set(fanX, top + .7, -fd); fg.rotation.y = Math.sign(ex.fx) > 0 ? Math.PI / 2 : -Math.PI / 2; oadd(fg);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(.55, .07, 10, 28), new THREE.MeshStandardMaterial({ color: "#8fc3ec", roughness: .4 })); fg.add(ring); const hub = new THREE.Group(); fg.add(hub);
+          for (let b = 0; b < 4; b++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(.18, .5, .03), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .5 })); bl.position.y = .26; const pv = new THREE.Group(); pv.rotation.z = b * Math.PI / 2; pv.add(bl); hub.add(pv); }
+          const stand = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .7 + 4, 8), new THREE.MeshStandardMaterial({ color: "#2b2e35" })); stand.position.y = -(.7 + 4) / 2; fg.add(stand);
+          ANIM.push((t, dt2) => { if (OB_G.visible) hub.rotation.z += (dt2 || .016) * (4 + zone.on * 22); }); }
+        const strk = []; const sm = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false });
+        for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.9, .03), sm); m.position.set(x, top + .3 + Math.random() * 1.6, -(d - dd / 2 + Math.random() * dd)); m.userData.o = Math.random() * 4; oadd(m); strk.push(m); }
+        ANIM.push(t => { if (!OB_G.visible) return; zone.on = Math.sin(t * Math.PI * 2 / zone.per) > .1 ? 1 : 0; sm.opacity = zone.on * .55; strk.forEach(m => { m.position.x = x - Math.sign(zone.fx) * 2 + ((t * 6 + m.userData.o) % 4) * Math.sign(zone.fx); }); }); }
+      if (ex && ex.hammers) ex.hammers.forEach((hd, k) => { // palu ayun di atas jembatan
+        const py = top + 3.2, L = 2.6; const piv = new THREE.Group(); piv.position.set(x, py, -(d + hd)); oadd(piv);
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(3.6, .14, .14), new THREE.MeshStandardMaterial({ color: "#2b2e35", roughness: .5 })); beam.position.set(x, py + .1, -(d + hd)); oadd(beam);
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, L, 8), new THREE.MeshStandardMaterial({ color: "#d9dde3", metalness: .6, roughness: .3 })); arm.position.y = -L / 2; piv.add(arm);
+        const head = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .7, 18), new THREE.MeshStandardMaterial({ color: "#e84a5f", roughness: .35, emissive: "#4a0a14" })); head.rotation.z = Math.PI / 2; head.position.y = -L; piv.add(head);
+        const hm = { x, d: d + hd, py, L, amp: 1.0, per: 2.2 + k * .5, ph: k * 1.7, a: 0, av: 0 }; OB.hammers = OB.hammers || []; OB.hammers.push(hm);
+        ANIM.push(t => { if (!OB_G.visible) return; const a = hm.amp * Math.sin(t * Math.PI * 2 / hm.per + hm.ph); hm.av = a - hm.a; hm.a = a; piv.rotation.z = a; }); });
       if (kind === "cp") { pl.cp = ++cpN; const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.6, 8), new THREE.MeshStandardMaterial({ color: "#ffffff" })); pole.position.set(w / 2 - .3, th / 2 + .8, -(dd / 2 - .3)); g.add(pole);
         const fl = new THREE.Mesh(new THREE.PlaneGeometry(.6, .4), new THREE.MeshStandardMaterial({ color: "#c9ccd3", side: THREE.DoubleSide })); fl.position.set(w / 2 - .3 + .3, th / 2 + 1.4, -(dd / 2 - .3)); g.add(fl); pl.flag = fl; }
       if (kind === "tramp") { pl.tramp = true; pl.sq = 0; const pad = new THREE.Group(); g.add(pad); const m = new THREE.Mesh(new THREE.CircleGeometry(w / 2 - .06, 28), new THREE.MeshStandardMaterial({ color: "#33395f", roughness: .8 })); m.rotation.x = -Math.PI / 2; m.position.y = th / 2 + .01; pad.add(m); const star = new THREE.Mesh(new THREE.CircleGeometry(.25, 5), new THREE.MeshBasicMaterial({ color: "#ffd27a" })); star.rotation.x = -Math.PI / 2; star.position.y = th / 2 + .015; pad.add(star); pl.pad = pad; }
@@ -2181,6 +2209,15 @@ export async function mountGallery(container, opts) {
         ANIM.push(t => { if (OB_G.visible) { tro.rotation.y = t * 1.2; glo.material.opacity = .45 + Math.sin(t * 3) * .15; } }); }
       if (kind === "start") { OB.start = pl; }
       PLATS.push(pl); OB.plats.push(pl); });
+    OB.stars = STARS.map(([x, d, y]) => { const m = new THREE.Mesh(PG_GEO.star || pgGeo().star, new THREE.MeshStandardMaterial({ color: "#ffd27a", emissive: "#ffb020", emissiveIntensity: .7, metalness: .4, roughness: .3 })); m.scale.set(5, 5, 4); m.position.set(x, y, -d); oadd(m);
+      const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: auraTex().glow, transparent: true, depthWrite: false, opacity: .5 })); gl.scale.set(1.1, 1.1, 1); m.add(gl); gl.scale.set(.25, .25, 1); return { m, x, d, y, got: false }; });
+    ANIM.push(t => { if (!OB_G.visible) return; OB.stars.forEach((s2, k) => { s2.m.rotation.y = t * 2 + k; s2.m.position.y = s2.y + Math.sin(t * 2.4 + k) * .08; s2.m.visible = !s2.got; }); });
+    // portal keluar di pojok start
+    { const ex2 = { x: 2.2, d: -98.0 }; OB.exit = ex2; const pg = new THREE.Group(); pg.position.set(ex2.x, 0, -ex2.d); pg.rotation.y = -.6; oadd(pg);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.75, .09, 12, 40), new THREE.MeshStandardMaterial({ color: "#8fc3ec", emissive: "#2f6fb0", emissiveIntensity: .7, roughness: .3 })); ring.position.y = .95; pg.add(ring);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(.68, 32), new THREE.MeshBasicMaterial({ color: "#cfe6ff", transparent: true, opacity: .55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); disc.position.y = .95; pg.add(disc);
+      const lb = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .26), new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, map: cvTex(300, 72, g => { g.fillStyle = "#fff"; g.font = "800 40px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("KELUAR", 150, 50); }) })); lb.position.y = 1.95; pg.add(lb);
+      ANIM.push(t => { if (OB_G.visible) { disc.material.opacity = .4 + Math.sin(t * 3) * .15; ring.rotation.z = t; } }); }
     // papan juara di start
     const bc = document.createElement("canvas"); bc.width = 512; bc.height = 640; const btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace;
     const bg = new THREE.Group(); bg.position.set(-2.4, 0, 102.2); bg.rotation.y = 2.31; oadd(bg);
@@ -2199,17 +2236,26 @@ export async function mountGallery(container, opts) {
     // papan petunjuk
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshBasicMaterial({ transparent: true, map: cvTex(512, 128, g => { g.fillStyle = "rgba(20,22,40,.75)"; g.fillRect(0, 0, 512, 128); g.fillStyle = "#fff"; g.font = "800 44px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("MENARA OBBY", 256, 58); g.fillStyle = "#ffd27a"; g.font = "600 24px Manrope, sans-serif"; g.fillText("lompat ke balok pertama = timer jalan", 256, 98); }) }));
     sign.position.set(0, 2.7, 102.4); sign.rotation.y = Math.PI; oadd(sign);
-    ANIM.push((t, dt2) => { if (!OB_G.visible) return; const dt = Math.min(.05, dt2 || .016); OB.sweeps.forEach(s => { s.a += s.sp * dt; s.hub.rotation.y = s.a; s.hub.position.set(0, s.pl.th / 2, 0); }); });
+    ANIM.push((t, dt2) => { if (!OB_G.visible) return; const dt = Math.min(.05, dt2 || .016); OB.plats.forEach(p => { if (p.spin && p.spin.disc) p.spin.disc.rotation.y += p.spin.w * dt; }); OB.sweeps.forEach(s => { s.a += s.sp * dt; s.hub.rotation.y = s.a; s.hub.position.set(0, s.pl.th / 2, 0); }); });
   }
   // sapuan palang: kena = mental
   function obSweepHit() { for (const s of OB.sweeps) { const p = s.pl, by = p.top + s.y; if (st.y > by + .05 || st.y + 1.0 < by - .1) continue; const dx = st.x - p.x, dd = st.d - p.d; if (Math.hypot(dx, dd) > s.L + .3) continue;
       for (let k = 0; k < s.n; k++) { const a = s.a + k * Math.PI / s.n; const ux = Math.cos(a), ud = -Math.sin(a); const proj = dx * ux + dd * ud; const px = dx - ux * proj, pd = dd - ud * proj; const dist = Math.hypot(px, pd);
         if (dist < .38 && Math.abs(proj) < s.L) { const nx = px / (dist || 1), nd = pd / (dist || 1); const side = Math.sign(proj) || 1; const tx = -ud * side, td = ux * side; st.kx = (tx * 6 + nx * 3); st.kd = (td * 6 + nd * 3); st.vy = 4.6; st.grounded = false; st.plat = null; puff(st.x, st.y + .4, st.d, 1); onObby && onObby({ t: "hit" }); return; } } } }
+  function obMech(dt) { const p = st.plat;
+    if (p && p.ob && st.grounded !== false) {
+      if (p.belt) { st.x += (p.belt.vx || 0) * dt; st.d += (p.belt.vd || 0) * dt; }
+      if (p.spin) { const a = p.spin.w * dt, dx = st.x - p.x, dd = st.d - p.d; st.x = p.x + dx * Math.cos(a) - dd * Math.sin(a); st.d = p.d + dx * Math.sin(a) + dd * Math.cos(a); st.wdir = (st.wdir || 0) - a; } }
+    (OB.winds || []).forEach(z => { if (z.on && st.x > z.x1 && st.x < z.x2 && st.d > z.d1 && st.d < z.d2 && st.y > z.y1 && st.y < z.y2) st.x += z.fx * dt; });
+    (OB.hammers || []).forEach(h => { const hx = h.x + Math.sin(h.a) * h.L, hy = h.py - Math.cos(h.a) * h.L; if (Math.abs(st.d - h.d) < .55 && Math.hypot(st.x - hx, st.y + .5 - hy) < .75) { const dir = Math.sign(h.av) || 1; st.kx = dir * 8; st.kd = 0; st.vy = 4.5; st.grounded = false; st.plat = null; puff(st.x, st.y + .5, st.d, 1.1); onObby && onObby({ t: "hit" }); } });
+    if (OB.run) OB.stars.forEach(s2 => { if (!s2.got && Math.hypot(st.x - s2.x, st.d - s2.d) < .7 && Math.abs(st.y + .5 - s2.y) < 1.0) { s2.got = true; confetti(s2.x, s2.y, s2.d, 25); onObby && onObby({ t: "ob-star", n: OB.stars.filter(q => q.got).length, of: OB.stars.length }); } }); }
+  function obReset() { OB.run = false; OB.cp = null; OB.falls = 0; OB.backT = 0; OB.plats.forEach(p => { if (p.flag) p.flag.material.color.set("#c9ccd3"); if (p.van) { p.solid = true; p.stand = 0; p.g.visible = true; } }); OB.stars.forEach(q => { q.got = false; }); obRespawn(true); onObby && onObby({ t: "ob-reset" }); }
+  function obExit() { OB.run = false; OB.cp = null; OB.backT = 0; const p = OB.portal; st.x = p.x + 1.9; st.d = p.d - .6; st.y = 0; st.vy = 0; st.kx = st.kd = 0; st.grounded = true; st.plat = null; st.wdir = -Math.PI / 2; st.yaw = -Math.PI / 2; onObby && onObby({ t: "ob-exit" }); }
   function obRespawn(full) { const p = full || !OB.cp ? OB.start : OB.cp; st.x = p.x; st.d = p.d; st.y = p.top; st.vy = 0; st.kx = st.kd = 0; st.vx = st.vd = 0; st.grounded = true; st.plat = p; st.wdir = Math.PI; st.yaw = Math.PI; }
-  function obLand(p) { if (!p || !p.ob) return; if (p.obStart) { if (OB.run && !OB.cp) { OB.run = false; onObby && onObby({ t: "ob-reset" }); } return; }
+  function obLand(p) { if (!p || !p.ob) return; if (p.obStart) { if (OB.run && !OB.cp) { OB.run = false; OB.stars.forEach(q => { q.got = false; }); onObby && onObby({ t: "ob-reset" }); } return; }
     if (!OB.run && !OB.cp) { OB.run = true; OB.t0 = performance.now(); OB.falls = 0; onObby && onObby({ t: "ob-start" }); }
     if (p.cp && (!OB.cp || OB.cp.cp < p.cp)) { OB.cp = p; p.flag.material.color.set("#5fd08a"); confetti(p.x, p.top + 1.2, p.d, 40); onObby && onObby({ t: "ob-cp", n: p.cp, of: 2 }); }
-    if (p.obEnd && OB.run) { OB.run = false; const ms = Math.round(performance.now() - OB.t0); confetti(st.x, st.y + 1.4, st.d, 160); me3.aura.visible = true; try { localStorage.setItem("casa-galeri-aura", "1"); } catch {} OB.cp = null; onObby && onObby({ t: "ob-win", ms, falls: OB.falls }); } }
+    if (p.obEnd && OB.run) { OB.run = false; const ms = Math.round(performance.now() - OB.t0); confetti(st.x, st.y + 1.4, st.d, 160); me3.aura.visible = true; try { localStorage.setItem("casa-galeri-aura", "1"); } catch {} OB.cp = null; OB.backT = 5; onObby && onObby({ t: "ob-win", ms, falls: OB.falls, stars: OB.stars.filter(q => q.got).length, of: OB.stars.length }); } }
   const SPOTS = [["Lobi", "⛲", 0, 1.6, 0], ["Balkon", "🏛️", 20, 5.6, Math.PI], ["Biru Malam", "💙", 0, 13.4, 0], ["Senja", "🌅", 6, 25.4, 0], ["Taman Mint", "🌿", 0, 37.4, 0], ["Salju", "❄️", -11, 51.4, 0], ["Sakura", "🌸", -4, 63.4, 0], ["Langit Malam", "🌙", -9, 75.4, 0], ["Lavender", "💜", 11, 87.4, 0], ["Ruang Penghargaan", "🏆", 0, DEPTH + 1.4, 0], ["Ruang Rahasia", "🗝️", -23.1, 94, -Math.PI / 2], ["Ruang Admin", "🔐", 26, 43, Math.PI / 2]];
   let SHOW_SECRET = false;
   function goSpot(name) { if (name === "Ruang Admin" && !ADM.ok) return; st.vy = 0; st.grounded = true; st.plat = null; st.slide = null; const sp = SPOTS.find(q => q[0] === name); if (!sp) return; if (name === "Ruang Rahasia" && !SECRET.open) { if (!SHOW_SECRET && !SECRET.guest) return; SECRET.open = true; SECRET.t = 1; SECRET.shelf.position.z = -(SR.door + 2.4); }
@@ -2316,7 +2362,7 @@ export async function mountGallery(container, opts) {
     if (steer) { const fb = [Math.sin(st.yaw), Math.cos(st.yaw)], rb = [Math.cos(st.yaw), -Math.sin(st.yaw)]; wx = ix * rb[0] + iy * fb[0]; wd = ix * rb[1] + iy * fb[1]; }
     else if (st.target && !st.sitting) { const dx = st.target.x - st.x, dd = st.target.d - st.d, dist = Math.hypot(dx, dd); if (dist < .2) st.target = null; else { const s2 = Math.min(1, dist / .6); wx = dx / dist * s2; wd = dd / dist * s2; } }
     const run = st.run || k.Shift; const vmax = run ? 5.4 : 3;
-    const onIce = Math.hypot(st.x - ICE.x, st.d - ICE.d) < ICE.r && st.y < .1; const acc = onIce ? 1.3 : (wx || wd) ? 7 : 11;
+    const onIce = (Math.hypot(st.x - ICE.x, st.d - ICE.d) < ICE.r && st.y < .1) || !!(st.plat && st.plat.ice && st.grounded !== false); const acc = onIce ? 1.3 : (wx || wd) ? 7 : 11;
     st.vx += (wx * vmax - st.vx) * Math.min(1, dt * acc); st.vd += (wd * vmax - st.vd) * Math.min(1, dt * acc);
     if (st.pitFly) { const f = st.pitFly; f.t += dt / .75; const k = Math.min(1, f.t); st.x = f.x0 + (f.x1 - f.x0) * k; st.d = f.d0 + (f.d1 - f.d0) * k; st.y = Math.sin(Math.PI * k) * 1.5 + (1 - k) * st.y * 0; st.vx = st.vd = 0; st.spinT = k < .9 ? .5 : 0;
       if (k >= 1) { st.pitFly = null; st.y = 0; st.vy = 0; st.grounded = true; PIT.splash(st.x, st.d, 1.35); puff(st.x, .3, st.d, 1.2); onObby && onObby({ t: "boing" }); } }
@@ -2406,7 +2452,9 @@ export async function mountGallery(container, opts) {
     const ni = best >= 0 ? photos[best].index : -1;
     if (ni !== st.near) { st.near = ni; onNear && onNear(ni); }
     OB_G.visible = st.d < -60;
-    if (inOB()) { if (st.y < -9) { OB.falls++; obRespawn(); onObby && onObby({ t: "ob-fall" }); } obSweepHit(); }
+    if (inOB()) { if (st.y < -9) { OB.falls++; obRespawn(); onObby && onObby({ t: "ob-fall" }); } obSweepHit(); obMech(dt);
+      if (OB.exit && !OB.run && Math.hypot(st.x - OB.exit.x, st.d - OB.exit.d) < .7 && st.y < .5) obExit();
+      if (OB.backT > 0) { OB.backT -= dt; if (OB.backT <= 0) obReset(); } }
     const zn = st.d < -90 ? 95 : st.x < -HALL_W / 2 - .5 ? 98 : st.x > HALL_W / 2 + .5 ? 96 : st.d > DEPTH ? 99 : (st.d < 12 && st.y > 2.4) ? 97 : zoneOf(st.d); if (zn !== st.zone) { st.zone = zn; setFx(zn === 95 ? null : zn >= 96 ? (zn === 98 ? "firefly" : "dust") : ZONES[zn].fx); onZone && onZone(zn === 95 ? "Menara Obby" : zn === 99 ? "Ruang Penghargaan" : zn === 98 ? "Ruang Rahasia" : zn === 97 ? "Balkon" : zn === 96 ? "Ruang Admin" : ZONES[zn].name, zn); }
     // penghargaan terdekat
     let ba = -1, bad = 2.2; if (st.d > DEPTH) AWARD_SPOTS.forEach(sp => { const dd = Math.hypot(sp.x - st.x, sp.d - st.d); if (dd < bad) { bad = dd; ba = sp.i; } });
@@ -2507,8 +2555,8 @@ export async function mountGallery(container, opts) {
     setRun(v) { st.run = !!v; },
     jump() { if (st.sitting) standUp(); if (st.slide) return; if (st.grounded !== false && !(st.vy > 0)) { st.vy = 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } else st.jbuf = .14; },
     obby() { return { run: OBBY.run, t0: OBBY.t0 }; },
-    obbyEnter() { if (st.sitting) standUp(); st.sleeping = false; st.swing = null; st.slide = null; st.pitFly = null; OB.run = false; OB.cp = null; OB.falls = 0; OB.plats.forEach(p => { if (p.flag) p.flag.material.color.set("#c9ccd3"); if (p.van) { p.solid = true; p.stand = 0; p.g.visible = true; } }); obRespawn(true); st.pitch = .32; st.zoom = 1.05; onObby && onObby({ t: "ob-enter" }); return true; },
-    obbyExit() { OB.run = false; OB.cp = null; const p = OB.portal; st.x = p.x + 1.9; st.d = p.d - .6; st.y = 0; st.vy = 0; st.grounded = true; st.plat = null; st.wdir = -Math.PI / 2; st.yaw = -Math.PI / 2; onObby && onObby({ t: "ob-exit" }); },
+    obbyEnter() { if (st.sitting) standUp(); st.sleeping = false; st.swing = null; st.slide = null; st.pitFly = null; OB.run = false; OB.cp = null; OB.falls = 0; OB.plats.forEach(p => { if (p.flag) p.flag.material.color.set("#c9ccd3"); if (p.van) { p.solid = true; p.stand = 0; p.g.visible = true; } }); OB.stars.forEach(q => { q.got = false; }); obRespawn(true); st.pitch = .32; st.zoom = 1.05; onObby && onObby({ t: "ob-enter" }); return true; },
+    obbyExit() { obExit(); },
     obbyState() { return { run: OB.run, t: OB.run ? (performance.now() - OB.t0) / 1000 : 0, cp: OB.cp ? OB.cp.cp : 0, falls: OB.falls, inside: inOB() }; },
     obbyBoard(rows) { OB.drawBoard && OB.drawBoard(rows); },
     admEntry() { return { x: ADM.x1 + 2.2, d: ADM.door }; },
