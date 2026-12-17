@@ -2314,10 +2314,11 @@ export async function mountGallery(container, opts) {
     if (OBBY.trophy) { const tr = OBBY.trophy; tr.stG.rotation.y = tt * 1.6; tr.stG.position.y = .85 + Math.sin(tt * 2) * .08; tr.ring.rotation.z = tt * .6; tr.glo.material.opacity = .4 + Math.sin(tt * 2.4) * .12; } }
   // cari tempat kosong terdekat terus pindah ke situ
   function unstick() { st.stuckT = 0; const y0 = st.y; for (let k = 1; k < 60; k++) { const a = k * 2.4, r = .25 + k * .09; const x = st.x + Math.cos(a) * r, d = st.d + Math.sin(a) * r; st.y = groundAt(x, d); if (!blocked(x, d) && !platHit(x, d)) { st.x = x; st.d = d; st.vy = 0; st.grounded = true; st.plat = null; puff(x, st.y, d, .6); return true; } } st.y = y0; return false; }
+  function api_jump() { if (st.sitting) standUp(); if (st.slide) return; if ((st.grounded !== false || (st.coyote || 0) > 0) && !(st.vy > 0)) { st.coyote = 0; st.vy = inOB() ? 6.9 : 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } else st.jbuf = .14; }
   function stepPhys(dt) {
     let py = st.y; let [g, gp] = platUnder(st.x, st.d, py); const gb = inSR() ? 0 : groundAt(st.x, st.d); if (gb >= g) { g = gb; gp = null; }
     if (st.vy <= 0 && st.grounded !== false && py > g && py - g < .4) { st.y = py = g; }
-    if (st.vy > 0 || py > g + .001) { st.vy -= 19 * dt; st.y += st.vy * dt; st.grounded = false;
+    if (st.vy > 0 || py > g + .001) { if (st.vy <= 0) st.boing = false; st.vy -= (st.vy > 0 ? (st.jumpHeld || st.boing ? 19 : 34) : 27) * dt; st.vy = Math.max(st.vy, -22); st.y += st.vy * dt; st.grounded = false;
       if (st.vy > 0) { for (const p of PLATS) if (p.solid && Math.abs(st.x - p.x) < p.w / 2 + .1 && Math.abs(st.d - p.d) < p.dd / 2 + .1 && py + 1.0 <= p.top - p.th + .02 && st.y + 1.0 > p.top - p.th) { st.y = p.top - p.th - 1.0; st.vy = 0; } }
       if (st.y <= g) { const iv = -st.vy; st.y = g; st.vy = 0; st.grounded = true; if (st.jbuf > 0) { st.jbuf = 0; st.rejump = true; } if (PIT.inside && PIT.inside(st.x, st.d) && iv > 1.5) PIT.splash(st.x, st.d, Math.min(1.4, iv / 5)); if (iv > 3) { puff(st.x, g, st.d, Math.min(1.6, iv / 7)); onObby && onObby({ t: "land", v: iv }); } landOn(gp); } }
     else { st.y = g; st.vy = 0; st.grounded = true; if (gp !== st.plat) landOn(gp); }
@@ -2333,7 +2334,7 @@ export async function mountGallery(container, opts) {
   function slideStep(dt) { const S = OBBY.slide; st.slide.t += dt / S.dur; const k = Math.min(1, st.slide.t); const [x, d, y, a] = S.at(k); st.x = x; st.d = d; st.y = y; st.wdir = a; st.vx = st.vd = 0; st.gy = y;
     if (k >= 1) { st.slide = null; st.y = 0; st.vy = 0; st.grounded = true; st.plat = null; st.kx = Math.cos(a) * 0; const ex = S.at(1); st.kx = Math.sin(ex[3]) * 3; st.kd = Math.cos(ex[3]) * 3; } }
   function landOn(p) { const prev = st.plat; st.plat = p; if (p && p.ob) { obLand(p); if (!p.tramp) return; }
-    if (p && p.tramp) { st.vy = 10.5; st.grounded = false; st.spinT = .9; p.sq = 1; puff(p.x, .3, p.d, 1.8); st.plat = null; onObby && onObby({ t: "boing" }); return; }
+    if (p && p.tramp) { st.vy = 10.5; st.boing = true; st.grounded = false; st.spinT = .9; p.sq = 1; puff(p.x, .3, p.d, 1.8); st.plat = null; onObby && onObby({ t: "boing" }); return; }
     if (p) { if (p.i === 0 && !OBBY.run) { OBBY.run = true; OBBY.t0 = performance.now(); OBBY.max = 0; onObby && onObby({ t: "start" }); }
       if (OBBY.run && p.i > OBBY.max) { OBBY.max = p.i; if (!p.last) onObby && onObby({ t: "step", n: p.i, of: 9 }); }
       if (p.last && OBBY.run) { OBBY.run = false; const sec = (performance.now() - OBBY.t0) / 1000; me3.aura.visible = true; try { localStorage.setItem("casa-galeri-aura", "1"); } catch {} confetti(st.x, st.y + 1.4, st.d, 120); const bx = st.x, by = st.y, bd = st.d; [0, 350, 700, 1050, 1400].forEach((ms, k) => setTimeout(() => burst(bx + (Math.random() - .5) * 3, by + 1.4 + Math.random(), bd + (Math.random() - .5) * 3, (k * .19 + .05) % 1), ms)); onObby && onObby({ t: "win", s: sec }); } }
@@ -2371,7 +2372,7 @@ export async function mountGallery(container, opts) {
     if (steer) { const fb = [Math.sin(st.yaw), Math.cos(st.yaw)], rb = [Math.cos(st.yaw), -Math.sin(st.yaw)]; wx = ix * rb[0] + iy * fb[0]; wd = ix * rb[1] + iy * fb[1]; }
     else if (st.target && !st.sitting) { const dx = st.target.x - st.x, dd = st.target.d - st.d, dist = Math.hypot(dx, dd); if (dist < .2) st.target = null; else { const s2 = Math.min(1, dist / .6); wx = dx / dist * s2; wd = dd / dist * s2; } }
     const run = st.run || k.Shift; const vmax = run ? 5.4 : 3;
-    const onIce = (Math.hypot(st.x - ICE.x, st.d - ICE.d) < ICE.r && st.y < .1) || !!(st.plat && st.plat.ice && st.grounded !== false); const acc = onIce ? 1.3 : (wx || wd) ? 7 : 11;
+    const onIce = (Math.hypot(st.x - ICE.x, st.d - ICE.d) < ICE.r && st.y < .1) || !!(st.plat && st.plat.ice && st.grounded !== false); const air = st.grounded === false; const acc = onIce ? 1.3 : air ? ((wx || wd) ? 9 : 2.5) : (wx || wd) ? 10 : 13;
     st.vx += (wx * vmax - st.vx) * Math.min(1, dt * acc); st.vd += (wd * vmax - st.vd) * Math.min(1, dt * acc);
     if (st.pitFly) { const f = st.pitFly; f.t += dt / .75; const k = Math.min(1, f.t); st.x = f.x0 + (f.x1 - f.x0) * k; st.d = f.d0 + (f.d1 - f.d0) * k; st.y = Math.sin(Math.PI * k) * 1.5 + (1 - k) * st.y * 0; st.vx = st.vd = 0; st.spinT = k < .9 ? .5 : 0;
       if (k >= 1) { st.pitFly = null; st.y = 0; st.vy = 0; st.grounded = true; PIT.splash(st.x, st.d, 1.35); puff(st.x, .3, st.d, 1.2); onObby && onObby({ t: "boing" }); } }
@@ -2390,6 +2391,7 @@ export async function mountGallery(container, opts) {
       if (stuck || (!blocked(st.x, nd) && okH(st.x, nd))) st.d = nd; else { st.vd = 0; st.kd = -st.kd * .35; }
       stepPhys(dt); if (!sr && OBBY.run) { OBBY.run = false; onObby && onObby({ t: "quit" }); }
       if (st.jbuf > 0) st.jbuf -= dt;
+      if (st.jumpHeld && st.grounded !== false && !(st.vy > 0) && !st.sitting) api_jump();
       if (st.grounded !== false && !(st.vy > 0)) st.coyote = .14; else st.coyote = Math.max(0, (st.coyote || 0) - dt);
       if (st.target && !st.vx && !st.vd) st.target = null;
     }
@@ -2563,7 +2565,8 @@ export async function mountGallery(container, opts) {
     secretOpen() { return SECRET.open; },
     walkTo(x, d) { if (st.sitting) standUp(); st.target = { x, d }; },
     setRun(v) { st.run = !!v; },
-    jump() { if (st.sitting) standUp(); if (st.slide) return; if ((st.grounded !== false || (st.coyote || 0) > 0) && !(st.vy > 0)) { st.coyote = 0; st.vy = inOB() ? 6.9 : 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } else st.jbuf = .14; },
+    jumpHold(v) { st.jumpHeld = !!v; if (v) api_jump(); },
+    jump() { api_jump(); },
     obby() { return { run: OBBY.run, t0: OBBY.t0 }; },
     obbyEnter() { if (st.sitting) standUp(); st.sleeping = false; st.swing = null; st.slide = null; st.pitFly = null; OB.run = false; OB.cp = null; OB.falls = 0; OB.plats.forEach(p => { if (p.flag) p.flag.material.color.set("#c9ccd3"); if (p.van) { p.solid = true; p.stand = 0; p.g.visible = true; } }); OB.stars.forEach(q => { q.got = false; }); obRespawn(true); st.pitch = .32; st.zoom = 1.05; onObby && onObby({ t: "ob-enter" }); return true; },
     obbyExit() { obExit(); },

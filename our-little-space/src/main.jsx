@@ -998,10 +998,10 @@ function Gallery3D({photos,onOpen,onClose}){
       if(pianoRef.current){ if(e.code==="Space"){ e.preventDefault(); susRef.current=true; setSus(true); return; } const k=VP_IDX[e.key]; if(k!=null){ e.preventDefault(); if(!e.repeat) playKey(k); } return; }
       if(e.repeat&&!KMAP[e.code]) { e.preventDefault(); return; }
       if(e.key==="Enter"){ e.preventDefault(); if(st.near>=0) openPhotoRef.current(st.near); return; }
-      if(e.code==="Space"){ e.preventDefault(); act("jump"); return; } if(e.code==="KeyT"){ e.preventDefault(); setChatOpen(true); return; }
+      if(e.code==="Space"){ e.preventDefault(); if(!e.repeat) api.current?.jumpHold?.(true); return; } if(e.code==="KeyT"){ e.preventDefault(); setChatOpen(true); return; }
       const k=KMAP[e.code]; if(k){ e.preventDefault(); st.keys[k]=true; setHint(false); } };
-    const ku=e=>{ const st=api.current?.state; const k=KMAP[e.code]; if(st&&k) st.keys[k]=false; };
-    const clearKeys=()=>{ const st=api.current?.state; if(st){ st.keys={}; st.input={x:0,y:0}; } };
+    const ku=e=>{ if(e.code==="Space") api.current?.jumpHold?.(false); const st=api.current?.state; const k=KMAP[e.code]; if(st&&k) st.keys[k]=false; };
+    const clearKeys=()=>{ const st=api.current?.state; if(st){ st.keys={}; st.input={x:0,y:0}; } api.current?.jumpHold?.(false); };
     const visK=()=>{ if(document.visibilityState!=="visible") clearKeys(); };
     // tombol di layar yang abis diklik dilepas fokusnya, biar Spasi/Enter nggak ngeklik ulang tombol itu
     const unfocus=e=>{ const b=e.target?.closest?.(".g3 button"); if(b) setTimeout(()=>b.blur(),0); };
@@ -1185,8 +1185,8 @@ function Gallery3D({photos,onOpen,onClose}){
     <div className="mus-joy" ref={joyRef} onPointerDown={jDown} onPointerMove={e=>{ if(e.buttons||e.pointerType!=="mouse") jMove(e); }} onPointerUp={jUp} onPointerCancel={jUp} aria-label="Analog buat jalan"><span ref={knob}/></div>
     {/* tombol aksi ala game */}
     <div className="g3-pad">
-      <button type="button" className="big" onPointerDown={e=>{ e.preventDefault(); act("jump"); clearInterval(jumpHold.current); jumpHold.current=setInterval(()=>api.current?.jump(),90); }} onPointerUp={()=>clearInterval(jumpHold.current)} onPointerLeave={()=>clearInterval(jumpHold.current)} onPointerCancel={()=>clearInterval(jumpHold.current)} onContextMenu={e=>e.preventDefault()} aria-label="Lompat (tahan buat lompat terus)"><span>⤒</span><small>Lompat</small></button>
-      <button type="button" className={run?"on":""} onClick={toggleRun} aria-label="Lari"><span>🏃</span><small>Lari</small></button>
+      <button type="button" className="big" onPointerDown={e=>{ e.preventDefault(); e.stopPropagation(); try{ e.currentTarget.setPointerCapture(e.pointerId); }catch{} api.current?.jumpHold?.(true); }} onPointerUp={e=>{ e.stopPropagation(); api.current?.jumpHold?.(false); }} onPointerCancel={()=>api.current?.jumpHold?.(false)} onLostPointerCapture={()=>api.current?.jumpHold?.(false)} onContextMenu={e=>e.preventDefault()} aria-label="Lompat (tahan buat lompat terus)"><span>⤒</span><small>Lompat</small></button>
+      <button type="button" className={run?"on":""} onPointerDown={e=>{ e.preventDefault(); e.stopPropagation(); toggleRun(); }} onClick={e=>e.preventDefault()} aria-label="Lari"><span>🏃</span><small>Lari</small></button>
       <button type="button" onClick={()=>act("dance")} aria-label="Joget"><span>💃</span><small>Joget</small></button>
       {(canSit||sitting)&&<button type="button" className="hot" onClick={()=>act("sit")} aria-label={sitting?"Berdiri":"Duduk"}><span>{sitting?"🧍":"🪑"}</span><small>{sitting?"Berdiri":"Duduk"}</small></button>}
       <button type="button" onClick={()=>setEmoOpen(o=>!o)} aria-label="Emote"><span>😊</span><small>Emote</small></button>
