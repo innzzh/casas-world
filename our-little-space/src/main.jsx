@@ -973,6 +973,12 @@ function Gallery3D({photos,onOpen,onClose}){
   const partyMusic=()=>{ const c=g3Audio.get(); if(!c) return; let k=0; clearInterval(g3Audio.partyIv); stopAmbient(300); g3Audio.partyUntil=Date.now()+20500; setPartyOn(true); const bass=[0,0,7,7,5,5,3,3], mel=[12,16,19,16,14,17,21,17,12,16,19,24,21,19,16,14];
     const iv=setInterval(()=>{ if(k%2===0) g3Audio.bgm(noteFreq(bass[(k/2|0)%8]-24),.22,.35,"square"); g3Audio.bgm(noteFreq(mel[k%16]),.09,.25,"triangle"); if(k%4===0) g3Audio.bgm(70,.3,.12,"sine"); k++; if(k>=160){ clearInterval(iv); setPartyOn(false); } },125); g3Audio.partyIv=iv; };
   const stopParty=()=>{ clearInterval(g3Audio.partyIv); g3Audio.partyUntil=0; setPartyOn(false); api.current?.stopParty?.(); };
+  // ulang tahun anak Casa: papan di lobi + lobi jadi versi ultah kalau ada yang ultah hari ini
+  const [bdayToday,setBdayToday]=useState([]);
+  useEffect(()=>{ if(!ready) return; let dead=false; const load=async()=>{ let rows=[]; try{ if(supabase&&!DEMO){ const {data}=await supabase.from("birthdays").select("id,name,day,month"); rows=data||[]; } else rows=DEMO_BDAYS; }catch{}
+      if(dead) return; const list=rows.map(b=>({name:b.name,day:b.day,month:b.month,days:nextBday(b).days})).sort((a,b)=>a.days-b.days); api.current?.setBirthdays?.(list); setBdayToday(list.filter(b=>b.days===0).map(b=>b.name)); };
+    load(); const iv=setInterval(load,30*60e3); return ()=>{ dead=true; clearInterval(iv); }; },[ready]);
+  const bdaySaid=useRef(false); useEffect(()=>{ if(zone==="Lobi"&&bdayToday.length&&!bdaySaid.current){ bdaySaid.current=true; say(`🎂 Hari ini ulang tahun ${bdayToday.join(" & ")}! Jangan lupa ucapin ya`,5000); } },[zone,bdayToday]);
   const [cine,setCine]=useState(false);
   // intro sinematik: kamera terbang nyusurin aula dulu sebelum mulai (sekali tiap buka situs)
   useEffect(()=>{ if(!ready) return; let ok=true; try{ ok=!sessionStorage.getItem("casa-galeri-intro"); sessionStorage.setItem("casa-galeri-intro","1"); }catch{} if(!ok) return; const iv=setInterval(()=>{ if(document.querySelector(".g3-name")) return; clearInterval(iv); api.current?.cinematic?.(9); },500); return ()=>clearInterval(iv); },[ready]);
@@ -1114,8 +1120,8 @@ function Gallery3D({photos,onOpen,onClose}){
   const onObby=e=>{ const fmt=s=>s.toFixed(1)+" dtk"; g3Audio.sfx(e.t,e.n||e.v||0); if(e.t==="jump"||e.t==="land"||e.t==="boing"||e.t==="slide") return;
     if(e.t==="ob-enter"){ setObby(null); say("Lompat ke balok pertama buat mulai. Mau keluar? Masuk ke portal di pojok start",4200); loadObBoard(); return; }
     if(e.t==="ob-exit"||e.t==="ob-reset"){ setObby(null); return; }
-    if(e.t==="ob-start"){ setObby({t0:Date.now(),n:0,of:2,ob:true,falls:0}); g3Audio.sfx("start"); return; }
-    if(e.t==="ob-cp"){ setObby(o=>o&&{...o,n:e.n}); say(`🚩 Checkpoint ${e.n}/${e.of}`,1600); g3Audio.sfx("step",e.n*3); return; }
+    if(e.t==="ob-start"){ setObby({t0:Date.now(),n:0,of:e.of||15,ob:true,falls:0}); g3Audio.sfx("start"); return; }
+    if(e.t==="ob-cp"){ setObby(o=>o&&{...o,n:e.n,of:e.of}); say(`🚩 Checkpoint ${e.n}/${e.of}`,1200); g3Audio.sfx("step",e.n*3); return; }
     if(e.t==="ob-fall"){ g3Audio.sfx("fall"); return; }
     if(e.t==="hit"){ g3Audio.sfx("land",8); return; }
     if(e.t==="ob-star"){ setObby(o=>o&&{...o,stars:e.n}); g3Audio.sfx("step",10+e.n); say(`⭐ ${e.n}/${e.of}`,1000); return; }
