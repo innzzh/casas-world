@@ -2163,7 +2163,7 @@ export async function mountGallery(container, opts) {
       [0, -111.0, 1.1, 2, 2, "cp"],
       [0, -113.55, 1.3, 1.1, 1.1, "mv", { ax: 1.6, per: 4 }],
       [0, -116.1, 1.5, 2, 2, "cp"],
-      [0, -120.6, 1.5, 1.6, 5, "belt", { vd: 1.3 }],
+      [0, -120.6, 1.5, 1.6, 5, "belt", { vd: -1.3 }],
       [0, -125.1, 1.7, 2, 2, "cp"],
       [0, -128.25, 1.7, 2.8, 2.8, "spin", { w: .6 }],
       [0, -131.4, 1.9, 2, 2, "cp"],
@@ -2205,7 +2205,7 @@ export async function mountGallery(container, opts) {
         const top2 = new THREE.Mesh(new THREE.CircleGeometry(w / 2 - .04, 40), new THREE.MeshStandardMaterial({ roughness: .6, map: cvTex(256, 256, (g2, W) => { for (let k = 0; k < 8; k++) { g2.fillStyle = k % 2 ? "#e2d8ff" : "#c9b6ff"; g2.beginPath(); g2.moveTo(W / 2, W / 2); g2.arc(W / 2, W / 2, W / 2, k * Math.PI / 4, (k + 1) * Math.PI / 4); g2.fill(); } }) })); top2.rotation.x = -Math.PI / 2; top2.position.y = th / 2 + .005; disc.add(top2); ex.disc = disc; }
       else if (kind === "belt") { mat = new THREE.MeshStandardMaterial({ color: "#2b2e35", roughness: .6 }); g.add(new THREE.Mesh(new THREE.BoxGeometry(w, th, dd), mat));
         const bt = cvTex(64, 128, g2 => { g2.fillStyle = "#3a3e48"; g2.fillRect(0, 0, 64, 128); g2.strokeStyle = "#ffd27a"; g2.lineWidth = 7; g2.lineCap = "round"; [24, 88].forEach(y => { g2.beginPath(); g2.moveTo(12, y + 18); g2.lineTo(32, y); g2.lineTo(52, y + 18); g2.stroke(); }); }); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(1, dd / 1.2);
-        const belt = new THREE.Mesh(new THREE.PlaneGeometry(w - .1, dd - .05), new THREE.MeshStandardMaterial({ map: bt, roughness: .7 })); belt.rotation.x = -Math.PI / 2; if (ex.vd > 0) belt.rotation.z = Math.PI; belt.position.y = th / 2 + .006; g.add(belt);
+        const belt = new THREE.Mesh(new THREE.PlaneGeometry(w - .1, dd - .05), new THREE.MeshStandardMaterial({ map: bt, roughness: .7 })); belt.rotation.x = -Math.PI / 2; if (ex.vd < 0) belt.rotation.z = Math.PI; belt.position.y = th / 2 + .006; g.add(belt);
         [-1, 1].forEach(sg => { const roll = new THREE.Mesh(new THREE.CylinderGeometry(th / 2 + .02, th / 2 + .02, w + .04, 16), new THREE.MeshStandardMaterial({ color: "#d9dde3", metalness: .6, roughness: .3 })); roll.rotation.z = Math.PI / 2; roll.position.z = sg * dd / 2; g.add(roll); });
         ANIM.push(t => { if (OB_G.visible) bt.offset.y = -t * Math.abs(ex.vd) / 1.2; }); }
       else if (kind === "ice") { mat = new THREE.MeshStandardMaterial({ color: "#cfeaff", roughness: .05, metalness: .15, transparent: true, opacity: .9 }); g.add(new THREE.Mesh(RB(w, th, dd, .06), mat));
