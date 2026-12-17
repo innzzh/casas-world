@@ -3101,3 +3101,16 @@ body.mus-open .upd-banner{bottom:auto;top:calc(60px + env(safe-area-inset-top))}
 @keyframes cineT{0%,12%{opacity:0;letter-spacing:.2em;filter:blur(6px)}30%,62%{opacity:1;letter-spacing:0;filter:none}78%,100%{opacity:0}}
 .g3-cine>span{position:absolute;right:18px;bottom:calc(11vh + 12px);color:rgba(255,255,255,.7);font:500 12px Manrope,sans-serif}
 body.g3-cining :is(.g3-map,.mus-joy,.g3-hud,.g3-pad,.g3-acts,.mus-look,.g3-chips,.g3-feed,.g3-daily,.mus-hint,.g3-hint,.g3-toast,.mus-toast,.g3-stamps,.g3-me,.g3-who,.g3-emo){opacity:0!important;pointer-events:none!important;transition:opacity .4s}
+.ob-board{position:fixed;inset:0;z-index:70;background:rgba(10,12,24,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.ob-board>div{width:min(420px,100%);max-height:80vh;overflow:auto;background:linear-gradient(180deg,#1d2240,#3a2d5c);color:#fff;border-radius:18px;padding:18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.45);font-family:Manrope,sans-serif}
+.ob-board h3{margin:0;font-size:19px;color:#ffd27a}
+.ob-board>div>p{margin:4px 0 12px;font-size:13px;opacity:.7}
+.ob-board ol{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.ob-board li{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.07);border-radius:10px;padding:8px 12px}
+.ob-board li:first-child{background:rgba(255,210,122,.2)}
+.ob-board li.me{outline:2px solid #9ff0c0}
+.ob-board li span{width:22px;font-weight:800;color:#ffd27a}
+.ob-board li b{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ob-board li em{font-style:normal;font-weight:800;color:#9ff0c0;font-variant-numeric:tabular-nums}
+.ob-board .ob-empty{opacity:.75;text-align:center;margin:14px 0}
+.ob-board button{margin-top:14px;width:100%;border:0;border-radius:12px;padding:10px;background:#fff;color:#1d2240;font-weight:800;font-size:14px}

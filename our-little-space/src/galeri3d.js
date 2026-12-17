@@ -27,6 +27,7 @@ const SR = { x1: -49.2, x2: -22, d1: 80.8, d2: 107.2, door: 94, dw: 1.1 };
 // ruang admin (staff only) di balik dinding kanan Taman Mint
 const ADM = { x1: 22, x2: 40, d1: 34.5, d2: 52, door: 43, dw: 1.0, ok: false, open: 0 };
 function groundAt(x, d) {
+  if (d < -90) return -60;
   const ax = Math.abs(x);
   if (d < 11.9) {
     if (ax >= BAL.xi && d >= BAL.d1 && d <= BAL.d2) return BAL.y;
@@ -330,6 +331,9 @@ function animPenguin(p, o, dt, t) {
 export async function mountGallery(container, opts) {
   const { base = "./", onNear, onReady, onZone, onAward, onMap, onSeat, onNearOther, onSpot, onFish, onNote, onAct, onSecret, onObby, onAdmGuest, onCine, awards = [], awardsTitle = "", awardsClosing = "" } = opts;
   const L = buildLayout(); const DEPTH = L.depth, SLOTS = L.slots;
+  const PIT = { x: 0, d: -999, n: 0 }; // kolam bola, diisi pas dibangun
+  const OB = { run: false, t0: 0, cp: null, cpN: 0, falls: 0, plats: [], sweeps: [], portal: { x: -41.2, d: 90.4 }, board: null };
+
   const mobile = window.matchMedia("(max-width: 700px)").matches || window.innerWidth < 700;
   const renderer = new THREE.WebGLRenderer({ antialias: !mobile, alpha: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(mobile ? 1.25 : 1.6, window.devicePixelRatio || 1));
@@ -1123,9 +1127,26 @@ export async function mountGallery(container, opts) {
     // kolam bola (dibangun di posisi akhir, utuh)
     { const PX = -30.6, PD = 97.3, H2 = 1.2; const wallM = new THREE.MeshStandardMaterial({ color: "#f4a7bf", roughness: .55 }), rimM = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .5 });
       [[0, -H2, 2.6, .18], [0, H2, 2.6, .18], [-H2, 0, .18, 2.6], [H2, 0, .18, 2.6]].forEach(([ox, od, w, dd]) => { const m = add(new THREE.Mesh(RB(w, .5, dd, .08), wallM)); m.position.set(PX + ox, .25, -(PD + od)); const r = add(new THREE.Mesh(RB(w + .04, .07, dd + .04, .03), rimM)); r.position.set(PX + ox, .52, -(PD + od)); });
-      const balls = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.075, 8, 6), new THREE.MeshStandardMaterial({ roughness: .35 }), 420));
-      for (let i = 0; i < 420; i++) { M.makeTranslation(PX + (Math.random() - .5) * 2.25, .07 + Math.random() * .3, -(PD + (Math.random() - .5) * 2.25)); balls.setMatrixAt(i, M); balls.setColorAt(i, C.set(["#f4a7bf", "#f2cf72", "#8fc3ec", "#8fd6b6", "#b9a3ec"][i % 5])); }
-      DECOR_BLOCKS.push([PX - H2 - .15, PX + H2 + .15, PD - H2 - .15, PD + H2 + .15]);
+      const NB = 520, balls = add(new THREE.InstancedMesh(new THREE.SphereGeometry(.075, 8, 6), new THREE.MeshStandardMaterial({ roughness: .35 }), NB)); balls.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const bx = new Float32Array(NB), bd = new Float32Array(NB), by = new Float32Array(NB), vx = new Float32Array(NB), vd = new Float32Array(NB), vy = new Float32Array(NB), rest = new Float32Array(NB);
+      for (let i = 0; i < NB; i++) { bx[i] = PX + (Math.random() - .5) * 2.1; bd[i] = PD + (Math.random() - .5) * 2.1; rest[i] = .07 + Math.random() * .34; by[i] = rest[i]; M.makeTranslation(bx[i], by[i], -bd[i]); balls.setMatrixAt(i, M); balls.setColorAt(i, C.set(["#f4a7bf", "#f2cf72", "#8fc3ec", "#8fd6b6", "#b9a3ec", "#ff8a8a"][i % 6])); }
+      // dinding kolam bisa dilompatin, di dalamnya bisa jalan/nyelam
+      const WT = .12; DECOR_BLOCKS.push([PX - H2 - WT, PX + H2 + WT, PD - H2 - WT, PD - H2 + WT, .55], [PX - H2 - WT, PX + H2 + WT, PD + H2 - WT, PD + H2 + WT, .55], [PX - H2 - WT, PX - H2 + WT, PD - H2, PD + H2, .55], [PX + H2 - WT, PX + H2 + WT, PD - H2, PD + H2, .55]);
+      Object.assign(PIT, { x: PX, d: PD, r: H2 - .1, n: NB });
+      PIT.inside = (x, d) => Math.abs(x - PX) < H2 - .08 && Math.abs(d - PD) < H2 - .08;
+      PIT.splash = (x, d, pow = 1) => { for (let i = 0; i < NB; i++) { const dx = bx[i] - x, dd2 = bd[i] - d, r = Math.hypot(dx, dd2); if (r < 1.1 * pow) { const k = (1.1 * pow - r) / (1.1 * pow); vy[i] = Math.max(vy[i], (2 + Math.random() * 3.2) * k * pow); vx[i] += dx / (r + .05) * 2.2 * k; vd[i] += dd2 / (r + .05) * 2.2 * k; } } PIT.active = 3; };
+      PIT.pushers = [];
+      ANIM.push((t, dt2) => { const dt = Math.min(.05, dt2 || .016); if (!(PIT.active > 0) && !PIT.pushers.length) return; PIT.active = (PIT.active || 0) - dt; const P2 = PIT.pushers; let moved = false;
+        const lim = H2 - .17;
+        for (let i = 0; i < NB; i++) { let x = bx[i], d = bd[i], y = by[i];
+          for (const q of P2) { const dx = x - q.x, dd2 = d - q.d, r = Math.hypot(dx, dd2); if (r < .42 && y < (q.top || 1.2)) { const k = (.42 - r) / .42; vx[i] += dx / (r + .02) * (5 + q.sp * 4) * k * dt * 6; vd[i] += dd2 / (r + .02) * (5 + q.sp * 4) * k * dt * 6; if (q.sp > .5) vy[i] = Math.max(vy[i], q.sp * .9 * k); } }
+          if (Math.abs(vx[i]) + Math.abs(vd[i]) + Math.abs(vy[i]) < .003 && Math.abs(y - rest[i]) < .002) continue;
+          vy[i] -= 9.8 * dt; x += vx[i] * dt; d += vd[i] * dt; y += vy[i] * dt;
+          if (y < rest[i]) { y = rest[i]; vy[i] = Math.abs(vy[i]) > .8 ? -vy[i] * .3 : 0; vx[i] *= .82; vd[i] *= .82; } else { vx[i] *= .995; vd[i] *= .995; }
+          if (x < PX - lim) { x = PX - lim; vx[i] = Math.abs(vx[i]) * .4; } if (x > PX + lim) { x = PX + lim; vx[i] = -Math.abs(vx[i]) * .4; }
+          if (d < PD - lim) { d = PD - lim; vd[i] = Math.abs(vd[i]) * .4; } if (d > PD + lim) { d = PD + lim; vd[i] = -Math.abs(vd[i]) * .4; }
+          bx[i] = x; bd[i] = d; by[i] = y; M.makeTranslation(x, y, -d); balls.setMatrixAt(i, M); moved = true; }
+        if (moved) { balls.instanceMatrix.needsUpdate = true; PIT.active = Math.max(PIT.active, .4); } });
       npc(PX - .45, PD + .3, Math.PI * .8, { fl: 2.6, fr: 2.6, noBlock: 1, live: "bounce", y: -.2 }); }
     // ---- Obby Casa: balok melayang dari lantai sampai dekat atap, puncaknya ada piala aura emas ----
     { const PAL = [["#f4a7bf", "#ffd3e0"], ["#8fc3ec", "#cfe6fa"], ["#f2cf72", "#fff0b8"], ["#8fd6b6", "#cdf3e1"], ["#b9a3ec", "#e2d8ff"]];
@@ -1136,7 +1157,7 @@ export async function mountGallery(container, opts) {
         [-39.0, 90.6, .55, 1.4, 1.4], [-40.8, 89.0, 1.2, 1.1, 1.1], [-42.6, 87.4, 1.85, 1.0, 1.0], [-44.4, 85.6, 2.45, 1.0, 1.0],
         [-46.6, 84.0, 3.0, 1.1, 1.1], [-47.6, 87.5, 3.3, 1.1, 1.1, "mv", { ad: 1.5, per: 5 }], [-47.6, 91.0, 3.6, .9, .9, "van"],
         [-45.9, 92.8, 3.9, .9, .9, "mv", { ax: 1.5, per: 4 }], [-43.0, 94.6, 4.2, .7, .7], [-45.6, 96.6, 4.5, 1.8, 1.8, "top"]];
-      COURSE.forEach(([x, d, top, w, dd, kind, mv], i) => { const th = kind === "top" ? .4 : .32; const [c1, c2] = PAL[i % PAL.length];
+      [].forEach(([x, d, top, w, dd, kind, mv], i) => { const th = kind === "top" ? .4 : .32; const [c1, c2] = PAL[i % PAL.length];
         const g = new THREE.Group(); g.position.set(x, top - th / 2, -d); add(g);
         let mat;
         if (kind === "van") { mat = new THREE.MeshStandardMaterial({ map: stripeT, roughness: .5, transparent: true, opacity: .85 }); g.add(new THREE.Mesh(new THREE.BoxGeometry(w, th, dd), mat)); }
@@ -1151,7 +1172,7 @@ export async function mountGallery(container, opts) {
         if (top - th < 1) { const leg = new THREE.Mesh(new THREE.BoxGeometry(w * .9, top - th, dd * .9), new THREE.MeshStandardMaterial({ color: c2, roughness: .6 })); leg.position.y = -th / 2 - (top - th) / 2; g.add(leg); }
       });
       // perosotan spiral dari puncak ke lantai
-      { const C = { x: -42.65, d: 97.3 }, R = 1.55, TURNS = 2.1, Y0 = 4.42, Y1 = .12, A0 = Math.PI; // mulai di sisi puncak
+      if (false) { const C = { x: -42.65, d: 97.3 }, R = 1.55, TURNS = 2.1, Y0 = 4.42, Y1 = .12, A0 = Math.PI; // mulai di sisi puncak
         const at = k => { const a = A0 - k * TURNS * Math.PI * 2; const x = C.x + Math.cos(a) * R, d = C.d + Math.sin(a) * R; const y = Y0 + (Y1 - Y0) * k; const ta = Math.atan2(-Math.sin(a) * -1, Math.cos(a)); const tx = Math.sin(a), td = -Math.cos(a); return [x, d, y, Math.atan2(tx, td)]; };
         const N = 160, cols = 5, pos = []; const idx = [];
         for (let i = 0; i <= N; i++) { const k = i / N; const a = A0 - k * TURNS * Math.PI * 2; const y = Y0 + (Y1 - Y0) * k - .05; const rx = Math.cos(a), rd = Math.sin(a);
@@ -1180,8 +1201,21 @@ export async function mountGallery(container, opts) {
           const str = add(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 6.2 - y, 4), new THREE.MeshBasicMaterial({ color: "#d8cfc4" }))); str.position.set(x, y + (6.2 - y) / 2, -d); CL.push([g, y, i]); });
         ANIM.push(t => { if (!SECRET_G.visible) return; CL.forEach(([g, y, i]) => { g.position.y = y + Math.sin(t * .7 + i) * .06; g.rotation.y = Math.sin(t * .3 + i) * .2; }); }); }
       // piala di puncak
-      const TP = PLATS[PLATS.length - 1]; const tro = new THREE.Group(); tro.position.set(TP.x, TP.top, -TP.d); add(tro);
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(.22, .3, .35, 20), goldB); ped.position.y = .17; tro.add(ped);
+      // portal ke Menara Obby
+      { const PX = OB.portal.x, PD = OB.portal.d; const pg = new THREE.Group(); pg.position.set(PX, 0, -PD); pg.rotation.y = Math.PI / 2 + .35; add(pg);
+        const ringM = new THREE.MeshStandardMaterial({ color: "#b9a3ec", roughness: .3, metalness: .4, emissive: "#5b3fa8", emissiveIntensity: .6 });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, .13, 16, 48), ringM); ring.position.y = 1.25; pg.add(ring);
+        const swT = cvTex(256, 256, (g, W) => { const gr = g.createRadialGradient(W / 2, W / 2, 4, W / 2, W / 2, W / 2); gr.addColorStop(0, "rgba(255,255,255,.95)"); gr.addColorStop(.35, "rgba(190,160,255,.8)"); gr.addColorStop(.75, "rgba(120,170,255,.55)"); gr.addColorStop(1, "rgba(120,170,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, W);
+          g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 5; for (let k = 0; k < 5; k++) { g.beginPath(); for (let a = 0; a < 9; a += .1) { const r = a * 13; g.lineTo(W / 2 + Math.cos(a + k * 1.26) * r, W / 2 + Math.sin(a + k * 1.26) * r); } g.stroke(); } });
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(.95, 40), new THREE.MeshBasicMaterial({ map: swT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); disc.position.y = 1.25; pg.add(disc);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(.9, 1.0, .14, 32), new THREE.MeshStandardMaterial({ color: "#2b2e35", roughness: .5 })); base.position.y = .07; pg.add(base);
+        const lbl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .36), new THREE.MeshBasicMaterial({ transparent: true, map: cvTex(400, 90, g => { g.fillStyle = "#fff"; g.font = "900 46px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("MENARA OBBY", 200, 62); }) })); lbl.position.y = 2.55; pg.add(lbl);
+        const lbl2 = lbl.clone(); lbl2.rotation.y = Math.PI; pg.add(lbl2);
+        const pl = new THREE.PointLight("#b9a3ec", 1.2, 5); pl.position.y = 1.3; pg.add(pl);
+        ANIM.push(t => { if (!SECRET_G.visible) return; disc.rotation.z = -t * 1.4; ring.rotation.z = t * .3; ringM.emissiveIntensity = .5 + Math.sin(t * 3) * .2; });
+        block(PX - .6, PX + .6, PD - .6, PD + .6); }
+      const TP = { x: OB.portal.x, top: 2.75, d: OB.portal.d }; const tro = new THREE.Group(); tro.position.set(TP.x, TP.top, -TP.d); add(tro);
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(.22, .3, .35, 20), goldB); ped.position.y = .17; ped.visible = false; tro.add(ped);
       const stG = new THREE.Group(); stG.position.y = .85; tro.add(stG);
       { const st3 = new THREE.Mesh(PG_GEO.star || pgGeo().star, goldB); st3.scale.set(7, 7, 6); st3.position.z = -.04; stG.add(st3); }
       const T3 = auraTex(); const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: T3.ring, transparent: true, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; tro.add(ring);
@@ -1204,9 +1238,9 @@ export async function mountGallery(container, opts) {
           const sh = new THREE.Shape(); sh.moveTo(0, -h / 2); sh.lineTo(h * .5, 0); sh.lineTo(0, h / 2); sh.closePath();
           const tipM = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .07, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: "#c08a55", roughness: .75 })); tipM.position.set(tip * w / 2, 0, -.035); if (tip < 0) tipM.scale.x = -1; g.add(tipM);
           [-1, 1].forEach(s2 => { const nail = new THREE.Mesh(new THREE.SphereGeometry(.018, 6, 5), PG_MAT.metal || darkW); nail.position.set(-tip * w * .32 + s2 * .03, 0, .045); g.add(nail); }); };
-        mkPlank("Obby Casa", 1.7, .42, 2.05, .04, -1, 84, 7);
-        mkPlank("naik sampai puncak", 1.45, .3, 1.55, -.05, -1, 46, 13);
-        mkPlank("hadiahnya aura emas", 1.5, .28, 1.12, .03, 1, 42, 29);
+        mkPlank("Menara Obby", 1.7, .42, 2.05, .04, -1, 80, 7);
+        mkPlank("masuk lewat portal", 1.45, .3, 1.55, -.05, -1, 46, 13);
+        mkPlank("siapa paling cepat?", 1.5, .28, 1.12, .03, 1, 42, 29);
         // bendera kecil
         const fl = new THREE.Mesh(new THREE.PlaneGeometry(.38, .24), new THREE.MeshStandardMaterial({ color: "#f2cf72", roughness: .7, side: THREE.DoubleSide })); fl.position.set(.21, 2.3, 0); SP.add(fl);
         ANIM.push(t => { if (SECRET_G.visible) fl.rotation.y = Math.sin(t * 3) * .25; });
@@ -1591,7 +1625,15 @@ export async function mountGallery(container, opts) {
   const lanternMat = new THREE.MeshStandardMaterial({ color: "#ffb35c", emissive: "#ff8a2a", emissiveIntensity: 1.1, roughness: .7, transparent: true, opacity: .92 });
   const lanternGeo = new THREE.CylinderGeometry(.16, .12, .34, 12, 1, true);
   let feedT = 0, feedAt = null;
+  const thrown = [];
+  ANIM.push((t, dt2) => { const dt = Math.min(.05, dt2 || .016); for (let k = thrown.length - 1; k >= 0; k--) { const b = thrown[k]; b.t += dt; b.vy -= 9.8 * dt; b.x += b.vx * dt; b.d += b.vd * dt; b.y += b.vy * dt;
+      const gh = PIT.inside(b.x, b.d) ? .3 : groundAt(b.x, b.d) + .08; if (b.y < gh) { b.y = gh; if (Math.abs(b.vy) > 1.2) { b.vy = -b.vy * .55; b.vx *= .7; b.vd *= .7; if (PIT.inside(b.x, b.d)) PIT.splash(b.x, b.d, .5); } else { b.vy = 0; b.vx *= .9; b.vd *= .9; } }
+      if (!b.hit) { const tgts = [{ x: st.x, d: st.d, y: st.y, me: true }, ...[...others.entries()].map(([id, v]) => ({ x: v.x, d: v.d, y: v.y || 0, id }))]; for (const q of tgts) { if (b.from === (q.me ? "me" : q.id) || b.t < .12) continue; if (Math.hypot(q.x - b.x, q.d - b.d) < .45 && b.y < q.y + 1.2 && b.y > q.y) { b.hit = true; b.vx *= -.3; b.vd *= -.3; popEmote(() => q.me ? { x: st.x, d: st.d } : others.has(q.id) ? { x: others.get(q.id).x, d: others.get(q.id).d } : null, "😵"); if (q.me) { st.kx = (st.kx || 0) + b.vx * -.6; st.kd = (st.kd || 0) + b.vd * -.6; } break; } } }
+      b.m.position.set(b.x, b.y, -b.d); b.m.rotation.x += dt * 8; if (b.t > 3.2) { b.m.scale.setScalar(Math.max(.01, 1 - (b.t - 3.2) * 3)); } if (b.t > 3.55) { scene.remove(b.m); thrown.splice(k, 1); } } });
+  const ballGeo = new THREE.SphereGeometry(.11, 14, 10), BALL_C = ["#f4a7bf", "#f2cf72", "#8fc3ec", "#8fd6b6", "#b9a3ec", "#ff8a8a"];
   const FX_ACT = {
+    ball(p, remote) { const a = p.dir || 0, m = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({ color: BALL_C[Math.random() * 6 | 0], roughness: .3 })); m.castShadow = true; scene.add(m);
+      const sp = 7.5; thrown.push({ m, t: 0, x: p.x + Math.sin(a) * .4, d: p.d + Math.cos(a) * .4, y: (p.y || 0) + 1.0, vx: Math.sin(a) * sp, vd: Math.cos(a) * sp, vy: 3.6, from: remote ? p.id : "me" }); if (thrown.length > 30) { const o = thrown.shift(); scene.remove(o.m); } },
     party() { SECRET.partyT = 20; onAct && onAct("party"); },
     coin(p) { const a = Math.random() * 7, r = .3 + Math.random() * 1.3; const to = { x: FOUNT.x + Math.cos(a) * r, d: FOUNT.d + Math.sin(a) * r };
       const m = new THREE.Mesh(coinGeo, coinMat); scene.add(m); flying.push({ m, t: 0, dur: .9, from: { x: p.x, y: (p.y || 0) + .9, d: p.d }, to: { ...to, y: .5 }, h: 1.4, end: () => { ripple(to.x, .51, to.d, 1.2); m.position.y = .27; m.rotation.set(Math.random() * .3, 0, Math.random() * .3); coins.push(m); if (coins.length > 60) { const o = coins.shift(); scene.remove(o); } } }); },
@@ -1908,7 +1950,7 @@ export async function mountGallery(container, opts) {
     if (d < DEPTH + .45) return Math.abs(x) < DOOR - .35;               // lewat pintu
     return d < DEPTH + AD - .45 && Math.abs(x) < AW / 2 - .45;            // di ruang penghargaan
   };
-  const blocked = (x, d) => !inWalls(x, d) || (x < -HALL_W / 2 + .8 && x > -HALL_W / 2 - .2 && Math.abs(d - (SR.door + (SECRET.open ? 2.4 : 0))) < 1.45) ||
+  const blocked = (x, d) => d < -90 ? false : !inWalls(x, d) || (x < -HALL_W / 2 + .8 && x > -HALL_W / 2 - .2 && Math.abs(d - (SR.door + (SECRET.open ? 2.4 : 0))) < 1.45) ||
     (!(st.y > 1.3 && x < -HALL_W / 2 - .3) && BLOCKS.some(([x1, x2, d1, d2, h]) => x > x1 - .26 && x < x2 + .26 && d > d1 - .26 && d < d2 + .26 && !(h && st.y >= h - .05)));
 
 
@@ -2005,8 +2047,8 @@ export async function mountGallery(container, opts) {
     }
     if ((o.name && o.name !== v.name) || (o.sk || 0) !== v.sk || v.adm !== ADMS.has(id)) { v.adm = ADMS.has(id); v.sk = o.sk || 0; scene.remove(v.tag); v.tag.material.map.dispose(); v.tag.material.dispose(); v.tag = nameTag(tagTxt({ name: o.name || v.name, sk: v.sk }), v.adm); scene.add(v.tag); v.name = o.name || v.name; }
     if (!(v.knockUntil > performance.now())) { v.tx = o.x; v.td = o.d; } v.ty = o.y || 0; if (typeof o.dir === "number") v.dir = o.dir; v.moving = !!o.moving; v.seen = performance.now(); v.pg.crown.visible = !!o.cr; v.pg.aura.visible = !!o.au;
-    if (o.act && o.actT && o.actT !== v.actT) { v.actT = o.actT; if (o.act === "jump" || o.act === "tos") v.jumpT = .6; if (o.act === "dance") v.danceT = 4; if (o.act === "hug") v.hugT = 1.8; if (o.act === "push") v.pushT = .45; if (FX_ACT[o.act]) FX_ACT[o.act]({ x: v.x, d: v.d, y: v.y }, true); }
-    v.sit = o.sit || null; v.sleepOn = !!o.sl; v.pn = !!o.pn;
+    if (o.act && o.actT && o.actT !== v.actT) { v.actT = o.actT; if (o.act === "jump" || o.act === "tos") v.jumpT = .6; if (o.act === "dance") v.danceT = 4; if (o.act === "hug") v.hugT = 1.8; if (o.act === "push") v.pushT = .45; if (FX_ACT[o.act]) FX_ACT[o.act]({ x: v.x, d: v.d, y: v.y, dir: v.dir, id }, true); }
+    v.sit = o.sit || null; v.sleepOn = !!o.sl; v.pn = !!o.pn; v.pd = !!o.pd;
     if (o.note != null && o.noteT && o.noteT !== v.noteT) { v.noteT = o.noteT; if (ADM.ok || v.x <= HALL_W / 2 + .2) onNote && onNote(o.note, Math.hypot(v.x - st.x, v.d - st.d)); popEmote(() => others.has(id) && (ADM.ok || v.x <= HALL_W / 2 + .2) ? { x: v.x, d: v.d } : null, "🎵"); }
     if (o.em && o.emT && o.emT !== v.emT) { v.emT = o.emT; v.emo = { e: o.em, t: 0, dur: o.em === "😴" ? 5 : 2.6 }; popEmote(() => others.has(id) && (ADM.ok || v.x <= HALL_W / 2 + .2) ? { x: v.x, d: v.d } : null, o.em); if (o.em === "🎉") confetti(v.x, 1.4, v.d, 40); }
   }
@@ -2019,7 +2061,7 @@ export async function mountGallery(container, opts) {
       const mv = v.moving || Math.hypot(v.tx - v.x, v.td - v.d) > .05;
       if (v.jumpT > 0) v.jumpT = Math.max(0, v.jumpT - dt);
       if (v.danceT > 0) v.danceT = Math.max(0, v.danceT - dt);
-      const y = v.sit ? v.sit + .05 : v.y;
+      const y = v.sit ? v.sit + .05 : (PIT.inside && PIT.inside(v.x, v.d) && v.y < .3) ? v.y - (v.pd ? .74 : .16) : v.y;
       if (v.kx || v.kd) { const f = Math.exp(-2.4 * dt); const mx = v.kx * dt, md = v.kd * dt; v.x += mx; v.d += md; v.tx += mx; v.td += md; v.kx *= f; v.kd *= f; if (Math.hypot(v.kx, v.kd) < .05) v.kx = v.kd = 0; }
       if (v.spinT > 0) v.spinT = Math.max(0, v.spinT - dt);
       if (v.hugT > 0) v.hugT -= dt; if (v.pushT > 0) v.pushT -= dt; if (v.emo) { v.emo.t += dt; if (v.emo.t > v.emo.dur) v.emo = null; }
@@ -2087,6 +2129,87 @@ export async function mountGallery(container, opts) {
     return null;
   }
   // titik teleport tiap ruangan
+  // ---------- Menara Obby: arena parkour terpisah di atas awan (d < -90), masuk lewat portal di ruang rahasia ----------
+  const OB_G = new THREE.Group(); OB_G.visible = false; scene.add(OB_G);
+  const inOB = () => st.d < -90;
+  {
+    const oadd = m => { OB_G.add(m); return m; };
+    const RB = (w, h, dd, r = .05) => new RoundedBoxGeometry(w, h, dd, 3, Math.max(.005, Math.min(r, w / 2 - .002, h / 2 - .002, dd / 2 - .002)));
+    // langit & lautan awan di bawah
+    const sky = oadd(new THREE.Mesh(new THREE.SphereGeometry(160, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, map: cvTex(8, 256, (g, W2, H2) => { const gr = g.createLinearGradient(0, 0, 0, H2); gr.addColorStop(0, "#2c3e8f"); gr.addColorStop(.35, "#7b8fe0"); gr.addColorStop(.5, "#f6b9c9"); gr.addColorStop(.58, "#ffd9a8"); gr.addColorStop(1, "#ffeedd"); g.fillStyle = gr; g.fillRect(0, 0, W2, H2); }) })));
+    sky.position.set(0, 0, 135);
+    const cloudM = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, emissive: "#ffe9f0", emissiveIntensity: .35 });
+    let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const CLD = [];
+    for (let k = 0; k < 46; k++) { const g = new THREE.Group(); const x = (rnd() - .5) * 90, d = -95 - rnd() * 95, y = -14 + rnd() * 5 + (k % 7 === 0 ? 20 : 0); g.position.set(x, y, -d); oadd(g); const n = 3 + (rnd() * 4 | 0), s = 2 + rnd() * 4;
+      for (let j = 0; j < n; j++) { const b = new THREE.Mesh(new THREE.SphereGeometry(s * (.5 + rnd() * .5), 14, 10), cloudM); b.position.set((rnd() - .5) * s * 2, (rnd() - .3) * s * .4, (rnd() - .5) * s); b.scale.y = .55; g.add(b); } CLD.push([g, rnd() * 6]); }
+    ANIM.push(t => { if (!OB_G.visible) return; CLD.forEach(([g, p]) => { g.position.x += Math.sin(t * .05 + p) * .004; }); });
+    // balok-balok: [x, d, puncak, lebar, panjang, jenis, ekstra]
+    const C = [
+      [0, -100, 0, 6, 6, "start"],
+      [0, -104.6, .3, 1.4, 1.4], [1.6, -106.6, .6, 1.2, 1.2], [.2, -108.6, .9, 1.1, 1.1], [-1.6, -110.4, 1.3, 1, 1],
+      [0, -112.6, 1.6, 1, 1, "mv", { ax: 1.6, per: 4 }], [0, -115, 1.9, 1, 1],
+      [1.4, -116.8, 2.1, .9, .9, "van"], [2.6, -118.4, 2.2, .9, .9, "van"], [1.6, -120, 2.3, .9, .9, "van"],
+      [0, -122.4, 2.4, 2.4, 2.4, "cp"],
+      [0, -125.4, 2.4, .45, 3.4], [0, -129.6, 2.4, 3.2, 3.2, "sweep", { sp: 1.5, n: 1 }],
+      [0, -133, 2.0, 1.6, 1.6, "tramp"], [0, -136.6, 4.4, 1.6, 1.6],
+      [0, -139.6, 4.6, 1, 1, "mv", { ad: 1.2, per: 3.5 }], [1.8, -142, 4.6, 1.1, 1.1, "mv", { ay: 1.0, per: 4 }], [3.4, -143.8, 5.6, 1, 1],
+      [2, -146.4, 5.8, 2.4, 2.4, "cp"],
+      [.2, -148.6, 6.1, .7, .7], [-1.4, -150.2, 6.4, .65, .65], [-2.8, -152, 6.7, .6, .6],
+      [-1, -154.4, 6.9, .9, .9, "mv", { ax: 2, per: 2.6 }], [.8, -156.4, 7.1, .8, .8, "van"], [2.2, -158, 7.3, .8, .8, "van"],
+      [1, -161, 7.4, 3, 3, "sweep", { sp: 2.3, n: 2 }], [1, -164.2, 7.4, .45, 2.6],
+      [1, -167.2, 7.0, 1.4, 1.4, "tramp"], [1, -171, 9.6, 3, 3, "end"]];
+    const PAL = [["#f4a7bf", "#ffd3e0"], ["#8fc3ec", "#cfe6fa"], ["#f2cf72", "#fff0b8"], ["#8fd6b6", "#cdf3e1"], ["#b9a3ec", "#e2d8ff"]];
+    const vanT = cvTex(128, 128, (g, w) => { g.fillStyle = "#ff9fbf"; g.fillRect(0, 0, w, w); g.fillStyle = "#ffe3ec"; for (let k = -w; k < w * 2; k += 32) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 16, 0); g.lineTo(k + 16 - w, w); g.lineTo(k - w, w); g.fill(); } });
+    let cpN = 0;
+    C.forEach(([x, d, top, w, dd, kind, ex], i) => { const big = kind === "start" || kind === "end" || kind === "cp"; const th = big ? .6 : .34; const [c1, c2] = kind === "cp" ? ["#5fd08a", "#c9f5d9"] : kind === "end" ? ["#f2cf72", "#fff2c4"] : kind === "start" ? ["#8fa0c8", "#e6ebf7"] : PAL[i % PAL.length];
+      const g = new THREE.Group(); g.position.set(x, top - th / 2, -d); oadd(g); let mat;
+      if (kind === "tramp") { mat = new THREE.MeshStandardMaterial({ color: "#8fc3ec", roughness: .4 }); const rim = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2 + .05, th, 28), mat); g.add(rim); }
+      else if (kind === "van") { mat = new THREE.MeshStandardMaterial({ map: vanT, roughness: .5, transparent: true, opacity: .85 }); g.add(new THREE.Mesh(new THREE.BoxGeometry(w, th, dd), mat)); }
+      else { mat = new THREE.MeshStandardMaterial({ color: c1, roughness: .45 }); g.add(new THREE.Mesh(RB(w, th, dd, Math.min(.08, w / 6)), mat)); const cap = new THREE.Mesh(new THREE.BoxGeometry(w - .02, .05, dd - .02), new THREE.MeshStandardMaterial({ color: c2, roughness: .6 })); cap.position.y = th / 2; g.add(cap); }
+      g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      const pl = { i: -5, ob: true, x, d, x0: x, d0: d, top, top0: top, th, w, dd, g, mat, mv: kind === "mv" ? ex : null, solid: true, van: kind === "van", stand: 0, back: 0, vx: 0, vd: 0, obStart: kind === "start", obEnd: kind === "end" };
+      if (kind === "cp") { pl.cp = ++cpN; const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.6, 8), new THREE.MeshStandardMaterial({ color: "#ffffff" })); pole.position.set(w / 2 - .3, th / 2 + .8, -(dd / 2 - .3)); g.add(pole);
+        const fl = new THREE.Mesh(new THREE.PlaneGeometry(.6, .4), new THREE.MeshStandardMaterial({ color: "#c9ccd3", side: THREE.DoubleSide })); fl.position.set(w / 2 - .3 + .3, th / 2 + 1.4, -(dd / 2 - .3)); g.add(fl); pl.flag = fl; }
+      if (kind === "tramp") { pl.tramp = true; pl.sq = 0; const pad = new THREE.Group(); g.add(pad); const m = new THREE.Mesh(new THREE.CircleGeometry(w / 2 - .06, 28), new THREE.MeshStandardMaterial({ color: "#33395f", roughness: .8 })); m.rotation.x = -Math.PI / 2; m.position.y = th / 2 + .01; pad.add(m); const star = new THREE.Mesh(new THREE.CircleGeometry(.25, 5), new THREE.MeshBasicMaterial({ color: "#ffd27a" })); star.rotation.x = -Math.PI / 2; star.position.y = th / 2 + .015; pad.add(star); pl.pad = pad; }
+      if (kind === "sweep") { const n = ex.n; const hub = new THREE.Group(); hub.position.y = th / 2; g.add(hub); const post = new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, .5, 14), new THREE.MeshStandardMaterial({ color: "#2b2e35", metalness: .4, roughness: .4 })); post.position.y = .25; hub.add(post);
+        const L = w / 2 - .05; for (let k = 0; k < n; k++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, L * 2, 12), new THREE.MeshStandardMaterial({ color: "#e84a5f", roughness: .4, emissive: "#5a0d18" })); bar.rotation.z = Math.PI / 2; bar.rotation.y = k * Math.PI / n; bar.position.y = .38; hub.add(bar); }
+        OB.sweeps.push({ pl, hub, n, L, sp: ex.sp, a: 0, y: .38 }); }
+      if (kind === "end") { const tro = new THREE.Group(); tro.position.y = th / 2; g.add(tro); const ped = new THREE.Mesh(new THREE.CylinderGeometry(.25, .33, .4, 20), new THREE.MeshStandardMaterial({ color: "#f2cf72", metalness: .6, roughness: .3 })); ped.position.y = .2; tro.add(ped);
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(.32, .12, .45, 20, 1, true), ped.material); cup.position.y = .7; tro.add(cup); const st3 = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 8), ped.material); st3.position.y = 1.05; tro.add(st3);
+        const T3 = auraTex(); const glo = new THREE.Sprite(new THREE.SpriteMaterial({ map: T3.glow, transparent: true, depthWrite: false, opacity: .6 })); glo.scale.set(2.6, 2.6, 1); glo.position.y = .8; tro.add(glo);
+        ANIM.push(t => { if (OB_G.visible) { tro.rotation.y = t * 1.2; glo.material.opacity = .45 + Math.sin(t * 3) * .15; } }); }
+      if (kind === "start") { OB.start = pl; }
+      PLATS.push(pl); OB.plats.push(pl); });
+    // papan juara di start
+    const bc = document.createElement("canvas"); bc.width = 512; bc.height = 640; const btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace;
+    const bg = new THREE.Group(); bg.position.set(-2.4, 0, 102.2); bg.rotation.y = 2.31; oadd(bg);
+    const frame = new THREE.Mesh(RB(2.1, 2.6, .12, .05), new THREE.MeshStandardMaterial({ color: "#2b2e35", roughness: .5 })); frame.position.y = 1.9; bg.add(frame);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 2.44), new THREE.MeshBasicMaterial({ map: btex })); face.position.set(0, 1.9, .065); bg.add(face);
+    [-.8, .8].forEach(x => { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .7, 8), frame.material); lg.position.set(x, .35, 0); bg.add(lg); });
+    OB.board = { c: bc, tex: btex };
+    OB.drawBoard = rows => { const g = bc.getContext("2d"), W = 512, H = 640; const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#1d2240"); gr.addColorStop(1, "#3a2d5c"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#ffd27a"; g.font = "900 46px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("🏆 PAPAN JUARA", W / 2, 70); g.fillStyle = "rgba(255,255,255,.6)"; g.font = "600 22px Manrope, sans-serif"; g.fillText("Menara Obby · paling cepat", W / 2, 104);
+      g.textAlign = "left"; (rows || []).slice(0, 10).forEach((r, k) => { const y = 160 + k * 46; g.fillStyle = k === 0 ? "rgba(255,210,122,.22)" : k % 2 ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.08)"; g.fillRect(24, y - 32, W - 48, 42);
+        g.fillStyle = ["#ffd27a", "#d9dde3", "#e0a77a"][k] || "#ffffff"; g.font = "800 26px Manrope, sans-serif"; g.fillText(String(k + 1), 40, y); g.fillStyle = "#fff"; g.font = "700 26px Manrope, sans-serif"; g.fillText(String(r.nama || "?").slice(0, 16), 84, y);
+        g.textAlign = "right"; g.fillStyle = "#9ff0c0"; g.font = "800 26px Manrope, sans-serif"; g.fillText((r.ms / 1000).toFixed(2) + "s", W - 40, y); g.textAlign = "left"; });
+      if (!rows || !rows.length) { g.fillStyle = "rgba(255,255,255,.7)"; g.font = "600 26px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("belum ada yang finish.", W / 2, 300); g.fillText("jadi yang pertama?", W / 2, 340); }
+      btex.needsUpdate = true; };
+    OB.drawBoard([]);
+    // papan petunjuk
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshBasicMaterial({ transparent: true, map: cvTex(512, 128, g => { g.fillStyle = "rgba(20,22,40,.75)"; g.fillRect(0, 0, 512, 128); g.fillStyle = "#fff"; g.font = "800 44px Manrope, sans-serif"; g.textAlign = "center"; g.fillText("MENARA OBBY", 256, 58); g.fillStyle = "#ffd27a"; g.font = "600 24px Manrope, sans-serif"; g.fillText("lompat ke balok pertama = timer jalan", 256, 98); }) }));
+    sign.position.set(0, 2.7, 102.4); sign.rotation.y = Math.PI; oadd(sign);
+    ANIM.push((t, dt2) => { if (!OB_G.visible) return; const dt = Math.min(.05, dt2 || .016); OB.sweeps.forEach(s => { s.a += s.sp * dt; s.hub.rotation.y = s.a; s.hub.position.set(0, s.pl.th / 2, 0); }); });
+  }
+  // sapuan palang: kena = mental
+  function obSweepHit() { for (const s of OB.sweeps) { const p = s.pl, by = p.top + s.y; if (st.y > by + .05 || st.y + 1.0 < by - .1) continue; const dx = st.x - p.x, dd = st.d - p.d; if (Math.hypot(dx, dd) > s.L + .3) continue;
+      for (let k = 0; k < s.n; k++) { const a = s.a + k * Math.PI / s.n; const ux = Math.cos(a), ud = -Math.sin(a); const proj = dx * ux + dd * ud; const px = dx - ux * proj, pd = dd - ud * proj; const dist = Math.hypot(px, pd);
+        if (dist < .38 && Math.abs(proj) < s.L) { const nx = px / (dist || 1), nd = pd / (dist || 1); const side = Math.sign(proj) || 1; const tx = -ud * side, td = ux * side; st.kx = (tx * 6 + nx * 3); st.kd = (td * 6 + nd * 3); st.vy = 4.6; st.grounded = false; st.plat = null; puff(st.x, st.y + .4, st.d, 1); onObby && onObby({ t: "hit" }); return; } } } }
+  function obRespawn(full) { const p = full || !OB.cp ? OB.start : OB.cp; st.x = p.x; st.d = p.d; st.y = p.top; st.vy = 0; st.kx = st.kd = 0; st.vx = st.vd = 0; st.grounded = true; st.plat = p; st.wdir = Math.PI; st.yaw = Math.PI; }
+  function obLand(p) { if (!p || !p.ob) return; if (p.obStart) { if (OB.run && !OB.cp) { OB.run = false; onObby && onObby({ t: "ob-reset" }); } return; }
+    if (!OB.run && !OB.cp) { OB.run = true; OB.t0 = performance.now(); OB.falls = 0; onObby && onObby({ t: "ob-start" }); }
+    if (p.cp && (!OB.cp || OB.cp.cp < p.cp)) { OB.cp = p; p.flag.material.color.set("#5fd08a"); confetti(p.x, p.top + 1.2, p.d, 40); onObby && onObby({ t: "ob-cp", n: p.cp, of: 2 }); }
+    if (p.obEnd && OB.run) { OB.run = false; const ms = Math.round(performance.now() - OB.t0); confetti(st.x, st.y + 1.4, st.d, 160); me3.aura.visible = true; try { localStorage.setItem("casa-galeri-aura", "1"); } catch {} OB.cp = null; onObby && onObby({ t: "ob-win", ms, falls: OB.falls }); } }
   const SPOTS = [["Lobi", "⛲", 0, 1.6, 0], ["Balkon", "🏛️", 20, 5.6, Math.PI], ["Biru Malam", "💙", 0, 13.4, 0], ["Senja", "🌅", 6, 25.4, 0], ["Taman Mint", "🌿", 0, 37.4, 0], ["Salju", "❄️", -11, 51.4, 0], ["Sakura", "🌸", -4, 63.4, 0], ["Langit Malam", "🌙", -9, 75.4, 0], ["Lavender", "💜", 11, 87.4, 0], ["Ruang Penghargaan", "🏆", 0, DEPTH + 1.4, 0], ["Ruang Rahasia", "🗝️", -23.1, 94, -Math.PI / 2], ["Ruang Admin", "🔐", 26, 43, Math.PI / 2]];
   let SHOW_SECRET = false;
   function goSpot(name) { if (name === "Ruang Admin" && !ADM.ok) return; st.vy = 0; st.grounded = true; st.plat = null; st.slide = null; const sp = SPOTS.find(q => q[0] === name); if (!sp) return; if (name === "Ruang Rahasia" && !SECRET.open) { if (!SHOW_SECRET && !SECRET.guest) return; SECRET.open = true; SECRET.t = 1; SECRET.shelf.position.z = -(SR.door + 2.4); }
@@ -2125,21 +2248,23 @@ export async function mountGallery(container, opts) {
   // fisika lompat beneran (cuma di ruang rahasia, buat Obby Casa)
   const inSR = () => st.x < -HALL_W / 2 - .3;
   const platHit = (x, d) => PLATS.some(p => p.solid && Math.abs(x - p.x) < p.w / 2 + .22 && Math.abs(d - p.d) < p.dd / 2 + .22 && st.y < p.top - .28 && st.y + 1.0 > p.top - p.th);
-  const platUnder = (x, d, y) => { let g = 0, gp = null; for (const p of PLATS) if (p.solid && Math.abs(x - p.x) < p.w / 2 + .1 && Math.abs(d - p.d) < p.dd / 2 + .1 && p.top <= y + .26 && p.top > g) { g = p.top; gp = p; } return [g, gp]; };
+  const platUnder = (x, d, y) => { let g = d < -90 ? -60 : 0, gp = null; for (const p of PLATS) if (p.solid && Math.abs(x - p.x) < p.w / 2 + .1 && Math.abs(d - p.d) < p.dd / 2 + .1 && p.top <= y + .26 && p.top > g) { g = p.top; gp = p; } return [g, gp]; };
   function stepPlats(dt, tt) { PLATS.forEach(p => { const ox = p.x, od = p.d;
-      if (p.mv) { const k = Math.sin(tt * 2 * Math.PI / p.mv.per); if (p.mv.ax) p.x = p.x0 + k * p.mv.ax; if (p.mv.ad) p.d = p.d0 + k * p.mv.ad; p.g.position.set(p.x, p.top - p.th / 2, -p.d); }
+      if (p.mv) { const k = Math.sin(tt * 2 * Math.PI / p.mv.per); if (p.mv.ax) p.x = p.x0 + k * p.mv.ax; if (p.mv.ad) p.d = p.d0 + k * p.mv.ad; if (p.mv.ay) p.top = p.top0 + k * p.mv.ay; p.g.position.set(p.x, p.top - p.th / 2, -p.d); }
       p.vx = p.x - ox; p.vd = p.d - od;
       if (p.tramp && p.sq > 0) { p.sq = Math.max(0, p.sq - dt * 2.5); p.pad.position.y = -Math.sin(p.sq * Math.PI * 3) * p.sq * .12; }
       if (p.van) { if (p.stand > 0) { p.stand += dt; if (p.stand > .8) { p.solid = false; p.stand = 0; p.back = 2.4; } }
         if (!p.solid) { p.back -= dt; if (p.back <= 0) p.solid = true; }
         p.g.visible = p.solid; p.mat.opacity = p.stand > 0 ? (Math.sin(p.stand * 40) > 0 ? .9 : .3) : .85; } });
     if (OBBY.trophy) { const tr = OBBY.trophy; tr.stG.rotation.y = tt * 1.6; tr.stG.position.y = .85 + Math.sin(tt * 2) * .08; tr.ring.rotation.z = tt * .6; tr.glo.material.opacity = .4 + Math.sin(tt * 2.4) * .12; } }
+  // cari tempat kosong terdekat terus pindah ke situ
+  function unstick() { st.stuckT = 0; const y0 = st.y; for (let k = 1; k < 60; k++) { const a = k * 2.4, r = .25 + k * .09; const x = st.x + Math.cos(a) * r, d = st.d + Math.sin(a) * r; st.y = groundAt(x, d); if (!blocked(x, d) && !platHit(x, d)) { st.x = x; st.d = d; st.vy = 0; st.grounded = true; st.plat = null; puff(x, st.y, d, .6); return true; } } st.y = y0; return false; }
   function stepPhys(dt) {
     let py = st.y; let [g, gp] = platUnder(st.x, st.d, py); const gb = inSR() ? 0 : groundAt(st.x, st.d); if (gb >= g) { g = gb; gp = null; }
     if (st.vy <= 0 && st.grounded !== false && py > g && py - g < .4) { st.y = py = g; }
     if (st.vy > 0 || py > g + .001) { st.vy -= 19 * dt; st.y += st.vy * dt; st.grounded = false;
       if (st.vy > 0) { for (const p of PLATS) if (p.solid && Math.abs(st.x - p.x) < p.w / 2 + .1 && Math.abs(st.d - p.d) < p.dd / 2 + .1 && py + 1.0 <= p.top - p.th + .02 && st.y + 1.0 > p.top - p.th) { st.y = p.top - p.th - 1.0; st.vy = 0; } }
-      if (st.y <= g) { const iv = -st.vy; st.y = g; st.vy = 0; st.grounded = true; if (st.jbuf > 0) { st.jbuf = 0; st.rejump = true; } if (iv > 3) { puff(st.x, g, st.d, Math.min(1.6, iv / 7)); onObby && onObby({ t: "land", v: iv }); } landOn(gp); } }
+      if (st.y <= g) { const iv = -st.vy; st.y = g; st.vy = 0; st.grounded = true; if (st.jbuf > 0) { st.jbuf = 0; st.rejump = true; } if (PIT.inside && PIT.inside(st.x, st.d) && iv > 1.5) PIT.splash(st.x, st.d, Math.min(1.4, iv / 5)); if (iv > 3) { puff(st.x, g, st.d, Math.min(1.6, iv / 7)); onObby && onObby({ t: "land", v: iv }); } landOn(gp); } }
     else { st.y = g; st.vy = 0; st.grounded = true; if (gp !== st.plat) landOn(gp); }
     if (st.grounded && gp && gp.tramp && st.plat !== gp) landOn(gp);
     st.gy = g;
@@ -2152,7 +2277,7 @@ export async function mountGallery(container, opts) {
     const Ls = 2.17; st.x = SWING.x - Math.sin(SWING.th) * Ls; st.d = SWING.d; st.y = 2.82 - Math.cos(SWING.th) * Ls; st.wdir = Math.PI / 2; st.vx = st.vd = 0; st.gy = 0; st.grounded = true; }
   function slideStep(dt) { const S = OBBY.slide; st.slide.t += dt / S.dur; const k = Math.min(1, st.slide.t); const [x, d, y, a] = S.at(k); st.x = x; st.d = d; st.y = y; st.wdir = a; st.vx = st.vd = 0; st.gy = y;
     if (k >= 1) { st.slide = null; st.y = 0; st.vy = 0; st.grounded = true; st.plat = null; st.kx = Math.cos(a) * 0; const ex = S.at(1); st.kx = Math.sin(ex[3]) * 3; st.kd = Math.cos(ex[3]) * 3; } }
-  function landOn(p) { const prev = st.plat; st.plat = p;
+  function landOn(p) { const prev = st.plat; st.plat = p; if (p && p.ob) { obLand(p); if (!p.tramp) return; }
     if (p && p.tramp) { st.vy = 10.5; st.grounded = false; st.spinT = .9; p.sq = 1; puff(p.x, .3, p.d, 1.8); st.plat = null; onObby && onObby({ t: "boing" }); return; }
     if (p) { if (p.i === 0 && !OBBY.run) { OBBY.run = true; OBBY.t0 = performance.now(); OBBY.max = 0; onObby && onObby({ t: "start" }); }
       if (OBBY.run && p.i > OBBY.max) { OBBY.max = p.i; if (!p.last) onObby && onObby({ t: "step", n: p.i, of: 9 }); }
@@ -2193,7 +2318,9 @@ export async function mountGallery(container, opts) {
     const run = st.run || k.Shift; const vmax = run ? 5.4 : 3;
     const onIce = Math.hypot(st.x - ICE.x, st.d - ICE.d) < ICE.r && st.y < .1; const acc = onIce ? 1.3 : (wx || wd) ? 7 : 11;
     st.vx += (wx * vmax - st.vx) * Math.min(1, dt * acc); st.vd += (wd * vmax - st.vd) * Math.min(1, dt * acc);
-    if (st.swing) swingStep(dt);
+    if (st.pitFly) { const f = st.pitFly; f.t += dt / .75; const k = Math.min(1, f.t); st.x = f.x0 + (f.x1 - f.x0) * k; st.d = f.d0 + (f.d1 - f.d0) * k; st.y = Math.sin(Math.PI * k) * 1.5 + (1 - k) * st.y * 0; st.vx = st.vd = 0; st.spinT = k < .9 ? .5 : 0;
+      if (k >= 1) { st.pitFly = null; st.y = 0; st.vy = 0; st.grounded = true; PIT.splash(st.x, st.d, 1.35); puff(st.x, .3, st.d, 1.2); onObby && onObby({ t: "boing" }); } }
+    else if (st.swing) swingStep(dt);
     else if (st.slide) slideStep(dt);
     else if (!st.sitting) {
       const kd2 = Math.exp(-2.4 * dt); st.kx = (st.kx || 0) * kd2; st.kd = (st.kd || 0) * kd2; if (Math.hypot(st.kx, st.kd) < .05) st.kx = st.kd = 0;
@@ -2201,8 +2328,11 @@ export async function mountGallery(container, opts) {
       // pinguin nggak bisa nembus pinguin lain (tapi kalau udah keburu nempel, boleh menjauh)
       const sr = inSR(); const okH = (x, d) => { if (platHit(x, d)) return false; if (!sr) { const gh = groundAt(x, d); if (gh - st.y >= .5) return false; if (st.grounded !== false && st.y - gh >= .5 && groundAt(st.x, st.d) - gh >= .5) return false; }
         for (const v of others.values()) { if (v.sit || Math.abs((v.y || 0) - st.y) > 1) continue; const dn = Math.hypot(v.x - x, v.d - d); if (dn < .62 && dn < Math.hypot(v.x - st.x, v.d - st.d)) return false; } return true; };
-      if (!blocked(nx, st.d) && okH(nx, st.d)) st.x = nx; else { st.vx = 0; st.kx = -st.kx * .35; }
-      if (!blocked(st.x, nd) && okH(st.x, nd)) st.d = nd; else { st.vd = 0; st.kd = -st.kd * .35; }
+      // kalau udah terlanjur nyangkut di dalam benda (misal jatuh dari obby), boleh jalan keluar
+      const stuck = blocked(st.x, st.d) || platHit(st.x, st.d);
+      if (stuck) { st.stuckT = (st.stuckT || 0) + dt; if (st.stuckT > 1.2) unstick(); } else st.stuckT = 0;
+      if (stuck || (!blocked(nx, st.d) && okH(nx, st.d))) st.x = nx; else { st.vx = 0; st.kx = -st.kx * .35; }
+      if (stuck || (!blocked(st.x, nd) && okH(st.x, nd))) st.d = nd; else { st.vd = 0; st.kd = -st.kd * .35; }
       stepPhys(dt); if (!sr && OBBY.run) { OBBY.run = false; onObby && onObby({ t: "quit" }); }
       if (st.jbuf > 0) st.jbuf -= dt;
       if (st.target && !st.vx && !st.vd) st.target = null;
@@ -2220,7 +2350,10 @@ export async function mountGallery(container, opts) {
     if (st.jumpT > 0) st.jumpT = Math.max(0, st.jumpT - dt);
     if (st.danceT > 0) st.danceT = Math.max(0, st.danceT - dt);
     if (st.sitting) { st.x = st.sitting.x; st.d = st.sitting.d; }
-    const y = st.sitting ? st.sitting.y + .05 : st.y;
+    const inPitNow = PIT.inside && PIT.inside(st.x, st.d) && st.y < .3; if (!inPitNow) st.dive = false;
+    if (PIT.inside) { const P2 = []; if (inPitNow) P2.push({ x: st.x, d: st.d, sp: Math.hypot(st.vx, st.vd) / 3 + (st.dive ? .3 : 0), top: 1.2 }); others.forEach(v => { if (PIT.inside(v.x, v.d) && (v.y || 0) < .3) P2.push({ x: v.x, d: v.d, sp: Math.min(1.5, Math.hypot(v.tx - v.x, v.td - v.d) * 3), top: 1.2 }); }); PIT.pushers = P2;
+      if (st.dive) { st.bubT = (st.bubT || 0) - dt; if (st.bubT <= 0) { st.bubT = 1.4 + Math.random(); popEmote(() => ({ x: st.x, d: st.d }), "🫧"); } } }
+    const y = st.sitting ? st.sitting.y + .05 : inPitNow ? st.y - (st.dive ? .74 : .16) : st.y;
     if (st.hugT > 0) st.hugT -= dt; if (st.pushT > 0) st.pushT -= dt; if (st.spinT > 0) st.spinT = Math.max(0, st.spinT - dt);
     if (st.emo) { st.emo.t += dt; if (st.emo.t > st.emo.dur) st.emo = null; }
     animPenguin(me3, { x: st.x, y, d: st.d, dir: st.wdir || 0, moving, speed, run, jump: st.jumpT > 0 ? 1 - st.jumpT / .6 : (st.grounded === false ? 0 : -1), dance: st.danceT > 0, sit: !!st.sitting || !!st.swing, sitDir: st.swing || st.sleeping ? Math.PI - (st.wdir || 0) : st.sitting && st.sitting.dir != null ? Math.PI - st.sitting.dir : undefined, sleep: !!st.sleeping, hug: st.hugT > 0, push: st.pushT > 0, emo: st.emo, spin: st.spinT > 0 ? (1 - st.spinT / .9) * Math.PI * 4 : 0 }, dt, now / 1000);
@@ -2237,7 +2370,7 @@ export async function mountGallery(container, opts) {
       const qx = st.x - fwd[0] * t, qd = st.d - fwd[1] * t;
       const inSec = st.x < -HALL_W / 2 - .3;
       const inAdm = st.x > HALL_W / 2 + .3;
-      const hitCam = inAdm ? (qx > ADM.x2 - .3 || qd < ADM.d1 + .3 || qd > ADM.d2 - .3 || qx < ADM.x1 + .3) : inSec ? (qx < SR.x1 + .3 || qd < SR.d1 + .3 || qd > SR.d2 - .3 || (qx > SR.x2 - .2 && Math.abs(qd - SR.door) > SR.dw - .2))
+      const hitCam = st.d < -90 ? false : inAdm ? (qx > ADM.x2 - .3 || qd < ADM.d1 + .3 || qd > ADM.d2 - .3 || qx < ADM.x1 + .3) : inSec ? (qx < SR.x1 + .3 || qd < SR.d1 + .3 || qd > SR.d2 - .3 || (qx > SR.x2 - .2 && Math.abs(qd - SR.door) > SR.dw - .2))
         : ((st.y < 1.5 && qd < 12 && Math.abs(qx) > BAL.xi - .25 && qd > BAL.d1 - .25 && qd < BAL.d2 + .25) || qx < -HALL_W / 2 + .3 || qx > HALL_W / 2 - .3 || (qd > DEPTH + .3 && Math.abs(qx) > AW / 2 - .3) || CAM_BLOCKS.some(([x1, x2, d1, d2]) => qx > x1 && qx < x2 && qd > d1 && qd < d2));
       if (hitCam) { tb = Math.max(.9, t - .35); break; }
     }
@@ -2272,7 +2405,9 @@ export async function mountGallery(container, opts) {
     glow.material.opacity += ((best >= 0 ? .9 : 0) - glow.material.opacity) * Math.min(1, dt * 8);
     const ni = best >= 0 ? photos[best].index : -1;
     if (ni !== st.near) { st.near = ni; onNear && onNear(ni); }
-    const zn = st.x < -HALL_W / 2 - .5 ? 98 : st.x > HALL_W / 2 + .5 ? 96 : st.d > DEPTH ? 99 : (st.d < 12 && st.y > 2.4) ? 97 : zoneOf(st.d); if (zn !== st.zone) { st.zone = zn; setFx(zn >= 96 ? (zn === 98 ? "firefly" : "dust") : ZONES[zn].fx); onZone && onZone(zn === 99 ? "Ruang Penghargaan" : zn === 98 ? "Ruang Rahasia" : zn === 97 ? "Balkon" : zn === 96 ? "Ruang Admin" : ZONES[zn].name, zn); }
+    OB_G.visible = st.d < -60;
+    if (inOB()) { if (st.y < -9) { OB.falls++; obRespawn(); onObby && onObby({ t: "ob-fall" }); } obSweepHit(); }
+    const zn = st.d < -90 ? 95 : st.x < -HALL_W / 2 - .5 ? 98 : st.x > HALL_W / 2 + .5 ? 96 : st.d > DEPTH ? 99 : (st.d < 12 && st.y > 2.4) ? 97 : zoneOf(st.d); if (zn !== st.zone) { st.zone = zn; setFx(zn === 95 ? null : zn >= 96 ? (zn === 98 ? "firefly" : "dust") : ZONES[zn].fx); onZone && onZone(zn === 95 ? "Menara Obby" : zn === 99 ? "Ruang Penghargaan" : zn === 98 ? "Ruang Rahasia" : zn === 97 ? "Balkon" : zn === 96 ? "Ruang Admin" : ZONES[zn].name, zn); }
     // penghargaan terdekat
     let ba = -1, bad = 2.2; if (st.d > DEPTH) AWARD_SPOTS.forEach(sp => { const dd = Math.hypot(sp.x - st.x, sp.d - st.d); if (dd < bad) { bad = dd; ba = sp.i; } });
     if (ba !== st.award) { st.award = ba; onAward && onAward(ba); if (ba >= 0) { const sp = AWARD_SPOTS.find(q => q.i === ba); if (sp) confetti(sp.x, 1.6, sp.d, 60); } }
@@ -2282,7 +2417,7 @@ export async function mountGallery(container, opts) {
     { let bo = null, bdist = 2; others.forEach((v, id) => { if (!ADM.ok && v.x > HALL_W / 2 + .2) return; const dd = Math.hypot(v.x - st.x, v.d - st.d); if (dd < bdist) { bdist = dd; bo = id; } });
       if (bo !== st.nearOther) { st.nearOther = bo; onNearOther && onNearOther(bo ? { id: bo, name: others.get(bo).name } : null); }
       const low = st.y < 1;
-      const sp = !low ? null : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.win && Math.hypot(st.x - ADM.win.x, st.d - ADM.win.d) < 1.9) ? "jendela" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.sofa && Math.hypot(st.x - ADM.sofa.x, st.d - ADM.sofa.d) < 2.0) ? "sofa" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.radio && Math.hypot(st.x - ADM.radio.x, st.d - ADM.radio.d) < 1.8) ? "rekaman" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.desk && Math.hypot(st.x - ADM.desk.x, st.d - ADM.desk.d) < 1.8) ? "surat" : (!ADM.ok && st.x > HALL_W / 2 - 2.2 && Math.abs(st.d - ADM.door) < 1.6) ? "staff" : (st.d > DEPTH + 1 && Math.abs(st.x - BOARD.x) < 3.8 && st.d < BOARD.d && st.d > BOARD.d - 4.2) ? "board" : Math.hypot(PIANO.x - st.x, PIANO.d - st.d) < 2.3 ? "piano" : Math.hypot(FOUNT.x - st.x, FOUNT.d - st.d) < 3.9 ? "fountain" : Math.hypot(POND.x - st.x, POND.d - st.d) < 4.3 ? "pond"
+      const sp = (SECRET_G.visible && Math.hypot(st.x - OB.portal.x, st.d - OB.portal.d) < 2.3) ? "obby" : !low && !(PIT.inside && PIT.inside(st.x, st.d)) ? null : (PIT.inside && Math.hypot(st.x - PIT.x, st.d - PIT.d) < 2.7) ? "kolam" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.win && Math.hypot(st.x - ADM.win.x, st.d - ADM.win.d) < 1.9) ? "jendela" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.sofa && Math.hypot(st.x - ADM.sofa.x, st.d - ADM.sofa.d) < 2.0) ? "sofa" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.radio && Math.hypot(st.x - ADM.radio.x, st.d - ADM.radio.d) < 1.8) ? "rekaman" : (ADM.ok && st.x > HALL_W / 2 + .5 && ADM.desk && Math.hypot(st.x - ADM.desk.x, st.d - ADM.desk.d) < 1.8) ? "surat" : (!ADM.ok && st.x > HALL_W / 2 - 2.2 && Math.abs(st.d - ADM.door) < 1.6) ? "staff" : (st.d > DEPTH + 1 && Math.abs(st.x - BOARD.x) < 3.8 && st.d < BOARD.d && st.d > BOARD.d - 4.2) ? "board" : Math.hypot(PIANO.x - st.x, PIANO.d - st.d) < 2.3 ? "piano" : Math.hypot(FOUNT.x - st.x, FOUNT.d - st.d) < 3.9 ? "fountain" : Math.hypot(POND.x - st.x, POND.d - st.d) < 4.3 ? "pond"
         : Math.hypot(SAKURA.x - st.x, SAKURA.d - st.d) < 3.7 ? "sakura" : Math.hypot(SCOPE.x - st.x, SCOPE.d - st.d) < 2.5 ? "telescope" : (Math.hypot(SWING.x - st.x, SWING.d - st.d) < 2.2 || st.swing) ? "swing" : (Math.abs(FLOWER.x - st.x) < 3.0 && Math.abs(FLOWER.d - st.d) < 3.0) ? "flowers" : (st.d > NIGHT.d1 + .5 && st.d < NIGHT.d2 - .5 && st.x > -HALL_W / 2) ? "lantern" : (!SECRET.open && st.x < -19.3 && Math.abs(st.d - SR.door) < 2.4) ? "shelf" : (SECRET.open && SECRET.DJ && Math.hypot(SECRET.DJ.x - st.x, SECRET.DJ.d - st.d) < 2) ? "party" : null;
       if (sp !== st.spot) { st.spot = sp; onSpot && onSpot(sp); } }
     // pintu rahasia kebuka kalau semua ikan udah ketemu
@@ -2299,9 +2434,10 @@ export async function mountGallery(container, opts) {
       SECRET.frames.forEach((ph, i) => { const pp = list[Math.floor((i + .5) * list.length / n2) % list.length]; if (!pp) return; texLoader.load(pp.src, t => { t.colorSpace = THREE.SRGBColorSpace; const ia = t.image.width / t.image.height, fa = 1.14 / .79; if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); } ph.material.map = t; ph.material.color.set("#fff"); ph.material.needsUpdate = true; }); }); }
     if (ADM_G.visible && st.x > HALL_W / 2 - 3 && !ADM.photosLoaded && photos.length) { ADM.photosLoaded = true; const list = photos.filter(Boolean); const n3 = ADM.frames.length;
       ADM.frames.forEach((ph, i) => { const pp = list[(i * 7 + 3) % list.length]; if (!pp) return; texLoader.load(pp.src, t => { try { const im = t.image, cv = document.createElement("canvas"); const sc = Math.min(1, 512 / Math.max(im.width, im.height)); cv.width = Math.max(2, im.width * sc | 0); cv.height = Math.max(2, im.height * sc | 0); const g = cv.getContext("2d"); g.filter = "grayscale(1) sepia(.18) contrast(.9) brightness(.92)"; g.drawImage(im, 0, 0, cv.width, cv.height); t.image = cv; t.needsUpdate = true; } catch {} t.colorSpace = THREE.SRGBColorSpace; const ia = t.image.width / t.image.height, fa = ph.userData.ar || 1; if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); } ph.material.map = t; ph.material.color.set("#d8d2cc"); ph.material.needsUpdate = true; }, undefined, () => {}); }); }
-    { const inA = st.x > HALL_W / 2 + .5; const fv = inA ? 70 : 55; if (Math.abs(camera.fov - fv) > .05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } const tH = inA ? .46 : 1.15, tS = inA ? .3 : 1.2; HEMI.intensity += (tH - HEMI.intensity) * Math.min(1, dt * 2); sun.intensity += (tS - sun.intensity) * Math.min(1, dt * 2); }
+    { const inA = st.x > HALL_W / 2 + .5; const fv = st.d < -90 ? 62 : inA ? 70 : 55; if (Math.abs(camera.fov - fv) > .05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } const tH = inA ? .46 : 1.15, tS = inA ? .3 : 1.2; HEMI.intensity += (tH - HEMI.intensity) * Math.min(1, dt * 2); sun.intensity += (tS - sun.intensity) * Math.min(1, dt * 2); }
     // di ruang rahasia kabutnya dijauhin biar warna dinding tetap cerah
-    { const inS = st.x < -HALL_W / 2 - .5; if (inS !== st.inSecFog) { st.inSecFog = inS; if (inS) { st.fogN = scene.fog.near; st.fogF = scene.fog.far; scene.fog.near = 40; scene.fog.far = 80; } else if (st.fogN != null) { scene.fog.near = st.fogN; scene.fog.far = st.fogF; } } }
+    { const fk = st.d < -90 ? 2 : st.x < -HALL_W / 2 - .5 ? 1 : 0; if (fk !== st.fogK) { if (st.fogN == null) { st.fogN = scene.fog.near; st.fogF = scene.fog.far; st.camF = camera.far; } st.fogK = fk;
+      if (fk === 2) { scene.fog.near = 70; scene.fog.far = 220; camera.far = 380; } else if (fk === 1) { scene.fog.near = 40; scene.fog.far = 80; camera.far = st.camF; } else { scene.fog.near = st.fogN; scene.fog.far = st.fogF; camera.far = st.camF; } camera.updateProjectionMatrix(); } }
     stepPlay(dt, now / 1000);
     if (st.d > DEPTH - 6) { const t = now / 1000; TROPHIES.forEach((c, i) => { c.rotation.y = t * .6 + i; c.position.y = .95 + Math.sin(t * 1.6 + i) * .025; });
       BEAMS.forEach((b, i) => { b.material.opacity = .08 + Math.sin(t * 1.3 + i) * .03; }); if (TROPHIES.chand) TROPHIES.chand.rotation.y = t * .12;
@@ -2331,7 +2467,7 @@ export async function mountGallery(container, opts) {
     look(dx, dy) { st.yaw += dx * .0055; st.pitch = Math.max(-.25, Math.min(.7, st.pitch + dy * .003)); if (!st.lock) st.basis = st.yaw; },
     setDragging(v) { st.dragging = v; },
     removeOther,
-    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), y: +st.y.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0, cr: me3.crown.visible ? 1 : 0, au: me3.aura.visible ? 1 : 0, sk: MY_SK, sl: st.sleeping ? 1 : 0, pn: st.sitting && st.sitting.dir != null ? 1 : 0 }; },
+    me() { return { x: +st.x.toFixed(2), d: +st.d.toFixed(2), y: +st.y.toFixed(2), dir: +(st.wdir || 0).toFixed(2), moving: !!st.lock, sit: st.sitting ? st.sitting.y : 0, cr: me3.crown.visible ? 1 : 0, au: me3.aura.visible ? 1 : 0, sk: MY_SK, sl: st.sleeping ? 1 : 0, pd: st.dive ? 1 : 0, pn: st.sitting && st.sitting.dir != null ? 1 : 0 }; },
     setStreak(n) { MY_SK = n | 0; },
     setDaily(i) { const s = SLOTS[i]; if (!s) { if (DAILY) DAILY.G.visible = false; return null; } dailyFx(s); DAILY.G.visible = true; const z = ZONES[zoneOf(s.d)]; return s.y ? "Balkon Lobi" : z ? z.name : null; },
     pullSlot() { SECRET.pull = .5; },
@@ -2362,12 +2498,19 @@ export async function mountGallery(container, opts) {
     admThunder() { ADM.thunder = 1; },
     goTo(x, d) { if (st.sitting) standUp(); st.target = null; st.vx = st.vd = 0; let tx = x, td = d; for (let k = 0; k < 12 && blocked(tx, td); k++) { tx = x + Math.cos(k) * (.6 + k * .15); td = d + Math.sin(k) * (.6 + k * .15); } if (blocked(tx, td)) return; st.x = tx; st.d = td; st.y = groundAt(tx, td); st.cx = st.x - Math.sin(st.yaw) * 4.6; st.cd = st.d - Math.cos(st.yaw) * 4.6; st.cdist = null; stream(st.x, st.d); },
     setAdmin(id, v) { if (v === ADMS.has(id)) return; v ? ADMS.add(id) : ADMS.delete(id); const o = others.get(id); if (o) { o.adm = v; scene.remove(o.tag); o.tag.material.map.dispose(); o.tag.material.dispose(); o.tag = nameTag(o.name || "Tamu", v); scene.add(o.tag); } },
-    play(kind) { if (FX_ACT[kind]) FX_ACT[kind]({ x: st.x, d: st.d, y: st.y }); },
+    play(kind) { if (FX_ACT[kind]) FX_ACT[kind]({ x: st.x, d: st.d, y: st.y, dir: st.wdir || 0 }); },
+    pitJump() { if (!PIT.inside) return false; if (st.sitting) standUp(); st.sleeping = false; const a = Math.atan2(PIT.d - st.d, PIT.x - st.x); st.pitFly = { t: 0, x0: st.x, d0: st.d, x1: PIT.x - Math.cos(a) * .3 + (Math.random() - .5) * .3, d1: PIT.d - Math.sin(a) * .3 + (Math.random() - .5) * .3 }; st.wdir = Math.atan2(st.pitFly.x1 - st.x, st.pitFly.d1 - st.d); return true; },
+    pitDive(v) { st.dive = !!v && PIT.inside && PIT.inside(st.x, st.d); if (st.dive) PIT.splash(st.x, st.d, .7); return st.dive; },
+    inPit() { return !!(PIT.inside && PIT.inside(st.x, st.d)); },
     secretOpen() { return SECRET.open; },
     walkTo(x, d) { if (st.sitting) standUp(); st.target = { x, d }; },
     setRun(v) { st.run = !!v; },
     jump() { if (st.sitting) standUp(); if (st.slide) return; if (st.grounded !== false && !(st.vy > 0)) { st.vy = 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } else st.jbuf = .14; },
     obby() { return { run: OBBY.run, t0: OBBY.t0 }; },
+    obbyEnter() { if (st.sitting) standUp(); st.sleeping = false; st.swing = null; st.slide = null; st.pitFly = null; OB.run = false; OB.cp = null; OB.falls = 0; OB.plats.forEach(p => { if (p.flag) p.flag.material.color.set("#c9ccd3"); if (p.van) { p.solid = true; p.stand = 0; p.g.visible = true; } }); obRespawn(true); st.pitch = .32; st.zoom = 1.05; onObby && onObby({ t: "ob-enter" }); return true; },
+    obbyExit() { OB.run = false; OB.cp = null; const p = OB.portal; st.x = p.x + 1.9; st.d = p.d - .6; st.y = 0; st.vy = 0; st.grounded = true; st.plat = null; st.wdir = -Math.PI / 2; st.yaw = -Math.PI / 2; onObby && onObby({ t: "ob-exit" }); },
+    obbyState() { return { run: OB.run, t: OB.run ? (performance.now() - OB.t0) / 1000 : 0, cp: OB.cp ? OB.cp.cp : 0, falls: OB.falls, inside: inOB() }; },
+    obbyBoard(rows) { OB.drawBoard && OB.drawBoard(rows); },
     admEntry() { return { x: ADM.x1 + 2.2, d: ADM.door }; },
     admGuest(v) { ADM.guest = !!v; ADM.guestIn = false; this.setStaff(ADM.staff); },
     setStaff(v) { ADM.staff = !!v; v = ADM.staff || ADM.guest; ADM.ok = !!v; ADM_G.visible = ADM.ok; if (!ADM.ok && st.x > HALL_W / 2 - .3) { st.x = HALL_W / 2 - 1.5; st.d = ADM.door; st.y = 0; } },
