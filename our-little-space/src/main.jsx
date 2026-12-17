@@ -897,6 +897,21 @@ function SuratPanel({onClose,say:say0,me}){
     :<><button type="button" className="adm-new" onClick={()=>setTulis(true)}>✎ Tulis surat baru</button>
       {list==null?<p className="adm-empty">Lagi buka laci…</p>:list.length?<ul className="adm-list">{list.map(r=><li key={r.id} onClick={()=>setBaca(r)}><span className="env">✉️</span><div><b>{r.judul}</b><small>{tgl(r.created_at)}{r.penulis?` · ${r.penulis}`:""}</small></div></li>)}</ul>:<p className="adm-empty">Belum ada surat.</p>}</>}
   </AdmModal>; }
+function casaDev(){ try{ let d=localStorage.getItem("casa-obby-dev"); if(!d){ d="d"+Math.random().toString(36).slice(2,12); localStorage.setItem("casa-obby-dev",d); } return d; }catch{ return "anon0"; } }
+const hariIni=()=>{ const t=new Date(Date.now()+8*3600e3); return t.toISOString().slice(0,10); };
+function TamuPanel({onClose}){
+  const [day,setDay]=useState(hariIni()); const [list,setList]=useState(null); const [err,setErr]=useState("");
+  useEffect(()=>{ let dead=false; setList(null); setErr(""); (async()=>{ if(DEMO||!supabase){ const now=Date.now(); const L=[["Iz",180,2,["Lobi","Ruang Admin"]],["Keju",95,40,["Lobi","Sakura","Ruang Rahasia"]],["Bebek",60,55,["Lobi"]],["Upi",20,5,["Lobi","Menara Obby"]]].map(([n,a,b,z])=>({nama:n,pertama:new Date(now-a*60e3).toISOString(),terakhir:new Date(now-b*60e3).toISOString(),zona:z})); if(!dead) setList(day===hariIni()?L:L.slice(1,3)); return; }
+      const {data,error}=await supabase.rpc("galeri_tamu_lihat",{p_day:day}); if(dead) return; if(error){ setErr(/galeri_tamu|function/.test(error.message)?"Buku tamu belum aktif. Jalankan add_buku_tamu.sql ya.":"Gagal buka buku tamu: "+error.message); setList([]); } else setList(data||[]); })(); return ()=>{ dead=true; }; },[day]);
+  const jam=t=>new Date(t).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Makassar"});
+  const lama=(a,b)=>{ const m=Math.max(1,Math.round((new Date(b)-new Date(a))/60e3)); return m>=60?`${Math.floor(m/60)} jam ${m%60} mnt`:`${m} mnt`; };
+  const geser=n=>{ const t=new Date(day+"T00:00:00Z"); t.setUTCDate(t.getUTCDate()+n); const v=t.toISOString().slice(0,10); if(v<=hariIni()) setDay(v); };
+  const label=day===hariIni()?"Hari ini":new Date(day+"T00:00:00Z").toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
+  return <AdmModal title="📖 Buku Tamu" onClose={onClose}>
+    <div className="adm-row tamu-nav"><button type="button" onClick={()=>geser(-1)}>‹</button><b>{label}</b><button type="button" disabled={day===hariIni()} onClick={()=>geser(1)}>›</button></div>
+    {err&&<p className="adm-msg">{err}</p>}
+    {list==null?<p className="adm-empty">Lagi buka buku…</p>:list.length?<><p className="tamu-sum">{list.length} orang mampir ke galeri</p><ul className="adm-list tamu-list">{list.map((r,i)=><li key={i}><span className="env">🐧</span><div><b>{r.nama}</b><small>{jam(r.pertama)}–{jam(r.terakhir)} · {lama(r.pertama,r.terakhir)}</small>{r.zona?.length?<em>{r.zona.join(" · ")}</em>:null}</div></li>)}</ul></>:<p className="adm-empty">Belum ada yang mampir.</p>}
+  </AdmModal>; }
 function RekamanPanel({onClose,say:say0,me,onAmbientChange,stopAmbient,nowId,onPlay}){
   const [msg,setMsg]=useState(""); const say=(t,ms)=>{ setMsg(t); say0(t,ms); };
   const [list,setList]=useState(null); const [judul,setJudul]=useState(""); const [busy,setBusy]=useState(false); const [rec,setRec]=useState(null); const [secs,setSecs]=useState(0); const [playing,setPlaying]=useState(null); const audio=useRef(null); const fileRef=useRef(null);
@@ -979,6 +994,11 @@ function Gallery3D({photos,onOpen,onClose}){
       if(dead) return; const list=rows.map(b=>({name:b.name,day:b.day,month:b.month,days:nextBday(b).days})).sort((a,b)=>a.days-b.days); api.current?.setBirthdays?.(list); setBdayToday(list.filter(b=>b.days===0).map(b=>b.name)); };
     load(); const iv=setInterval(load,30*60e3); return ()=>{ dead=true; clearInterval(iv); }; },[ready]);
   const bdaySaid=useRef(false); useEffect(()=>{ if(zone==="Lobi"&&bdayToday.length&&!bdaySaid.current){ bdaySaid.current=true; say(`🎂 Hari ini ulang tahun ${bdayToday.join(" & ")}! Jangan lupa ucapin ya`,5000); } },[zone,bdayToday]);
+  // catat kunjungan ke buku tamu (cuma admin yang bisa baca)
+  const tamuZona=useRef(new Set());
+  useEffect(()=>{ if(!ready||DEMO||!supabase) return; const catat=z=>supabase.rpc("galeri_tamu_catat",{p_dev:casaDev(),p_nama:(nameRef.current||galleryName()||"Tamu").slice(0,24),p_zona:z||null}).then(()=>{},()=>{});
+    catat(zoneRef.current||null); const iv=setInterval(()=>catat(null),120e3); return ()=>clearInterval(iv); },[ready]);
+  useEffect(()=>{ if(!ready||DEMO||!supabase||!zone||tamuZona.current.has(zone)) return; tamuZona.current.add(zone); supabase.rpc("galeri_tamu_catat",{p_dev:casaDev(),p_nama:(nameRef.current||galleryName()||"Tamu").slice(0,24),p_zona:zone}).then(()=>{},()=>{}); },[zone,ready]);
   const [cine,setCine]=useState(false);
   // intro sinematik: kamera terbang nyusurin aula dulu sebelum mulai (sekali tiap buka situs)
   useEffect(()=>{ if(!ready) return; let ok=true; try{ ok=!sessionStorage.getItem("casa-galeri-intro"); sessionStorage.setItem("casa-galeri-intro","1"); }catch{} if(!ok) return; const iv=setInterval(()=>{ if(document.querySelector(".g3-name")) return; clearInterval(iv); api.current?.cinematic?.(9); },500); return ()=>clearInterval(iv); },[ready]);
@@ -1256,6 +1276,7 @@ function Gallery3D({photos,onOpen,onClose}){
       {spot==="jendela"&&!think&&<button type="button" className="mus-look alt" onClick={()=>{ if(api.current?.reflect()){ setSitting(true); setThink(true); } }}>🌧️ Merenung</button>}
       {spot==="rekaman"&&<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("rekaman")}>🎙️ Buka rekaman</button>}
       {spot==="surat"&&<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("surat")}>✉️ Buka surat</button>}
+      {spot==="tamu"&&<button type="button" className="mus-look alt" onClick={()=>setAdmPanel("tamu")}>📖 Buka buku tamu</button>}
       {spot==="telescope"&&<button type="button" className="mus-look alt" onClick={()=>{ setScope(true); mission("scope"); }}>🔭 Lihat rasi bintang</button>}
       {(spot==="swing"||swinging)&&<button type="button" className="mus-look alt" onClick={()=>{ const on=api.current?.swing(); setSwinging(!!on); if(on) mission("swing"); }}>{swinging?"Turun dari ayunan":"🎠 Main ayunan"}</button>}
       {spot==="flowers"&&<button type="button" className="mus-look alt" onClick={()=>{ api.current?.pick(); emote("💐"); mission("flower"); say("Dapet bunga! 💐"); }}>💐 Petik bunga</button>}
@@ -1268,6 +1289,7 @@ function Gallery3D({photos,onOpen,onClose}){
       <ul>{dailyList.map(([id,em,label,need])=>{ const v=Math.min(need,daily.prog[id]||0); return <li key={id} className={v>=need?"ok":""}><span>{v>=need?"✓":em}</span><p>{label}{id==="today"&&dailyRoom?<small>Petunjuk: ada di {/Balkon/.test(dailyRoom)?"":"ruang "}{dailyRoom}, cari sorot cahaya emas</small>:null}</p>{need>1&&<em>{v}/{need}</em>}</li>; })}</ul>
       <small className="gd-foot">Misi baru tiap jam 00.00. Streak kamu kelihatan di samping nama buat pemain lain.</small></div>}
     {scope&&<StarScope onClose={()=>setScope(false)}/>}
+    {admPanel==="tamu"&&(meAdm||DEMO)&&<TamuPanel onClose={()=>setAdmPanel(null)}/>}
     {admPanel==="surat"&&(meAdm||DEMO)&&<SuratPanel onClose={()=>setAdmPanel(null)} say={say} me={myName||nameRef.current}/>}
     {admPanel==="rekaman"&&(meAdm||DEMO)&&<RekamanPanel onClose={()=>setAdmPanel(null)} say={say} me={myName||nameRef.current} onAmbientChange={()=>{ stopAmbient(300); setAmbKey(k=>k+1); }} stopAmbient={stopAmbient} nowId={nowId} onPlay={row=>{ stopAmbient(250); setTimeout(()=>playAmbient(row,1.2),280); }}/>}
     {baca&&<PesanAll list={pesan} onClose={()=>setBaca(false)} canDel={meAdm} onDel={hapusPesan}/>}

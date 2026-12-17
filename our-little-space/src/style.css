@@ -3116,3 +3116,8 @@ body.g3-cining :is(.g3-map,.mus-joy,.g3-hud,.g3-pad,.g3-acts,.mus-look,.g3-chips
 .ob-board button{margin-top:14px;width:100%;border:0;border-radius:12px;padding:10px;background:#fff;color:#1d2240;font-weight:800;font-size:14px}
 .g3-acts button,.mus-joy,.g3-acts{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .g3-acts button:active{transform:scale(.93)}
+.tamu-nav{align-items:center;justify-content:space-between;margin-bottom:6px}
+.tamu-nav b{flex:1;text-align:center;font-size:15px}
+.tamu-nav button{min-width:40px}
+.tamu-sum{margin:2px 0 10px;font-size:13px;opacity:.75}
+.tamu-list li em{display:block;font-style:normal;font-size:11px;opacity:.65;margin-top:2px}
