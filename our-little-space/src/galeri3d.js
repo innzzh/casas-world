@@ -2148,15 +2148,15 @@ export async function mountGallery(container, opts) {
     const C = [
       [0, -100, 0, 6, 6, "start"],
       [0, -104.6, .3, 1.4, 1.4], [1.6, -106.6, .6, 1.2, 1.2], [.2, -108.6, .9, 1.1, 1.1], [0, -111, 1.2, 1.1, 1.1, "mv", { ax: 1.6, per: 4 }],
-      [0, -115.2, 1.4, 1.4, 5, "belt", { vd: 2.2 }], [0, -120.2, 1.6, 2.6, 2.6, "spin", { w: 1.1 }],
+      [0, -115.2, 1.4, 1.6, 5, "belt", { vd: 1.3 }], [0, -120.2, 1.6, 2.8, 2.8, "spin", { w: .6 }],
       [0, -123.8, 1.8, 2.4, 2.4, "cp"],
-      [0, -128.8, 1.8, 3, 7, "roll", { per: 1.5, sp: 3.4 }], [0, -134.9, 1.8, 3, 3, "sweep", { sp: 1.6, n: 1 }],
+      [0, -128.8, 1.8, 3.2, 7, "roll", { per: 2.8, sp: 2.3 }], [0, -134.9, 1.8, 3, 3, "sweep", { sp: 1.0, n: 1 }],
       [0, -138.3, 1.4, 1.6, 1.6, "tramp"], [0, -142, 3.8, 1.6, 1.6],
-      [0, -146.2, 3.8, 1.4, 5, "ice", { hammers: [-.9, 1.3] }], [1.8, -151.2, 3.8, 1.2, 1.2, "mv", { ay: 1.2, per: 4 }], [3.4, -153.2, 5, 1, 1],
+      [0, -146.2, 3.8, 1.8, 5, "ice", { hammers: [-.9, 1.3] }], [1.8, -151.2, 3.8, 1.2, 1.2, "mv", { ay: 1.2, per: 4 }], [3.4, -153.2, 5, 1, 1],
       [2, -155.8, 5.2, 2.4, 2.4, "cp"],
-      [.2, -158.2, 5.5, .75, .75], [-1.4, -159.8, 5.8, .7, .7], [-1, -162.2, 6, .9, .9, "mv", { ax: 2, per: 2.6 }],
-      [1, -166.2, 6.2, 1.2, 3, "belt", { vd: -3.4 }], [1, -170.2, 6.4, 3, 3, "sweep", { sp: 2.3, n: 2 }],
-      [1, -174, 6.6, 2.2, 2.2, "spin", { w: -2 }], [1, -178.8, 6.6, 1, 4.4, "hammer", { hammers: [-1.2, 1.0] }],
+      [.2, -158.2, 5.5, 1.1, 1.1], [-1.4, -159.8, 5.8, 1.05, 1.05], [-1, -162.2, 6, 1.2, 1.2, "mv", { ax: 1.6, per: 3.6 }],
+      [1, -166.2, 6.2, 1.4, 3, "belt", { vd: -2.4 }], [1, -170.2, 6.4, 3, 3, "sweep", { sp: 1.3, n: 2 }],
+      [1, -174, 6.6, 2.6, 2.6, "spin", { w: -1.0 }], [1, -178.8, 6.6, 1.4, 4.4, "hammer", { hammers: [-1.2, 1.0] }],
       [1, -182.6, 6.2, 1.4, 1.4, "tramp"], [1, -186.6, 8.8, 3, 3, "end"]];
     // bintang bonus (sengaja agak keluar jalur)
     const STARS = [[0, -120.2, 3.0], [1.7, -115.2, 2.4], [-1.1, -128.8, 2.6], [0, -146.2, 5.0], [3.3, -155.8, 6.6], [1, -174, 8.0]];
@@ -2186,7 +2186,7 @@ export async function mountGallery(container, opts) {
         const R = { x, d1: d - dd / 2, d2: d + dd / 2, w, top, per: ex.per, sp: ex.sp, t: 0, balls: [] }; OB.rollers = OB.rollers || []; OB.rollers.push(R);
         const ballM = ["#e84a5f", "#3d8bfd", "#f5b700", "#2ec27e"].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .35 })); let bi = 0;
         ANIM.push((t, dt2) => { if (!OB_G.visible) return; const dt = Math.min(.05, dt2 || .016); R.t -= dt;
-          if (R.t <= 0) { R.t = R.per * (.75 + Math.random() * .5); const lane = [-1, 0, 1][Math.random() * 3 | 0] * (w / 2 - .55); const m = new THREE.Mesh(new THREE.SphereGeometry(.5, 20, 14), ballM[bi++ % 4]); m.castShadow = true; oadd(m); R.balls.push({ m, x: x + lane, d: R.d1 - .3, y: top + .5, vy: 0, rot: 0 }); }
+          if (R.t <= 0) { R.t = R.per * (.75 + Math.random() * .5); const lane = [-1, 0, 1][Math.random() * 3 | 0] * (w / 2 - .55); const m = new THREE.Mesh(new THREE.SphereGeometry(.42, 20, 14), ballM[bi++ % 4]); m.castShadow = true; oadd(m); R.balls.push({ m, x: x + lane, d: R.d1 - .3, y: top + .42, vy: 0, rot: 0 }); }
           for (let k = R.balls.length - 1; k >= 0; k--) { const b = R.balls[k]; b.d += R.sp * dt; b.rot += R.sp * dt / .5; if (b.d > R.d2) { b.vy -= 12 * dt; b.y += b.vy * dt; } b.m.position.set(b.x, b.y, -b.d); b.m.rotation.x = -b.rot; if (b.y < top - 12) { OB_G.remove(b.m); R.balls.splice(k, 1); } } }); }
       if (kind === "wind") { // kipas angin di samping jembatan, anginnya datang-pergi
         const fanX = x - Math.sign(ex.fx) * (w / 2 + 1.1); const zone = { x1: x - w / 2 - .3, x2: x + w / 2 + .3, d1: d - dd / 2, d2: d + dd / 2, y1: top - .2, y2: top + 2.2, fx: ex.fx, per: ex.per, on: 0 }; OB.winds = OB.winds || []; OB.winds.push(zone);
@@ -2203,7 +2203,7 @@ export async function mountGallery(container, opts) {
         const beam = new THREE.Mesh(new THREE.BoxGeometry(3.6, .14, .14), new THREE.MeshStandardMaterial({ color: "#2b2e35", roughness: .5 })); beam.position.set(x, py + .1, -(d + hd)); oadd(beam);
         const arm = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, L, 8), new THREE.MeshStandardMaterial({ color: "#d9dde3", metalness: .6, roughness: .3 })); arm.position.y = -L / 2; piv.add(arm);
         const head = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .7, 18), new THREE.MeshStandardMaterial({ color: "#e84a5f", roughness: .35, emissive: "#4a0a14" })); head.rotation.z = Math.PI / 2; head.position.y = -L; piv.add(head);
-        const hm = { x, d: d + hd, py, L, amp: 1.0, per: 2.2 + k * .5, ph: k * 1.7, a: 0, av: 0 }; OB.hammers = OB.hammers || []; OB.hammers.push(hm);
+        const hm = { x, d: d + hd, py, L, amp: .85, per: 3.4 + k * .6, ph: k * 1.7, a: 0, av: 0 }; OB.hammers = OB.hammers || []; OB.hammers.push(hm);
         ANIM.push(t => { if (!OB_G.visible) return; const a = hm.amp * Math.sin(t * Math.PI * 2 / hm.per + hm.ph); hm.av = a - hm.a; hm.a = a; piv.rotation.z = a; }); });
       if (kind === "cp") { pl.cp = ++cpN; const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.6, 8), new THREE.MeshStandardMaterial({ color: "#ffffff" })); pole.position.set(w / 2 - .3, th / 2 + .8, -(dd / 2 - .3)); g.add(pole);
         const fl = new THREE.Mesh(new THREE.PlaneGeometry(.6, .4), new THREE.MeshStandardMaterial({ color: "#c9ccd3", side: THREE.DoubleSide })); fl.position.set(w / 2 - .3 + .3, th / 2 + 1.4, -(dd / 2 - .3)); g.add(fl); pl.flag = fl; }
@@ -2249,14 +2249,14 @@ export async function mountGallery(container, opts) {
   // sapuan palang: kena = mental
   function obSweepHit() { for (const s of OB.sweeps) { const p = s.pl, by = p.top + s.y; if (st.y > by + .05 || st.y + 1.0 < by - .1) continue; const dx = st.x - p.x, dd = st.d - p.d; if (Math.hypot(dx, dd) > s.L + .3) continue;
       for (let k = 0; k < s.n; k++) { const a = s.a + k * Math.PI / s.n; const ux = Math.cos(a), ud = -Math.sin(a); const proj = dx * ux + dd * ud; const px = dx - ux * proj, pd = dd - ud * proj; const dist = Math.hypot(px, pd);
-        if (dist < .38 && Math.abs(proj) < s.L) { const nx = px / (dist || 1), nd = pd / (dist || 1); const side = Math.sign(proj) || 1; const tx = -ud * side, td = ux * side; st.kx = (tx * 6 + nx * 3); st.kd = (td * 6 + nd * 3); st.vy = 4.6; st.grounded = false; st.plat = null; puff(st.x, st.y + .4, st.d, 1); onObby && onObby({ t: "hit" }); return; } } } }
+        if (dist < .38 && Math.abs(proj) < s.L) { const nx = px / (dist || 1), nd = pd / (dist || 1); const side = Math.sign(proj) || 1; const tx = -ud * side, td = ux * side; st.kx = (tx * 3.6 + nx * 2); st.kd = (td * 3.6 + nd * 2); st.vy = 3.6; st.grounded = false; st.plat = null; puff(st.x, st.y + .4, st.d, 1); onObby && onObby({ t: "hit" }); return; } } } }
   function obMech(dt) { const p = st.plat;
     if (p && p.ob && st.grounded !== false) {
       if (p.belt) { st.x += (p.belt.vx || 0) * dt; st.d += (p.belt.vd || 0) * dt; }
       if (p.spin) { const a = p.spin.w * dt, dx = st.x - p.x, dd = st.d - p.d; st.x = p.x + dx * Math.cos(a) - dd * Math.sin(a); st.d = p.d + dx * Math.sin(a) + dd * Math.cos(a); st.wdir = (st.wdir || 0) - a; } }
     (OB.winds || []).forEach(z => { if (z.on && st.x > z.x1 && st.x < z.x2 && st.d > z.d1 && st.d < z.d2 && st.y > z.y1 && st.y < z.y2) st.x += z.fx * dt; });
-    (OB.rollers || []).forEach(R => R.balls.forEach(b => { if (Math.hypot(st.x - b.x, st.d - b.d) < .78 && st.y < b.y + .45 && st.y + 1 > b.y - .5) { st.kd = R.sp * 2.2; st.kx = (st.x >= b.x ? 1 : -1) * 2.5; st.vy = 4.2; st.grounded = false; st.plat = null; puff(st.x, st.y + .4, st.d, 1); onObby && onObby({ t: "hit" }); } }));
-    (OB.hammers || []).forEach(h => { const hx = h.x + Math.sin(h.a) * h.L, hy = h.py - Math.cos(h.a) * h.L; if (Math.abs(st.d - h.d) < .55 && Math.hypot(st.x - hx, st.y + .5 - hy) < .75) { const dir = Math.sign(h.av) || 1; st.kx = dir * 8; st.kd = 0; st.vy = 4.5; st.grounded = false; st.plat = null; puff(st.x, st.y + .5, st.d, 1.1); onObby && onObby({ t: "hit" }); } });
+    (OB.rollers || []).forEach(R => R.balls.forEach(b => { if (Math.hypot(st.x - b.x, st.d - b.d) < .66 && st.y < b.y + .35 && st.y + 1 > b.y - .4) { st.kd = R.sp * 1.3; st.kx = (st.x >= b.x ? 1 : -1) * 1.2; st.vy = 3; st.grounded = false; st.plat = null; puff(st.x, st.y + .4, st.d, 1); onObby && onObby({ t: "hit" }); } }));
+    (OB.hammers || []).forEach(h => { const hx = h.x + Math.sin(h.a) * h.L, hy = h.py - Math.cos(h.a) * h.L; if (Math.abs(st.d - h.d) < .55 && Math.hypot(st.x - hx, st.y + .5 - hy) < .75) { const dir = Math.sign(h.av) || 1; st.kx = dir * 4.5; st.kd = 0; st.vy = 3.6; st.grounded = false; st.plat = null; puff(st.x, st.y + .5, st.d, 1.1); onObby && onObby({ t: "hit" }); } });
     if (OB.run) OB.stars.forEach(s2 => { if (!s2.got && Math.hypot(st.x - s2.x, st.d - s2.d) < .7 && Math.abs(st.y + .5 - s2.y) < 1.0) { s2.got = true; confetti(s2.x, s2.y, s2.d, 25); onObby && onObby({ t: "ob-star", n: OB.stars.filter(q => q.got).length, of: OB.stars.length }); } }); }
   function obReset() { OB.run = false; OB.cp = null; OB.falls = 0; OB.backT = 0; OB.plats.forEach(p => { if (p.flag) p.flag.material.color.set("#c9ccd3"); if (p.van) { p.solid = true; p.stand = 0; p.g.visible = true; } }); OB.stars.forEach(q => { q.got = false; }); obRespawn(true); onObby && onObby({ t: "ob-reset" }); }
   function obExit() { OB.run = false; OB.cp = null; OB.backT = 0; const p = OB.portal; st.x = p.x + 1.9; st.d = p.d - .6; st.y = 0; st.vy = 0; st.kx = st.kd = 0; st.grounded = true; st.plat = null; st.wdir = -Math.PI / 2; st.yaw = -Math.PI / 2; onObby && onObby({ t: "ob-exit" }); }
@@ -2314,7 +2314,7 @@ export async function mountGallery(container, opts) {
     if (OBBY.trophy) { const tr = OBBY.trophy; tr.stG.rotation.y = tt * 1.6; tr.stG.position.y = .85 + Math.sin(tt * 2) * .08; tr.ring.rotation.z = tt * .6; tr.glo.material.opacity = .4 + Math.sin(tt * 2.4) * .12; } }
   // cari tempat kosong terdekat terus pindah ke situ
   function unstick() { st.stuckT = 0; const y0 = st.y; for (let k = 1; k < 60; k++) { const a = k * 2.4, r = .25 + k * .09; const x = st.x + Math.cos(a) * r, d = st.d + Math.sin(a) * r; st.y = groundAt(x, d); if (!blocked(x, d) && !platHit(x, d)) { st.x = x; st.d = d; st.vy = 0; st.grounded = true; st.plat = null; puff(x, st.y, d, .6); return true; } } st.y = y0; return false; }
-  function api_jump() { if (st.sitting) standUp(); if (st.slide) return; if ((st.grounded !== false || (st.coyote || 0) > 0) && !(st.vy > 0)) { st.coyote = 0; st.vy = inOB() ? 6.9 : 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } else st.jbuf = .14; }
+  function api_jump() { if (st.sitting) standUp(); if (st.slide) return; if ((st.grounded !== false || (st.coyote || 0) > 0) && !(st.vy > 0)) { st.coyote = 0; st.vy = inOB() ? 7.3 : 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } else st.jbuf = .14; }
   function stepPhys(dt) {
     let py = st.y; let [g, gp] = platUnder(st.x, st.d, py); const gb = inSR() ? 0 : groundAt(st.x, st.d); if (gb >= g) { g = gb; gp = null; }
     if (st.vy <= 0 && st.grounded !== false && py > g && py - g < .4) { st.y = py = g; }
@@ -2327,7 +2327,7 @@ export async function mountGallery(container, opts) {
     if (st.grounded && gp && (gp.vx || gp.vd)) { const nx = st.x + gp.vx, nd = st.d + gp.vd; if (!blocked(nx, nd)) { st.x = nx; st.d = nd; } }
     if (st.grounded && gp && gp.van && !gp.stand) gp.stand = .001;
     if (st.grounded && gp && gp.last && OBBY.slide && Math.hypot(st.x - OBBY.slide.x0, st.d - OBBY.slide.d0) < .75) { st.slide = { t: 0 }; onObby && onObby({ t: "slide" }); }
-    if (st.rejump) { st.rejump = false; if (st.grounded && !st.slide) { st.vy = inOB() ? 6.9 : 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } } }
+    if (st.rejump) { st.rejump = false; if (st.grounded && !st.slide) { st.vy = inOB() ? 7.3 : 6.3; st.grounded = false; puff(st.x, st.y, st.d, .7); onObby && onObby({ t: "jump" }); } } }
   function stopSwing() { if (!st.swing) return; st.swing = null; st.x = SWING.x - .9; st.d = SWING.d; st.y = 0; st.vy = 0; st.grounded = true; }
   function swingStep(dt) { st.swing.t += dt; const amp = Math.min(.75, .15 + st.swing.t * .1); SWING.th = Math.sin(st.swing.t * 2.1) * amp;
     const Ls = 2.17; st.x = SWING.x - Math.sin(SWING.th) * Ls; st.d = SWING.d; st.y = 2.82 - Math.cos(SWING.th) * Ls; st.wdir = Math.PI / 2; st.vx = st.vd = 0; st.gy = 0; st.grounded = true; }
