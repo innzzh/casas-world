@@ -3121,3 +3121,6 @@ body.g3-cining :is(.g3-map,.mus-joy,.g3-hud,.g3-pad,.g3-acts,.mus-look,.g3-chips
 .tamu-nav button{min-width:40px}
 .tamu-sum{margin:2px 0 10px;font-size:13px;opacity:.75}
 .tamu-list li em{display:block;font-style:normal;font-size:11px;opacity:.65;margin-top:2px}
+.g3-aura{flex-wrap:wrap}
+.g3-aura button{flex:1 1 30%}
+.g3-aura button:disabled{opacity:.45}

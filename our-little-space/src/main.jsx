@@ -999,6 +999,7 @@ function Gallery3D({photos,onOpen,onClose}){
   useEffect(()=>{ if(!ready||DEMO||!supabase) return; const catat=z=>supabase.rpc("galeri_tamu_catat",{p_dev:casaDev(),p_nama:(nameRef.current||galleryName()||"Tamu").slice(0,24),p_zona:z||null}).then(()=>{},()=>{});
     catat(zoneRef.current||null); const iv=setInterval(()=>catat(null),120e3); return ()=>clearInterval(iv); },[ready]);
   useEffect(()=>{ if(!ready||DEMO||!supabase||!zone||tamuZona.current.has(zone)) return; tamuZona.current.add(zone); supabase.rpc("galeri_tamu_catat",{p_dev:casaDev(),p_nama:(nameRef.current||galleryName()||"Tamu").slice(0,24),p_zona:zone}).then(()=>{},()=>{}); },[zone,ready]);
+  const [auraSt,setAuraSt]=useState(null); useEffect(()=>{ if(ready) setAuraSt(api.current?.auraState?.()); },[ready]);
   const [cine,setCine]=useState(false);
   // intro sinematik: kamera terbang nyusurin aula dulu sebelum mulai (sekali tiap buka situs)
   useEffect(()=>{ if(!ready) return; let ok=true; try{ ok=!sessionStorage.getItem("casa-galeri-intro"); sessionStorage.setItem("casa-galeri-intro","1"); }catch{} if(!ok) return; const iv=setInterval(()=>{ if(document.querySelector(".g3-name")) return; clearInterval(iv); api.current?.cinematic?.(9); },500); return ()=>clearInterval(iv); },[ready]);
@@ -1063,11 +1064,12 @@ function Gallery3D({photos,onOpen,onClose}){
   // papan juara Menara Obby (disimpan di Supabase, rekor terbaik per perangkat)
   const [obBoard,setObBoard]=useState(null); const [obBoardOpen,setObBoardOpen]=useState(false);
   const obDev=()=>{ try{ let d=localStorage.getItem("casa-obby-dev"); if(!d){ d="d"+Math.random().toString(36).slice(2,12); localStorage.setItem("casa-obby-dev",d); } return d; }catch{ return "anon"; } };
-  const loadObBoard=async()=>{ let rows=[]; try{ if(supabase&&!DEMO){ const {data}=await supabase.from("obby_rekor").select("nama,ms,dev").order("ms",{ascending:true}).limit(20); rows=data||[]; } else rows=JSON.parse(localStorage.getItem("casa-obby-demo")||"[]"); }catch{} setObBoard(rows); api.current?.obbyBoard?.(rows); return rows; };
-  const kirimObby=async ms=>{ const nama=galleryName(), dev=obDev(); try{ if(supabase&&!DEMO){ const {error}=await supabase.rpc("obby_kirim",{p_dev:dev,p_nama:nama,p_ms:ms}); if(error) throw error; }
-      else { const L=JSON.parse(localStorage.getItem("casa-obby-demo")||"[]"); const i=L.findIndex(r=>r.dev===dev); if(i<0) L.push({dev,nama,ms}); else if(ms<L[i].ms) L[i]={dev,nama,ms}; L.sort((a,b)=>a.ms-b.ms); localStorage.setItem("casa-obby-demo",JSON.stringify(L.slice(0,50))); } }
+  const loadObBoard=async()=>{ let rows=[]; try{ if(supabase&&!DEMO){ const {data,error}=await supabase.from("obby_rekor").select("nama,ms,dev,tahap").order("ms",{ascending:true}).limit(300); if(error){ const r2=await supabase.from("obby_rekor").select("nama,ms,dev").order("ms",{ascending:true}).limit(50); rows=(r2.data||[]).map(r=>({...r,tahap:1})); } else rows=data||[]; } else rows=JSON.parse(localStorage.getItem("casa-obby-demo")||"[]"); }catch{}
+    const by=[1,2,3,4,5].map(t=>rows.filter(r=>(r.tahap||1)===t)); by.forEach((L,i)=>api.current?.obbyBoard?.(L,i)); setObBoard(by[0]); return by; };
+  const kirimObby=async(ms,tahap=1)=>{ const nama=galleryName(), dev=obDev(); try{ if(supabase&&!DEMO){ const {error}=await supabase.rpc("obby_kirim",{p_dev:dev,p_nama:nama,p_ms:ms,p_tahap:tahap}); if(error) throw error; }
+      else { const L=JSON.parse(localStorage.getItem("casa-obby-demo")||"[]"); const i=L.findIndex(r=>r.dev===dev&&(r.tahap||1)===tahap); if(i<0) L.push({dev,nama,ms,tahap}); else if(ms<L[i].ms) L[i]={dev,nama,ms,tahap}; L.sort((a,b)=>a.ms-b.ms); localStorage.setItem("casa-obby-demo",JSON.stringify(L.slice(0,200))); } }
     catch(err){ say("Rekor belum kesimpen: "+(err?.message||"coba lagi"),4000); }
-    const rows=await loadObBoard(); const k=rows.findIndex(r=>r.dev===dev); return {rank:k>=0?k+1:null,best:k>=0?rows[k].ms:null}; };
+    const by=await loadObBoard(); const rows=by[tahap-1]||[]; const k=rows.findIndex(r=>r.dev===dev); return {rank:k>=0?k+1:null,best:k>=0?rows[k].ms:null}; };
   const openPhotoRef=useRef(()=>{});
   const [daily,setDaily]=useState(loadDaily); const [dailyOpen,setDailyOpen]=useState(false); const [dailyRoom,setDailyRoom]=useState(null);
   const dailyList=dailyMissions(daily.day); const dailyIdx=dayHash(daily.day+"foto")%Math.max(1,Math.min(n,cap));
@@ -1140,12 +1142,15 @@ function Gallery3D({photos,onOpen,onClose}){
   const onObby=e=>{ const fmt=s=>s.toFixed(1)+" dtk"; g3Audio.sfx(e.t,e.n||e.v||0); if(e.t==="jump"||e.t==="land"||e.t==="boing"||e.t==="slide") return;
     if(e.t==="ob-enter"){ setObby(null); say("Lompat ke balok pertama buat mulai. Mau keluar? Masuk ke portal di pojok start",4200); loadObBoard(); return; }
     if(e.t==="ob-exit"||e.t==="ob-reset"){ setObby(null); return; }
-    if(e.t==="ob-start"){ setObby({t0:Date.now(),n:0,of:e.of||15,ob:true,falls:0}); g3Audio.sfx("start"); return; }
+    if(e.t==="ob-stage"){ setObby(null); say(e.n===1?"Balik ke awal Menara Obby":`Tahap ${e.n} · lompat ke balok pertama buat mulai`,2600); return; }
+    if(e.t==="ob-locked"){ say(`🔒 Tahap ${e.n} kebuka setelah kamu nyelesaiin tahap ${e.need}`,2600); return; }
+    if(e.t==="ob-start"){ setObby({t0:Date.now(),n:0,of:e.of||15,ob:true,falls:0,stage:e.stage||1}); g3Audio.sfx("start"); return; }
     if(e.t==="ob-cp"){ setObby(o=>o&&{...o,n:e.n,of:e.of}); say(`🚩 Checkpoint ${e.n}/${e.of}`,1200); g3Audio.sfx("step",e.n*3); return; }
     if(e.t==="ob-fall"){ g3Audio.sfx("fall"); return; }
     if(e.t==="hit"){ g3Audio.sfx("land",8); return; }
     if(e.t==="ob-star"){ setObby(o=>o&&{...o,stars:e.n}); g3Audio.sfx("step",10+e.n); say(`⭐ ${e.n}/${e.of}`,1000); return; }
-    if(e.t==="ob-win"){ setObby(null); const sec=(e.ms/1000).toFixed(2); g3Audio.sfx("win"); kirimObby(e.ms).then(r=>{ say(`🏆 Finish ${sec} detik · ⭐ ${e.stars||0}/${e.of||6}${r?.rank?` · peringkat ${r.rank}`:""}${r?.best&&r.best<e.ms?` · rekormu ${(r.best/1000).toFixed(2)}s`:""}`,6000); }); api.current?.emote("🎉"); outbox.current.push({em:"🎉",emT:Date.now()}); return; }
+    if(e.t==="ob-win"&&e.stage>1){ setObby(null); const sec=(e.ms/1000).toFixed(2); g3Audio.sfx("win"); kirimObby(e.ms,e.stage).then(r=>say(e.last?`🌌 Semua tahap selesai! ${sec} detik${r?.rank?` · peringkat ${r.rank}`:""}${e.baru?" · aura Aurora punyamu":""}`:`🏆 Tahap ${e.stage} selesai ${sec} detik${r?.rank?` · peringkat ${r.rank}`:""}${e.baru?` · aura ${e.aura} kebuka! Tahap ${e.stage+1} juga kebuka`:""}`,6500)); api.current?.emote("🎉"); outbox.current.push({em:"🎉",emT:Date.now()}); setAuraSt(api.current?.auraState?.()); return; }
+    if(e.t==="ob-win"){ setObby(null); const sec=(e.ms/1000).toFixed(2); g3Audio.sfx("win"); setAuraSt(api.current?.auraState?.()); if(e.baru) setTimeout(()=>say("✨ Aura Emas kebuka! Tahap 2 juga kebuka, portalnya ada di belakang start",5000),6200); kirimObby(e.ms).then(r=>{ say(`🏆 Finish ${sec} detik · ⭐ ${e.stars||0}/${e.of||6}${r?.rank?` · peringkat ${r.rank}`:""}${r?.best&&r.best<e.ms?` · rekormu ${(r.best/1000).toFixed(2)}s`:""}`,6000); }); api.current?.emote("🎉"); outbox.current.push({em:"🎉",emT:Date.now()}); return; }
     if(e.t==="start") setObby({t0:Date.now(),n:0,of:9});
     else if(e.t==="step") setObby(o=>o&&{...o,n:e.n,of:e.of});
     else if(e.t==="fall"){ setObby(null); say(`Jatuh di balok ${e.n}/${e.of}. Ulang dari MULAI ya`); }
@@ -1218,6 +1223,7 @@ function Gallery3D({photos,onOpen,onClose}){
       <button type="button" onClick={()=>setEmoOpen(o=>!o)} aria-label="Emote"><span>😊</span><small>Emote</small></button>
       <button type="button" onClick={snap} aria-label="Foto layar"><span>📸</span><small>Foto</small></button>
       <button type="button" onClick={()=>setJump(j=>!j)} aria-label="Cari foto"><span>🔍</span><small>Cari</small></button>
+      {(auraSt?.max||0)>0&&<button type="button" className={(auraSt?.pakai||0)>0?"on":""} onPointerDown={e=>{ e.preventDefault(); const a=api.current; const s2=a?.auraState?.(); if(!s2) return; const nx=(s2.pakai+1)%(s2.max+1); a.setAuraLv(nx); const s3=a.auraState(); setAuraSt(s3); say(nx?`✨ Aura ${s3.names[nx]}`:"Aura dilepas",1400); }} aria-label="Ganti aura"><span>✨</span><small>{(auraSt?.pakai||0)?auraSt.names[auraSt.pakai]:"Aura"}</small></button>}
       <button type="button" className={tour?"on":""} onClick={startTour} aria-label="Tur otomatis"><span>🚶</span><small>{tour?"Stop":"Tur"}</small></button>
       <button type="button" className={pov?"on":""} onClick={()=>{ const v=!pov; setPov(v); api.current?.setPov?.(v); try{ localStorage.setItem("casa-galeri-pov",v?"1":""); }catch{} say(v?"👁️ Sudut pandang orang pertama":"🎥 Sudut pandang orang ketiga",1600); }} aria-label="Ganti sudut pandang"><span>{pov?"👁️":"🎥"}</span><small>{pov?"POV 1":"POV 3"}</small></button>
     </div>
@@ -1298,10 +1304,12 @@ function Gallery3D({photos,onOpen,onClose}){
       <div className="gp-cols">{PESAN_COL.map(([k,c])=><button type="button" key={k} className={pCol===k?"on":""} style={{background:c}} onClick={()=>setPCol(k)} aria-label={"kertas "+k}/>)}<em>{pText.length}/120</em></div>
       <label className="gp-anon"><input type="checkbox" checked={pAnon} onChange={e=>setPAnon(e.target.checked)}/> Kirim sebagai anonim (nama nggak ditampilin)</label>
       <div><button type="submit" disabled={!pText.trim()||pBusy}>{pBusy?"Nempel…":"Tempel"}</button><button type="button" className="ghost" onClick={()=>setTulis(false)}>Batal</button></div></form>}
-    {obby&&!obby.done&&<div className="g3-obby"><span>{obby.ob?`🚩 ${obby.n}/${obby.of} · ⭐ ${obby.stars||0}`:`🧗 ${obby.n}/${obby.of}`}</span><b>{(((obbyNow||Date.now())-obby.t0)/1000).toFixed(1)}s</b></div>}
+    {obby&&!obby.done&&<div className="g3-obby"><span>{obby.ob?`${obby.stage>1?`Tahap ${obby.stage} · `:""}🚩 ${obby.n}/${obby.of}${obby.stage>1?"":` · ⭐ ${obby.stars||0}`}`:`🧗 ${obby.n}/${obby.of}`}</span><b>{(((obbyNow||Date.now())-obby.t0)/1000).toFixed(1)}s</b></div>}
     {wishOpen&&<form className="g3-wish" onSubmit={throwCoin}><b>🪙 Lempar koin ke air mancur</b><small>Tulis harapanmu (opsional, nggak disimpan)</small><input value={wish} onChange={e=>setWish(e.target.value)} maxLength={80} placeholder="semoga…" autoFocus/><div><button type="submit">Lempar</button><button type="button" className="ghost" onClick={()=>setWishOpen(false)}>Batal</button></div></form>}
     {setOpen&&<div className="g3-set"><div className="g3-set-head"><b>Pengaturan</b><button type="button" onClick={()=>setSetOpen(false)}>✕</button></div>
       <label>Grafik</label><div className="g3-seg">{[["rendah","Rendah","HP lama / biar adem"],["sedang","Sedang","seimbang"],["tinggi","Tinggi","paling bagus, ada bayangan"]].map(([k,l,d])=><button key={k} type="button" className={(quality||(window.innerWidth<700?"sedang":"tinggi"))===k?"on":""} onClick={()=>pickQuality(k)}><b>{l}</b><small>{d}</small></button>)}</div>
+      <label>Aura</label><div className="g3-seg g3-aura">{["Tanpa","Emas","Sakura","Es","Galaksi","Aurora"].map((n,i)=>{ const st2=api.current?.auraState?.()||auraSt; const ok=i<=(st2?.max||0); return <button key={n} type="button" className={(st2?.pakai||0)===i?"on":""} disabled={!ok} onClick={()=>{ api.current?.setAuraLv?.(i); setAuraSt(api.current?.auraState?.()); }}><b>{ok?n:"🔒"}</b></button>; })}</div>
+      {(auraSt?.max||0)<5&&<p className="g3-set-note">Aura baru kebuka tiap selesai satu tahap di Menara Obby (portal di ruang rahasia).</p>}
       <label>Intro</label><div className="g3-seg"><button type="button" onClick={()=>api.current?.cinematic?.(9)}><b>🎬 Putar intro sinematik</b></button></div>
       <label>Musik latar</label><div className="g3-seg"><button type="button" className={music?"on":""} onClick={()=>{ g3Audio.get(); setMusic(true); }}><b>🎶 Nyala</b></button><button type="button" className={!music?"on":""} onClick={()=>setMusic(false)}><b>🔇 Mati</b></button></div>
       <small className="g3-set-note">Musik latar & musik pesta otomatis mengecil waktu ada yang main piano.</small>
