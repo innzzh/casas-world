@@ -133,7 +133,7 @@ const seedMemories = [
 const TOP_NAV=["home","wishes","memories","videos","journey","hangout"];
 const navItems = [
   ["home","Home",Home], ["wishes","Wish Wall",Heart], ["memories","Memory Lane",Images],
-  ["videos","Video Archive",Video], ["journey","Our Journey",CalendarDays], ["awards","Awards",Trophy], ["hangout","Hangout",Gamepad2], ["birthdays","Birthdays",Cake], ["stickers","Stickers",Sticker], ["sky","Night Sky",Star], ["capsule","Future Letters",Mail], ["saran","Suggestions",Lightbulb]
+  ["videos","Video Archive",Video], ["journey","Our Journey",CalendarDays], ["awards","Awards",Trophy], ["hangout","Hangout",Gamepad2], ["birthdays","Birthdays",Cake], ["stickers","Stickers",Sticker], ["sky","Night Sky",Star], ["saran","Suggestions",Lightbulb]
 ];
 
 // ===== Statistik pengunjung (khusus admin) =====
@@ -323,7 +323,7 @@ function PenguinOrb({night,bday=[]}){
   };
   return <>
     {shake>0&&<span className="flurry" key={shake} aria-hidden="true">{Array.from({length:22},(_,k)=><i key={k} style={{left:`${8+(k*41)%84}%`,"--dx":`${((k*53)%60)-30}px`,animationDelay:`${(k%7)*0.05}s`,width:4+(k%3)*2,height:4+(k%3)*2}}/>)}</span>}
-    <button type="button" className={`orb${shake?" poked":""}`} key={`o${shake}`} onClick={poke} aria-label="Sapa Casa"><span className="orb-ring"/><span className="orb-mono" aria-hidden="true"><b>C</b><i>♡</i><small>since 2026</small></span>{bday.length>0&&<span className="party-hat" aria-hidden="true"><i/></span>}</button>
+    <button type="button" className={`orb${shake?" poked":""}`} key={`o${shake}`} onClick={poke} aria-label="Sapa kami"><span className="orb-ring"/><span className="orb-mono" aria-hidden="true"><b>C</b><i>♡</i><small>since 2026</small></span>{bday.length>0&&<span className="party-hat" aria-hidden="true"><i/></span>}</button>
     {line&&<span className="penguin-bubble" key={`b${shake}`} role="status">{line}</span>}
   </>;
 }
@@ -332,7 +332,7 @@ function penguinParade(){
   const wrap=document.createElement("div"); wrap.className="parade"; wrap.setAttribute("aria-hidden","true");
   let html=""; for(let k=0;k<5;k++) html+=`<img src="${LOGO}" style="animation-delay:${k*0.35}s;bottom:${12+(k%2)*10}px"/>`;
   for(let k=0;k<40;k++) html+=`<i style="left:${(k*29)%100}%;animation-delay:${-(k%10)*0.4}s;animation-duration:${3+(k%4)}s"></i>`;
-  wrap.innerHTML=html+`<b>kamu nemu rahasia Casa 🐧</b>`; document.body.appendChild(wrap);
+  wrap.innerHTML=html+`<b>kamu nemu rahasia kecil 🐧</b>`; document.body.appendChild(wrap);
   setTimeout(()=>wrap.classList.add("out"),6200); setTimeout(()=>wrap.remove(),7000);
 }
 function useEasterEgg(){
@@ -385,8 +385,8 @@ function HugButton(){
   };
   return <motion.div {...cardIn(1,false)} className="fun-card glass hug-card">
     <span className="eyebrow">Peluk bareng</span>
-    <button type="button" className="hug-btn" onClick={hug} aria-label="Kirim pelukan untuk Casa"><span className="hug-ring" key={pop}/><Heart size={30} fill="currentColor"/></button>
-    <h3><b>{total==null?"—":Number(total).toLocaleString("id-ID")}</b> pelukan untuk Casa ♡</h3>
+    <button type="button" className="hug-btn" onClick={hug} aria-label="Kirim pelukan untuk semuanya"><span className="hug-ring" key={pop}/><Heart size={30} fill="currentColor"/></button>
+    <h3><b>{total==null?"—":Number(total).toLocaleString("id-ID")}</b> pelukan untuk semuanya ♡</h3>
     <p className="fun-note">Pencet sebanyak yang kamu mau. Angkanya naik bareng semua orang.</p>
   </motion.div>;
 }
@@ -532,7 +532,7 @@ function HeroArt({games=[],onGo,start,bday=[],night}){
   return <section className="hv1">
     <span className="hv1-ring" aria-hidden="true"/><span className="hv1-ring r2" aria-hidden="true"/>
     {["s1","s2","s3","s4","s5","s6"].map(k=><span key={k} className={`hv1-spark ${k}`} aria-hidden="true">✦</span>)}
-    <div className="hv1-kicker">{bday.length?<button type="button" className="hero2-kicker bday-kicker" onClick={()=>onGo("birthdays")}>🎂 Happy birthday, {bday.join(" & ")}!</button>:night?<span className="hero2-kicker night-kicker">Good night, Casa 🌙</span>:<span className="hero2-kicker">Wishes <i/> Memories <i/> Journey</span>}</div>
+    <div className="hv1-kicker">{bday.length?<button type="button" className="hero2-kicker bday-kicker" onClick={()=>onGo("birthdays")}>🎂 Happy birthday, {bday.join(" & ")}!</button>:night?<span className="hero2-kicker night-kicker">Good night 🌙</span>:<span className="hero2-kicker">Wishes <i/> Memories <i/> Journey</span>}</div>
     <button type="button" className="hv1-live" onClick={()=>onGo("journey")} aria-label={`Sudah bersama ${d} hari ${h} jam ${m} menit`}><span className="live-dot"/><b>{d}</b><i>d</i> <b>{pad(h)}</b><i>h</i> <b>{pad(m)}</b><i>m</i> <b>{pad(sec)}</b><i>s</i><small>together</small></button>
     <ul className="hv1-games" ref={ulRef} onMouseOver={()=>{hov.current=true;}} onMouseOut={()=>{hov.current=false;}} aria-label="Games we play together">{list.map((g,i)=>{const t=Math.abs(tilt(g)); const img=gameImg(g);
       return <li key={g} ref={el=>liRefs.current[i]=el} style={{"--rot":`${((t%9)-4)*2.2}deg`,"--fl":`${(3.6+(t%5)*.5).toFixed(1)}s`,"--dl":`${-(i*.6)}s`}}>
@@ -851,7 +851,7 @@ function StarScope({onClose}){
     raf=requestAnimationFrame(draw); return ()=>{ cancelAnimationFrame(raf); window.removeEventListener("resize",resize); }; },[stars]);
   const tap=e=>{ const c=cv.current; const r=c.getBoundingClientRect(); const dpr=c.width/r.width; const x=(e.clientX-r.left)*dpr, y=(e.clientY-r.top)*dpr; let best=null, bd=28*dpr; pts.current.forEach(p=>{ const d=Math.hypot(p.x-x,p.y-y); if(d<bd){ bd=d; best=p.s; } }); setPick(best); };
   return createPortal(<div className="g3-scope" onClick={tap}><canvas ref={cv}/><div className="scope-ring"/>
-    <div className="scope-top"><b>🔭 Rasi Bintang Casa</b><small>{stars.length} bintang dari Night Sky · ketuk bintang buat baca pesannya</small></div>
+    <div className="scope-top"><b>🔭 Rasi Bintang</b><small>{stars.length} bintang dari Night Sky · ketuk bintang buat baca pesannya</small></div>
     <button type="button" className="scope-x" onClick={e=>{ e.stopPropagation(); onClose(); }}>✕</button>
     {pick&&<div className="scope-card" onClick={e=>e.stopPropagation()}><p>“{pick.body}”</p><small>{pick.author?`— ${pick.author}`:"— anonim"}</small></div>}
   </div>,document.body); }
@@ -860,7 +860,7 @@ const PESAN_COL=[["kuning","#fff3a6"],["pink","#ffd0e0"],["biru","#cde9ff"],["hi
 const DEMO_PESAN=[["makasih udah jadi rumah kedua aku 🐧","Bebek","kuning"],["semoga tahun depan bisa meetup bareng!!","Keju","pink"],["voice malem-malem sama kalian tuh obat","Mima","biru"],["jangan lupa minum air putih ya semua","Siena","hijau"],["kalian lucu banget, sayang Casa","","ungu"]].map(([body,author,color],i)=>({id:"dp"+i,body,author:author||null,color,created_at:new Date(Date.now()-i*36e5).toISOString()}));
 function PesanAll({list,onClose,canDel,onDel}){
   return createPortal(<div className="g3-pesan-all" onClick={onClose}><div className="gpa-box" onClick={e=>e.stopPropagation()}>
-    <div className="gpa-head"><b>📌 Papan Pesan Casa</b><small>{list.length} pesan</small><button type="button" onClick={onClose}>✕</button></div>
+    <div className="gpa-head"><b>📌 Papan Pesan</b><small>{list.length} pesan</small><button type="button" onClick={onClose}>✕</button></div>
     <div className="gpa-grid">{list.length?list.map((m,i)=><div key={m.id} className="gpa-note" style={{background:(PESAN_COL.find(c=>c[0]===m.color)||PESAN_COL[0])[1],transform:`rotate(${((i*37)%7-3)*.6}deg)`}}>
       <p>{m.body}</p><small>— {m.author||"anonim"} · {new Date(m.created_at).toLocaleDateString("id-ID",{day:"numeric",month:"short"})}</small>
       {canDel&&<button type="button" className="gpa-del" onClick={()=>onDel(m.id)} aria-label="Hapus pesan">🗑</button>}</div>):<p className="gpa-empty">Belum ada pesan. Jadi yang pertama ✎</p>}</div>
@@ -1211,7 +1211,7 @@ function Gallery3D({photos,onOpen,onClose}){
     </div>}
     {askName&&<form className="g3-name" onSubmit={saveName}><b>Nama kamu siapa?</b><small>Biar yang lain tahu pinguin ini kamu</small><input value={nameDraft} onChange={e=>setNameDraft(e.target.value)} maxLength={16} placeholder="nama panggilan" autoFocus/><div><button type="submit" disabled={!nameDraft.trim()}>Masuk</button>{myName&&<button type="button" className="ghost" onClick={()=>setAskName(false)}>Batal</button>}</div></form>}
     {jump&&<form className="g3-jump" onSubmit={doJump}><label>Lompat ke foto nomor</label><div><input type="number" inputMode="numeric" min="1" max={Math.min(n,cap)} value={jv} onChange={e=>setJv(e.target.value)} placeholder={`1–${Math.min(n,cap)}`} autoFocus/><button type="submit">Pergi</button></div></form>}
-    {ready&&zone&&<div className="mus-toast" key={"z"+zone}><small>Galeri Kenangan</small><b>{zone}</b><i>{inAwards?"Hall of Fame Casa":`${Math.min(n,cap)} dari ${cap} bingkai udah keisi`}</i></div>}
+    {ready&&zone&&<div className="mus-toast" key={"z"+zone}><small>Galeri Kenangan</small><b>{zone}</b><i>{inAwards?"Hall of Fame":`${Math.min(n,cap)} dari ${cap} bingkai udah keisi`}</i></div>}
     {toast&&<div className="g3-toast">{toast}</div>}
     <div className="mus-joy" ref={joyRef} onPointerDown={jDown} onPointerMove={e=>{ if(e.buttons||e.pointerType!=="mouse") jMove(e); }} onPointerUp={jUp} onPointerCancel={jUp} aria-label="Analog buat jalan"><span ref={knob}/></div>
     {/* tombol aksi ala game */}
@@ -1300,7 +1300,7 @@ function Gallery3D({photos,onOpen,onClose}){
     {admPanel==="rekaman"&&(meAdm||DEMO)&&<RekamanPanel onClose={()=>setAdmPanel(null)} say={say} me={myName||nameRef.current} onAmbientChange={()=>{ stopAmbient(300); setAmbKey(k=>k+1); }} stopAmbient={stopAmbient} nowId={nowId} onPlay={row=>{ stopAmbient(250); setTimeout(()=>playAmbient(row,1.2),280); }}/>}
     {baca&&<PesanAll list={pesan} onClose={()=>setBaca(false)} canDel={meAdm} onDel={hapusPesan}/>}
     {tulis&&<form className="g3-wish g3-pesan" onSubmit={kirimPesan}><b>📌 Tulis di Papan Pesan</b><small>Ditulis sebagai {pAnon?"anonim":(myName||nameRef.current||"anonim")} · semua pengunjung bisa baca</small>
-      <textarea value={pText} onChange={e=>setPText(e.target.value)} maxLength={120} rows={3} placeholder="tulis sesuatu buat anak Casa…" autoFocus/>
+      <textarea value={pText} onChange={e=>setPText(e.target.value)} maxLength={120} rows={3} placeholder="tulis sesuatu buat kami…" autoFocus/>
       <div className="gp-cols">{PESAN_COL.map(([k,c])=><button type="button" key={k} className={pCol===k?"on":""} style={{background:c}} onClick={()=>setPCol(k)} aria-label={"kertas "+k}/>)}<em>{pText.length}/120</em></div>
       <label className="gp-anon"><input type="checkbox" checked={pAnon} onChange={e=>setPAnon(e.target.checked)}/> Kirim sebagai anonim (nama nggak ditampilin)</label>
       <div><button type="submit" disabled={!pText.trim()||pBusy}>{pBusy?"Nempel…":"Tempel"}</button><button type="button" className="ghost" onClick={()=>setTulis(false)}>Batal</button></div></form>}
@@ -1325,7 +1325,7 @@ function Gallery3D({photos,onOpen,onClose}){
     {obBoardOpen&&<div className="ob-board" onClick={()=>setObBoardOpen(false)}><div onClick={e=>e.stopPropagation()}><h3>🏆 Papan Juara Menara Obby</h3><p>Rekor tercepat tiap pemain</p>
       <ol>{(obBoard||[]).slice(0,20).map((r,i)=><li key={r.dev||i} className={r.dev===obDev()?"me":""}><span>{i+1}</span><b>{r.nama}</b><em>{(r.ms/1000).toFixed(2)}s</em></li>)}</ol>
       {!(obBoard||[]).length&&<p className="ob-empty">Belum ada yang sampai puncak. Jadi yang pertama?</p>}<button type="button" onClick={()=>setObBoardOpen(false)}>Tutup</button></div></div>}
-      {cine&&<div className="g3-cine" onClick={()=>api.current?.skipCine?.()} role="button" aria-label="Lewati intro"><i/><i/><div className="g3-cine-t"><small>OUR LITTLE SPACE</small><b>Galeri Kenangan</b><em>Casa · sejak 14.02.2026</em></div><span>ketuk buat lewati</span></div>}
+      {cine&&<div className="g3-cine" onClick={()=>api.current?.skipCine?.()} role="button" aria-label="Lewati intro"><i/><i/><div className="g3-cine-t"><small>OUR LITTLE SPACE</small><b>Galeri Kenangan</b><em>sejak 14.02.2026</em></div><span>ketuk buat lewati</span></div>}
     {piano&&<div className="g3-piano pv2" style={{"--lit":PIANO_LIT[pLit]}}>
       {sheet>=0&&<div className="pv-sheet"><b>{PIANO_SHEETS[sheet][0]}</b><p>{PIANO_SHEETS[sheet][1]}</p><button type="button" onClick={()=>setSheet(-1)}>✕</button></div>}
       {autoOpen&&<div className="pv-autop"><div className="pa-h"><b>▶ Putar otomatis <small>khusus admin</small></b><button type="button" onClick={()=>setAutoOpen(false)}>✕</button></div>
@@ -1403,7 +1403,7 @@ const STICKERS=[
   {id:"ultah",name:"Pinguin Ultah",acc:"🎂",bg:"#fff4dc",r:"r",pg:2},
   {id:"bintang",name:"Pinguin Bintang",acc:"⭐",bg:"#fff4dc",r:"e",pg:2},
   {id:"raja",name:"Raja Pinguin",acc:"👑",bg:"#ffe9b8",r:"e",pg:2},
-  {id:"casa",name:"Pinguin Casa Asli",acc:"",bg:"#ffe9b8",r:"l",pg:2}
+  {id:"casa",name:"Pinguin Asli",acc:"",bg:"#ffe9b8",r:"l",pg:2}
 ];
 const BOOK_PAGES=[["Pinguin Santai","☁️"],["Pinguin Main","🎮"],["Pinguin Bintang","⭐"],["Edisi Spesial","🎁"]];
 const RARITY={c:["Biasa",62],r:["Langka",28],e:["Epik",8],l:["Legendaris",2],s:["Edisi Spesial",0]};
@@ -1423,7 +1423,7 @@ const saveJSON=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
 const loadAlbum=()=>loadJSON(STK_KEY,{});
 const stickerDef=id=>{ const base=STICKERS.find(x=>x.id===id); if(base) return base; const sp=loadJSON(STK_SP,{}); return sp[id]||null; };
 const rollSticker=()=>{ let r=Math.random()*100, tier="c"; for(const [k,[,w]] of Object.entries(RARITY)){ if(!w) continue; if(r<w){tier=k;break;} r-=w; } const pool=STICKERS.filter(x=>x.r===tier); return pool[Math.floor(Math.random()*pool.length)]; };
-const MISSIONS={hug:["Kirim 1 pelukan buat Casa","🤗"],read:["Baca 1 wish sampai habis","📖"],photo:["Buka 1 foto di Memory Lane","📸"],spin:["Pilih game malam ini di halaman depan","🎮"],mood:["Isi mood hari ini","😆"],reply:["Balas 1 wish","✍️"],pet:["Kasih makan atau elus pinguin","🐟"],star:["Nyalakan 1 bintang","✨"],react:["Tempel 1 stiker","🏷️"]};
+const MISSIONS={hug:["Kirim 1 pelukan buat semuanya","🤗"],read:["Baca 1 wish sampai habis","📖"],photo:["Buka 1 foto di Memory Lane","📸"],spin:["Pilih game malam ini di halaman depan","🎮"],mood:["Isi mood hari ini","😆"],reply:["Balas 1 wish","✍️"],pet:["Kasih makan atau elus pinguin","🐟"],star:["Nyalakan 1 bintang","✨"],react:["Tempel 1 stiker","🏷️"]};
 const pickMissions=day=>{ const ids=Object.keys(MISSIONS); let h=0; for(const c of day) h=(h*31+c.charCodeAt(0))|0; const out=[]; let k=Math.abs(h); while(out.length<3){ const id=ids[k%ids.length]; if(!out.includes(id)) out.push(id); k=Math.floor(k/7)+13*out.length+5; } return out; };
 function StickerArt({s,locked=false,size=96}){
   if(!s) return null;
@@ -1986,7 +1986,7 @@ function NightSky({notify,isAdmin,onDelete}){
     if(DEMO||!supabase){ const st={id:`l${Date.now()}`,body,x,y,author,created_at:new Date().toISOString()}; setStars(s=>[st,...s]); setFresh(st.id); }
     else { const {data,error}=await supabase.from("stars").insert({body,x,y,author}).select().single(); if(error){setBusy(false);notify(/stars/.test(error.message)?"Langit bintang belum aktif. Admin perlu menjalankan add_fun2.sql.":"Bintang belum nyala: "+error.message);return;} setFresh(data.id); load(); }
     try{localStorage.setItem("casa-star",String(Date.now()));localStorage.setItem("casa-comment-named",named?"1":"0");localStorage.setItem("casa-comment-name",name);}catch{}
-    setBusy(false); setText(""); missionHit("star"); celebrate(.3); notify("Bintangmu udah nyala di langit Casa ✨"); };
+    setBusy(false); setText(""); missionHit("star"); celebrate(.3); notify("Bintangmu udah nyala di langit ✨"); };
   // bintang yang posisinya numpuk digeser dikit biar semuanya kelihatan
   const pos=useMemo(()=>{ const m=new Map(), placed=[]; [...stars].reverse().forEach(st=>{ const cx=v=>Math.min(.95,Math.max(.05,Number.isFinite(+v)?+v:.5)), cy=v=>Math.min(.9,Math.max(.08,Number.isFinite(+v)?+v:.5)); let x=cx(st.x), y=cy(st.y);
       for(let k=1;k<40&&placed.some(p=>Math.abs(p[0]-x)<.045&&Math.abs(p[1]-y)<.08);k++){ const a=k*2.4, r=.03+k*.006; x=cx(cx(st.x)+Math.cos(a)*r); y=cy(cy(st.y)+Math.sin(a)*r*1.6); }
@@ -1994,7 +1994,7 @@ function NightSky({notify,isAdmin,onDelete}){
   const P=st=>pos.get(st.id)||{x:st.x,y:st.y};
   const cur0=stars.find(s=>s.id===open); const cur=cur0&&{...cur0,...P(cur0)};
   return <>
-    <PageTitle eyebrow="NIGHT SKY" title="Langit Bintang Casa" subtitle="Tiap bintang di sini dinyalain sama anak Casa. Ketuk buat baca pesannya."/>
+    <PageTitle eyebrow="NIGHT SKY" title="Langit Bintang" subtitle="Tiap bintang di sini dinyalain sama anak Casa. Ketuk buat baca pesannya."/>
     <div className="sky" onClick={()=>setOpen(null)}>
       <span className="sky-moon" aria-hidden="true">🌙</span>
       <span className="sky-count">{stars.length.toLocaleString("id-ID")} bintang menyala</span>
@@ -2004,7 +2004,7 @@ function NightSky({notify,isAdmin,onDelete}){
       </motion.div></div>}</AnimatePresence>
     </div>
     <form className="sky-form glass" onSubmit={light}>
-      <div className="sky-form-head"><span aria-hidden="true">✨</span><div><b>Nyalain bintangmu</b><small>Satu kalimat pendek, buat Casa atau buat siapa aja.</small></div></div>
+      <div className="sky-form-head"><span aria-hidden="true">✨</span><div><b>Nyalain bintangmu</b><small>Satu kalimat pendek, buat kami atau buat siapa aja.</small></div></div>
       <textarea value={text} onChange={e=>setText(e.target.value)} maxLength={140} placeholder="Tulis sesuatu yang pengen kamu titipin ke langit…" aria-label="Pesan bintang" required/>
       <div className="wc-who" role="radiogroup" aria-label="Kirim sebagai"><button type="button" role="radio" aria-checked={!named} className={!named?"on":""} onClick={()=>setNamed(false)}>🙈 Anonim</button><button type="button" role="radio" aria-checked={named} className={named?"on":""} onClick={()=>setNamed(true)}>✍️ Pakai nama</button>{named&&<input className="wc-name" value={name} onChange={e=>setName(e.target.value)} maxLength={40} placeholder="Nama kamu" aria-label="Nama kamu"/>}</div>
       <div className="nb-foot"><small>{text.length}/140</small><button className="button primary" disabled={busy||!text.trim()}>✨ Nyalakan</button></div>
@@ -2257,9 +2257,9 @@ function useMicBlow(onBlow){
   return {state,start};
 }
 const GIFTS=[
-  "Makasih udah jadi bagian dari Casa. Tanpa kamu, voice nggak bakal serame ini.",
+  "Makasih udah jadi bagian dari kami. Tanpa kamu, voice nggak bakal serame ini.",
   "Semoga tahun ini lebih banyak hal baik yang datang tanpa harus dikejar.",
-  "Kamu nggak harus selalu kuat. Casa selalu ada buat kamu.",
+  "Kamu nggak harus selalu kuat. Kami selalu ada buat kamu.",
   "Semoga semua yang lagi kamu usahain pelan-pelan ketemu jalannya.",
   "Tetap jadi kamu yang sekarang. Itu udah cukup banget.",
   "Semoga hari ini kamu dikelilingi orang-orang yang sayang sama kamu.",
@@ -2268,7 +2268,7 @@ const GIFTS=[
   "Satu tahun lagi buat bikin cerita bareng. Kita tunggu yang seru-seru.",
   "Jangan lupa istirahat. Kamu juga pantas dirayain, bukan cuma ngerayain orang lain.",
   "Semoga hal-hal kecil hari ini bikin kamu senyum.",
-  "Kamu salah satu alasan Casa terasa kayak rumah.",
+  "Kamu salah satu alasan tempat ini terasa kayak rumah.",
   "Semoga tahun ini kamu lebih sayang sama diri sendiri.",
   "Selamat bertambah umur. Semoga makin dewasa, tapi jangan berhenti receh."
 ];
@@ -2281,7 +2281,7 @@ function GiftBox({name,notes=[]}){
   const left=Math.max(0,order.current.length-pos.current);
   return <div className={`gift gift-${stage}`}>
     <button type="button" className="gift-box" onClick={open} aria-label="Buka kado pesan"><span className="gift-lid"><i/></span><span className="gift-body"><i/></span>{notes.length>0&&stage!=="open"&&<span className="gift-badge">{notes.length}</span>}</button>
-    <div className="gift-text" aria-live="polite">{stage==="open"&&cur?<><small className="gift-to">💌 dari {cur.from} buat {name}</small><p className="gift-msg" key={cur.k}>“{cur.body}”</p><button type="button" className="text-link" onClick={open}>{left>0?`Buka pesan berikutnya (${left} lagi)`:"Buka pesan lain"} <RefreshCw size={13}/></button></>:<><b>{stage==="opening"?"Lagi dibuka…":notes.length?`Ada ${notes.length} pesan buat ${name}`:"Ada kado pesan"}</b><small>{notes.length?"Dari anak-anak Casa. Ketuk kotaknya buat buka satu per satu.":"Ketuk kotaknya. Isinya pesan dari Casa."}</small></>}</div>
+    <div className="gift-text" aria-live="polite">{stage==="open"&&cur?<><small className="gift-to">💌 dari {cur.from} buat {name}</small><p className="gift-msg" key={cur.k}>“{cur.body}”</p><button type="button" className="text-link" onClick={open}>{left>0?`Buka pesan berikutnya (${left} lagi)`:"Buka pesan lain"} <RefreshCw size={13}/></button></>:<><b>{stage==="opening"?"Lagi dibuka…":notes.length?`Ada ${notes.length} pesan buat ${name}`:"Ada kado pesan"}</b><small>{notes.length?"Dari kami. Ketuk kotaknya buat buka satu per satu.":"Ketuk kotaknya. Isinya pesan dari kami."}</small></>}</div>
   </div>;
 }
 function BirthdayCake({lit,onBlow}){
@@ -2404,7 +2404,7 @@ function BirthdayPage({list,onRequest,notesApi}){
   const byMonth=Array.from({length:12},(_,i)=>list.filter(b=>b.month===i+1).sort((a,b)=>a.day-b.day));
   const order=Array.from({length:12},(_,i)=>((curMonth-1+i)%12)+1);
   return <>
-    <PageTitle eyebrow="CASA BIRTHDAYS" title="Birthdays 🎂" subtitle="Biar nggak ada yang kelewat dirayain."/>
+    <PageTitle eyebrow="BIRTHDAYS" title="Birthdays 🎂" subtitle="Biar nggak ada yang kelewat dirayain."/>
     {today.length>0&&<BirthdayCelebration list={list} big notes={notesApi.notes}/>}
     <div className="bday-top">
       {next&&<div className="bday-hero glass"><span className="eyebrow">Berikutnya</span><h2>{next.name}</h2><p className="bday-when"><b>{next.days===1?"Besok":`${next.days} hari lagi`}</b> · {next.date.getDate()} {BULAN[next.date.getMonth()]}</p>{upcoming.length>1&&<ul className="bday-next">{upcoming.slice(1,4).map(b=><li key={b.id}><span>{b.name}</span><small>{b.date.getDate()} {BULAN[b.date.getMonth()].slice(0,3)} · {b.days} hari</small></li>)}</ul>}</div>}
@@ -2477,12 +2477,6 @@ const SUGGEST_IDEAS={
   lainnya:["Makasih adminnn","Semangat terus"]
 };
 
-// ── Future Letters ──
-function CapsuleCountdown({target}){
-  const now=useNow(); const diff=Math.max(0,target.getTime()-now);
-  const d=Math.floor(diff/86400000),h=Math.floor(diff/3600000)%24,m=Math.floor(diff/60000)%60,sec=Math.floor(diff/1000)%60;
-  return <div className="clock capsule-clock">{[["hari",d,1],["jam",h,2],["menit",m,2],["detik",sec,2]].map(([l,v,p])=><div className="clock-unit" key={l}><Digits value={v} pad={p}/><small>{l}</small></div>)}</div>;
-}
 
 function CountUp({value}){
   const [n,setN]=useState(0);
@@ -2575,12 +2569,6 @@ function App(){
   const [birthdays,setBirthdays] = useState(DEMO?DEMO_BDAYS:[]);
   const bdayNames = useMemo(()=>birthdays.filter(b=>nextBday(b).days===0).map(b=>b.name),[birthdays]);
   useEffect(()=>{ document.documentElement.classList.toggle("bday",bdayNames.length>0); },[bdayNames.length]);
-  const [capsuleStats,setCapsuleStats] = useState({sealed:0,opened:0});
-  const [openedCapsules,setOpenedCapsules] = useState([]);
-  const [capsuleText,setCapsuleText] = useState("");
-  const [justSealed,setJustSealed] = useState(false);
-  const [demoCapsules,setDemoCapsules] = useState([]);
-  const [demoPeek,setDemoPeek] = useState(false);
   const [wishSort,setWishSort] = useState("new");
   const [shuffleSeed,setShuffleSeed] = useState(0);
   const [expandedWishes,setExpandedWishes] = useState({});
@@ -2682,7 +2670,7 @@ function App(){
       .then(({data})=>setIsAdmin(Boolean(data)));
   },[session]);
 
-  async function refreshAll(){ await Promise.all([loadWishes(),loadMemories(),loadVideos(),loadEvents(),loadTimeline(),loadCapsules(),loadSettings(),loadBirthdays()]); }
+  async function refreshAll(){ await Promise.all([loadWishes(),loadMemories(),loadVideos(),loadEvents(),loadTimeline(),loadSettings(),loadBirthdays()]); }
   async function loadSettings(){
     const {data,error}=await supabase.from("site_settings").select("key,value");
     if(error||!data) return;
@@ -2708,24 +2696,6 @@ function App(){
     const {error}=await supabase.from("site_settings").upsert({key:"spotify_url",value:url,updated_at:new Date().toISOString()});
     if(error){notify(`Gagal menyimpan: ${error.message}`);return;}
     setSpotifyUrl(url);setSpotifyInput("");setPlIndex(0);notify(url?"Playlist Spotify disimpan ♡":"Pemutar musik dimatikan.");
-  }
-  async function loadCapsules(){
-    const {data}=await supabase.rpc("capsule_stats"); if(data) setCapsuleStats(data);
-    const r=await supabase.from("capsules").select("id,body,created_at,open_at").order("created_at",{ascending:true});
-    if(!r.error) setOpenedCapsules(r.data||[]);
-  }
-  async function sealCapsule(e){
-    e.preventDefault();
-    const body=capsuleText.trim(); if(!body) return;
-    if(DEMO){ setDemoCapsules(c=>[...c,{id:demoId(),body,created_at:new Date().toISOString()}]); }
-    else {
-      if(!supabase){notify("Hubungkan database terlebih dahulu.");return;}
-      const {error}=await supabase.from("capsules").insert({body});
-      if(error){notify("Surat gagal dikirim. Coba lagi.");return;}
-      loadCapsules();
-    }
-    setCapsuleText(""); setJustSealed(true); setTimeout(()=>setJustSealed(false),2600);
-    notify("Suratmu tersimpan. Nanti dibuka bareng-bareng ♡");
   }
   async function loadWishes(){
     const {data,error}=await supabase.from("wishes").select("id,body,created_at,likes").eq("approved",true).order("created_at",{ascending:false}).limit(100);
@@ -2980,15 +2950,15 @@ function App(){
         <section className="hero-cards">
           <FeaturedWish wishes={wishes} onOpen={()=>go("wishes")} onLike={likeWish} numbers={wishNumbers} onRead={setReadingId}/>
           <LiveStats start={new Date(`${SERVER_START}T00:00:00`)} wishes={wishes.length} memories={memories.length}/>
-          <button className="cta-card" onClick={()=>go("capsule")}>
-            <span className="cta-card-top"><span className="cta-card-ico"><Mail size={22}/></span><span className="cta-card-arrow"><ArrowRight size={18}/></span></span>
-            <b>Letters to Future Us</b>
-            <small>Write a letter now, everyone reads it later.</small>
+          <button className="cta-card" onClick={()=>go("saran")}>
+            <span className="cta-card-top"><span className="cta-card-ico"><Lightbulb size={22}/></span><span className="cta-card-arrow"><ArrowRight size={18}/></span></span>
+            <b>Punya ide?</b>
+            <small>Kirim saran buat tempat ini, kami baca semuanya.</small>
           </button>
         </section>
 
         <section className="section">
-          <div className="section-head"><div><span className="eyebrow">Today at Casa</span><h2><SplitWords text="How's everyone?"/></h2></div></div>
+          <div className="section-head"><div><span className="eyebrow">Today</span><h2><SplitWords text="How's everyone?"/></h2></div></div>
           <BirthdayBanner list={birthdays} onOpen={()=>go("birthdays")}/>
           <div className="fun-row"><MoodToday/><HugButton/></div>
           <CasaPet notify={notify}/>
@@ -3022,10 +2992,10 @@ function App(){
               <span className="tile-event"><b>Voice, games & talks</b><small>Game spinner · topics · next event</small></span>
               <span className="tile-foot">Let's hang out <ChevronRight size={16}/></span>
             </motion.button>
-            <motion.button {...cardIn(5)} className="tile tile-capsule" onClick={()=>go("capsule")}>
-              <span className="tile-top"><Mail size={18}/> Future Letters</span>
-              <span className="tile-capsule-body"><Lock size={20}/><span><b>{(DEMO?demoCapsules.length:capsuleStats.sealed)} letters sealed</b><small>Opens {dateLabel(anniversary.toISOString())}</small></span></span>
-              <span className="tile-foot">Write to the future <ChevronRight size={16}/></span>
+            <motion.button {...cardIn(5)} className="tile tile-capsule" onClick={()=>go("sky")}>
+              <span className="tile-top"><Star size={18}/> Night Sky</span>
+              <span className="tile-capsule-body"><Star size={20}/><span><b>Nyalain bintangmu</b><small>Tinggalin satu kalimat di langit</small></span></span>
+              <span className="tile-foot">Lihat langit <ChevronRight size={16}/></span>
             </motion.button>
             <motion.button {...cardIn(6)} className="tile tile-awards" onClick={()=>go("awards")}>
               <span className="tile-top"><Trophy size={18}/> Awards</span>
@@ -3125,26 +3095,6 @@ function App(){
         </div>
       </section>}
 
-      {page==="capsule" && (()=>{
-        const sealedCount = DEMO ? demoCapsules.length : capsuleStats.sealed;
-        const opened = DEMO ? (demoPeek ? demoCapsules : []) : openedCapsules;
-        const isOpenView = DEMO && demoPeek;
-        return <section className="page">
-          <PageTitle eyebrow="Letters to future us" title="Future Letters" subtitle={`Tulis pesan sekarang, dan pesan itu baru bisa dibaca semua warga pada ${dateLabel(anniversary.toISOString())}. Tanpa nama.`}/>
-          <div className={`capsule-hero${justSealed?" sealing":""}`}>
-            <div className="capsule-lock">{isOpenView?<Unlock size={26}/>:<Lock size={26}/>}</div>
-            <div className="capsule-info">
-              <span className="stat-label">{isOpenView?"Surat sudah dibuka":"Surat dibuka dalam"}</span>
-              {!isOpenView&&<CapsuleCountdown target={anniversary}/>}
-              <p className="stat-note"><b>{sealedCount}</b> surat tersimpan{opened.length?` · ${opened.length} sudah dibuka`:""}</p>
-            </div>
-          </div>
-          <form className="wish-form note-form capsule-form" onSubmit={sealCapsule}><span className="tape"/><label htmlFor="capsule-input">Dear future us…</label><textarea id="capsule-input" value={capsuleText} onChange={e=>setCapsuleText(e.target.value)} maxLength={5000} placeholder="Tulis apa aja yang pengen kamu sampaikan nanti…" required/><div className="form-bottom"><small>Anonim · {capsuleText.length}/5000 · tidak bisa diubah setelah dikirim</small><button className="button primary"><Send size={15}/> Kirim surat</button></div></form>
-          {DEMO&&<div className="demo-peek"><button type="button" className="chip" onClick={()=>setDemoPeek(v=>!v)}>{demoPeek?"Kembali ke tampilan awal":"Pratinjau: lihat saat surat dibuka"}</button></div>}
-          {opened.length>0&&<><h2 className="subheading capsule-sub">Surat-surat kita</h2><div className="wish-board">{opened.map((c,i)=><article key={c.id} className={`wish-note note-${NOTE_COLORS[i%NOTE_COLORS.length]}`} style={{"--rot":`${((i%5)-2)*0.8}deg`}}><span className="tape"/><div className="wish-meta"><span>LETTER / {String(i+1).padStart(3,"0")}</span><span>ditulis {dateLabel(c.created_at)}</span></div><p className="note-text">{c.body}</p></article>)}</div></>}
-          {DEMO&&demoPeek&&!opened.length&&<Empty text="Belum ada pesan. Coba kirim satu surat dulu, lalu lihat lagi tampilan ini."/>}
-        </section>;
-      })()}
 
       {page==="admin" && <section className="page">
         <PageTitle eyebrow="PRIVATE CORNER" title="Admin Dashboard" subtitle="Kelola konten website."/>

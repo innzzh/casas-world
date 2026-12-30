@@ -642,7 +642,7 @@ export async function mountGallery(container, opts) {
     // karpet bundar
     flat(new THREE.Mesh(new THREE.RingGeometry(2.6, 3.6, 48), new THREE.MeshStandardMaterial({ color: "#7a2a3c", roughness: 1 })), F.x, F.d, .012);
     // papan selamat datang
-    const t = cvTex(1024, 220, g => { g.fillStyle = "#23264a"; g.beginPath(); rrect(g, 4, 4, 1016, 212, 40); g.fill(); g.strokeStyle = "#d8b46a"; g.lineWidth = 8; g.stroke(); g.fillStyle = "#f3d38f"; g.font = "600 92px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Galeri Kenangan Casa", 512, 96); g.fillStyle = "#cfd2f5"; g.font = "600 38px Manrope, sans-serif"; g.fillText("selamat jalan-jalan ♡", 512, 172); });
+    const t = cvTex(1024, 220, g => { g.fillStyle = "#23264a"; g.beginPath(); rrect(g, 4, 4, 1016, 212, 40); g.fill(); g.strokeStyle = "#d8b46a"; g.lineWidth = 8; g.stroke(); g.fillStyle = "#f3d38f"; g.font = "600 92px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Galeri Kenangan", 512, 96); g.fillStyle = "#cfd2f5"; g.font = "600 38px Manrope, sans-serif"; g.fillText("selamat jalan-jalan ♡", 512, 172); });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.12), new THREE.MeshBasicMaterial({ map: t })); sign.position.set(0, 4.7, -(12 - CW_T / 2 - .03)); sign.rotation.y = 0; scene.add(sign);
     // bohlam ala bioskop di pinggir papan, nyala bergantian
     { const BN = 34; const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.055, 10, 8), new THREE.MeshBasicMaterial({ color: "#fff" }), BN); let bi = 0; const sz = -(12 - CW_T / 2 - .08);
@@ -1058,7 +1058,7 @@ export async function mountGallery(container, opts) {
     const DJ = { x: -28.0, d: 87.0 };
     { const g = new THREE.Group(); g.position.set(DJ.x, 0, -DJ.d); add(g);
       const desk = new THREE.Mesh(RB(1.6, .9, .6, .08), new THREE.MeshStandardMaterial({ color: "#23264a", roughness: .4, metalness: .3 })); desk.position.y = .45; g.add(desk);
-      const front = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .5), new THREE.MeshBasicMaterial({ map: cvTex(256, 86, (gg, w, h) => { const gr = gg.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, "#ff5f7e"); gr.addColorStop(.5, "#b388ff"); gr.addColorStop(1, "#4fc3f7"); gg.fillStyle = gr; gg.fillRect(0, 0, w, h); gg.fillStyle = "#fff"; gg.font = "800 34px Manrope, sans-serif"; gg.textAlign = "center"; gg.textBaseline = "middle"; gg.fillText("DJ CASA", w / 2, h / 2 + 2); }) })); front.position.set(0, .5, .305); g.add(front);
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .5), new THREE.MeshBasicMaterial({ map: cvTex(256, 86, (gg, w, h) => { const gr = gg.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, "#ff5f7e"); gr.addColorStop(.5, "#b388ff"); gr.addColorStop(1, "#4fc3f7"); gg.fillStyle = gr; gg.fillRect(0, 0, w, h); gg.fillStyle = "#fff"; gg.font = "800 34px Manrope, sans-serif"; gg.textAlign = "center"; gg.textBaseline = "middle"; gg.fillText("DJ 🐧", w / 2, h / 2 + 2); }) })); front.position.set(0, .5, .305); g.add(front);
       [-.45, .45].forEach(x => { const disk = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .03, 24), new THREE.MeshStandardMaterial({ color: "#111", roughness: .2 })); disk.position.set(x, .915, 0); g.add(disk); SECRET.disks = (SECRET.disks || []).concat(disk); });
       const btn = new THREE.Mesh(new THREE.CylinderGeometry(.09, .1, .06, 18), new THREE.MeshStandardMaterial({ color: "#ff2d55", emissive: "#ff2d55", emissiveIntensity: .6 })); btn.position.set(0, .93, .12); g.add(btn); SECRET.btn = btn;
       block(DJ.x - .85, DJ.x + .85, DJ.d - .35, DJ.d + .35); }
@@ -1109,7 +1109,7 @@ export async function mountGallery(container, opts) {
           const pin = new THREE.Mesh(new THREE.SphereGeometry(.03, 8, 6), new THREE.MeshStandardMaterial({ color: ["#e84a5f", "#2f8fd8", "#ffcf4a"][c % 3], roughness: .3 })); pin.position.set(x, y + .27, .07); g.add(pin); } };
       board(-41.5, SR.d2 - .05, 0, 7.4, 2.3);
       board(-27.4, SR.d1 + .05, Math.PI, 6.6, 2.3);
-      const hd = add(new THREE.Mesh(new THREE.PlaneGeometry(4.2, .55), new THREE.MeshBasicMaterial({ map: cvTex(768, 100, (g, w, h) => { g.fillStyle = "#3a2f45"; g.font = "italic 700 58px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("kata-kata anak Casa ✦", w / 2, h / 2 + 4); }), transparent: true }))); hd.position.set(-41.5, 3.85, -(SR.d2 - .06)); hd.rotation.y = 0; hd.userData.keep = 1;
+      const hd = add(new THREE.Mesh(new THREE.PlaneGeometry(4.2, .55), new THREE.MeshBasicMaterial({ map: cvTex(768, 100, (g, w, h) => { g.fillStyle = "#3a2f45"; g.font = "italic 700 58px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("kata-kata kita ✦", w / 2, h / 2 + 4); }), transparent: true }))); hd.position.set(-41.5, 3.85, -(SR.d2 - .06)); hd.rotation.y = 0; hd.userData.keep = 1;
     }
     // gabungin semua penguin jadi beberapa mesh aja per bahan (biar ringan dirender)
     const byMat = new Map();
@@ -1463,7 +1463,7 @@ export async function mountGallery(container, opts) {
     { const st0 = add(new THREE.Mesh(RB3(.5, .45, 2.2, .03), oak)); st0.position.set(TX, .225, -TD);
       const tv = add(new THREE.Mesh(RB3(.08, .95, 1.65, .02), dark)); tv.position.set(TX + .02, 1.0, -TD);
       const scr = add(new THREE.Mesh(new THREE.PlaneGeometry(1.56, .86), new THREE.MeshBasicMaterial({ map: cvTex(640, 352, (g, W2, H2) => { const gr = g.createLinearGradient(0, 0, 0, H2); gr.addColorStop(0, "#1b2238"); gr.addColorStop(1, "#0e1220"); g.fillStyle = gr; g.fillRect(0, 0, W2, H2);
-          g.fillStyle = "#8fa4c8"; g.font = "700 22px Manrope, sans-serif"; g.fillText("LOBI · CASA", 28, 42); g.fillStyle = "#ffffff"; g.font = "800 34px Manrope, sans-serif"; g.fillText("Menunggu pemain…", 28, 92);
+          g.fillStyle = "#8fa4c8"; g.font = "700 22px Manrope, sans-serif"; g.fillText("LOBI", 28, 42); g.fillStyle = "#ffffff"; g.font = "800 34px Manrope, sans-serif"; g.fillText("Menunggu pemain…", 28, 92);
           for (let k = 0; k < 8; k++) { const x = 28 + (k % 4) * 148, y = 128 + Math.floor(k / 4) * 92; g.fillStyle = k === 0 ? "rgba(143,214,182,.25)" : "rgba(255,255,255,.06)"; g.beginPath(); rrect(g, x, y, 136, 76, 12); g.fill(); g.strokeStyle = k === 0 ? "#8fd6b6" : "rgba(255,255,255,.15)"; g.setLineDash(k === 0 ? [] : [6, 6]); g.lineWidth = 2; g.stroke(); g.setLineDash([]);
             g.fillStyle = k === 0 ? "#ffffff" : "rgba(255,255,255,.35)"; g.font = "700 18px Manrope, sans-serif"; g.fillText(k === 0 ? "🐧 kamu" : "kosong", x + 16, y + 44); }
           g.fillStyle = "#ffd36b"; g.font = "800 26px Manrope, sans-serif"; g.textAlign = "right"; g.fillText("1/8", W2 - 28, 92); g.fillStyle = "rgba(255,255,255,.45)"; g.font = "600 16px Manrope, sans-serif"; g.fillText("terakhir main bareng: 4 bulan lalu", W2 - 28, H2 - 20); }) })));
@@ -1493,7 +1493,7 @@ export async function mountGallery(container, opts) {
       const sc = add(new THREE.Mesh(new THREE.PlaneGeometry(.145, .3), new THREE.MeshBasicMaterial({ map: cvTex(150, 310, (g, W2, H2) => { g.fillStyle = "#101418"; g.fillRect(0, 0, W2, H2); g.fillStyle = "#1f262d"; g.fillRect(0, 0, W2, 44); g.fillStyle = "#fff"; g.font = "700 13px Manrope, sans-serif"; g.fillText("Casa 🐧", 10, 20); g.fillStyle = "#3ddc84"; g.font = "600 10px Manrope, sans-serif"; g.fillText("● 23 online", 10, 36);
           g.fillStyle = "#2f6f5a"; g.beginPath(); rrect(g, 36, 220, 104, 40, 10); g.fill(); g.fillStyle = "#fff"; g.font = "600 11px Manrope, sans-serif"; g.fillText("ada yg mau mabar", 44, 236); g.fillText("malem ini? 🥺", 44, 252); g.fillStyle = "rgba(255,255,255,.5)"; g.font = "600 9px Manrope, sans-serif"; g.fillText("dibaca 18", 92, 274); }) })));
       sc.rotation.set(-Math.PI / 2, 0, .5); sc.position.set(cx - 2.45, .478, -(cd + 1.6)); const gl = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(120,200,170,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .3 }))); gl.scale.set(.7, .7, 1); gl.position.set(cx - 2.45, .55, -(cd + 1.6)); }
-    // boneka "anak-anak Casa": masih ada, tapi duduk sendiri-sendiri, sibuk sama HP masing-masing
+    // boneka "teman-teman kita": masih ada, tapi duduk sendiri-sendiri, sibuk sama HP masing-masing
     { const sitAlone = (x, y, d, ry, sc) => { const p = makePenguin("#2c2e3a"); p.root.position.set(x, y, -d); p.root.rotation.y = ry; p.root.scale.setScalar(sc); p.footL.position.set(-.13, .1, .3); p.footR.position.set(.13, .1, .3); p.body.rotation.x = .12; p.head.rotation.x = .38; p.flipL.rotation.set(-1.2, 0, -.15); p.flipR.rotation.set(-1.2, 0, .15);
         const phn = new THREE.Mesh(new THREE.BoxGeometry(.1, .17, .015), dark); phn.position.set(0, .5, .36); phn.rotation.x = -.9; p.body.add(phn); const glow = new THREE.Mesh(new THREE.PlaneGeometry(.085, .15), new THREE.MeshBasicMaterial({ color: "#bfe3ff" })); glow.position.set(0, .5, .37); glow.rotation.x = -.9 - Math.PI; p.body.add(glow);
         const lt = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(170,210,255,1)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .35 })); lt.scale.set(.5, .5, 1); lt.position.set(0, .62, .3); p.body.add(lt); add(p.root); return p; };
@@ -1516,7 +1516,7 @@ export async function mountGallery(container, opts) {
     const emo = ["😂", "🔥", "🎉", "😆"].map((e, k) => { const sp = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: cvTex(64, 64, g => { g.font = "48px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(e, 32, 36); }), transparent: true, opacity: 0, depthWrite: false }))); sp.scale.set(.3, .3, 1); return sp; });
     // layar TV lama: lobi penuh
     const oldScr = add(new THREE.Mesh(new THREE.PlaneGeometry(1.56, .86), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, map: cvTex(640, 352, (g, W2, H2) => { const gr = g.createLinearGradient(0, 0, 0, H2); gr.addColorStop(0, "#2a3b6a"); gr.addColorStop(1, "#162040"); g.fillStyle = gr; g.fillRect(0, 0, W2, H2);
-        g.fillStyle = "#9fb6e8"; g.font = "700 22px Manrope, sans-serif"; g.fillText("LOBI · CASA", 28, 42); g.fillStyle = "#ffffff"; g.font = "800 34px Manrope, sans-serif"; g.fillText("Siap main! 🎮", 28, 92);
+        g.fillStyle = "#9fb6e8"; g.font = "700 22px Manrope, sans-serif"; g.fillText("LOBI", 28, 42); g.fillStyle = "#ffffff"; g.font = "800 34px Manrope, sans-serif"; g.fillText("Siap main! 🎮", 28, 92);
         for (let k = 0; k < 8; k++) { const x = 28 + (k % 4) * 148, y = 128 + Math.floor(k / 4) * 92; g.fillStyle = "rgba(143,214,182,.25)"; g.beginPath(); rrect(g, x, y, 136, 76, 12); g.fill(); g.strokeStyle = "#8fd6b6"; g.lineWidth = 2; g.stroke(); g.fillStyle = "#ffffff"; g.font = "700 18px Manrope, sans-serif"; g.fillText("🐧 " + ["kamu", "siap", "gas", "ikut!", "otw", "wkwk", "ayo", "sini"][k], x + 16, y + 44); }
         g.fillStyle = "#8fd6b6"; g.font = "800 26px Manrope, sans-serif"; g.textAlign = "right"; g.fillText("8/8", W2 - 28, 92); g.fillStyle = "rgba(255,255,255,.55)"; g.font = "600 16px Manrope, sans-serif"; g.fillText("Februari", W2 - 28, H2 - 20); }) })));
     oldScr.position.set(TX + .07, 1.0, -TD); oldScr.rotation.y = Math.PI / 2;
@@ -1539,7 +1539,7 @@ export async function mountGallery(container, opts) {
       fog.position.set(cx - 1.5, 2.3, -(A.d2 - .06)); }
     // tiket ke Jakarta di meja, tanggalnya masih kosong
     { const tk = add(new THREE.Mesh(new THREE.PlaneGeometry(.42, .17), new THREE.MeshStandardMaterial({ roughness: .8, map: cvTex(420, 170, (g, W2, H2) => { g.fillStyle = "#fbfaf6"; g.fillRect(0, 0, W2, H2); g.fillStyle = "#7d8a9a"; g.fillRect(0, 0, W2, 34); g.fillStyle = "#fff"; g.font = "800 18px Manrope, sans-serif"; g.fillText("BOARDING PASS", 14, 23);
-        g.fillStyle = "#23262d"; g.font = "800 40px Manrope, sans-serif"; g.fillText("??? → JKT", 14, 88); g.font = "600 16px Manrope, sans-serif"; g.fillStyle = "#6a7180"; g.fillText("penumpang: anak Casa", 14, 118); g.fillText("tanggal: ____", 14, 146);
+        g.fillStyle = "#23262d"; g.font = "800 40px Manrope, sans-serif"; g.fillText("??? → JKT", 14, 88); g.font = "600 16px Manrope, sans-serif"; g.fillStyle = "#6a7180"; g.fillText("penumpang: kita", 14, 118); g.fillText("tanggal: ____", 14, 146);
         g.setLineDash([5, 5]); g.strokeStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.moveTo(300, 40); g.lineTo(300, H2); g.stroke(); g.setLineDash([]); g.fillStyle = "#d1495b"; g.font = "italic 600 15px Georgia, serif"; g.fillText("suatu hari", 318, 110); }) })));
       tk.rotation.set(-Math.PI / 2, 0, -.3); tk.position.set(A.desk.x - .2, .825, -(A.desk.d - 1.25)); }
     const BX = (sx, sy, sz, mat, x, y, d, ry = 0) => { const m = add(new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat)); m.position.set(x, y, -d); m.rotation.y = ry; return m; };
@@ -1777,7 +1777,7 @@ export async function mountGallery(container, opts) {
       const baseP = new THREE.Mesh(new THREE.CylinderGeometry(.16, .18, .05, 16), goldM); baseP.position.set(x, .025, -d); scene.add(baseP);
       if (d + 2.2 < A0 + 10) { const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, .9, -d), new THREE.Vector3(x, .62, -(d + 1.1)), new THREE.Vector3(x, .9, -(d + 2.2))); const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, .025, 6), new THREE.MeshStandardMaterial({ color: "#a01d32", roughness: .7 })); scene.add(rope); }
     });
-    // ---- Papan Pesan Casa: papan gabus besar berdiri di tengah ruangan ----
+    // ---- Papan Pesan: papan gabus besar berdiri di tengah ruangan ----
     { const G = new THREE.Group(); G.position.set(BOARD.x, 0, -BOARD.d); scene.add(G);
       const woodB = new THREE.MeshStandardMaterial({ color: "#7a4e2e", roughness: .55 });
       const BW = 6.6, BH = 3.3, BY = 2.35;
@@ -1786,7 +1786,7 @@ export async function mountGallery(container, opts) {
       const back = new THREE.Mesh(new THREE.BoxGeometry(BW + .1, BH + .1, .1), woodB); back.position.set(0, BY, 0); G.add(back);
       [[0, BH / 2 + .09, BW + .44, .18], [0, -BH / 2 - .09, BW + .44, .18], [-BW / 2 - .13, 0, .26, BH + .36], [BW / 2 + .13, 0, .26, BH + .36]].forEach(([x, y, w, h]) => { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, .2), woodB); f.position.set(x, BY + y, .02); G.add(f); });
       [-1, 1].forEach(sg => { const leg = new THREE.Mesh(new THREE.BoxGeometry(.16, BY - BH / 2 + .1, .16), woodB); leg.position.set(sg * (BW / 2 - .4), (BY - BH / 2) / 2, 0); G.add(leg); const ft = new THREE.Mesh(new THREE.BoxGeometry(.2, .1, .9), woodB); ft.position.set(sg * (BW / 2 - .4), .05, 0); G.add(ft); });
-      const hd = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .62), new THREE.MeshBasicMaterial({ map: cv(900, 155, (g, w, h) => { g.fillStyle = "#14163a"; g.beginPath(); rrect(g, 0, 0, w, h, 40); g.fill(); g.strokeStyle = "#d8b46a"; g.lineWidth = 8; g.beginPath(); rrect(g, 8, 8, w - 16, h - 16, 32); g.stroke(); g.fillStyle = "#f3d38f"; g.font = "600 70px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Papan Pesan Casa", w / 2, h / 2 + 4); }), transparent: true }));
+      const hd = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .62), new THREE.MeshBasicMaterial({ map: cv(900, 155, (g, w, h) => { g.fillStyle = "#14163a"; g.beginPath(); rrect(g, 0, 0, w, h, 40); g.fill(); g.strokeStyle = "#d8b46a"; g.lineWidth = 8; g.beginPath(); rrect(g, 8, 8, w - 16, h - 16, 32); g.stroke(); g.fillStyle = "#f3d38f"; g.font = "600 70px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Papan Pesan", w / 2, h / 2 + 4); }), transparent: true }));
       hd.position.set(0, BY + BH / 2 + .58, .03); G.add(hd);
       // lampu sorot kecil di atas papan
       [-1.8, 0, 1.8].forEach(x => { const arm = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .4, 6), goldM); arm.rotation.x = Math.PI / 2; arm.position.set(x, BY + BH / 2 + .14, .25); G.add(arm); const sh2 = new THREE.Mesh(new THREE.ConeGeometry(.1, .18, 14, 1, true), goldM); sh2.position.set(x, BY + BH / 2 + .1, .45); sh2.rotation.x = Math.PI * .75; G.add(sh2); });
@@ -2522,7 +2522,7 @@ export async function mountGallery(container, opts) {
     BDAY.draw = () => { const c = bc.getContext("2d"), W = 640, H = 820, today = BDAY.today.length > 0;
       const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, today ? "#ffe1ec" : "#fdf6ea"); gr.addColorStop(1, today ? "#ffd27a" : "#f3e6d2"); c.fillStyle = gr; c.fillRect(0, 0, W, H);
       for (let k = 0; k < 60; k++) { c.fillStyle = ["#f4a7bf", "#8fc3ec", "#f2cf72", "#8fd6b6", "#b9a3ec"][k % 5]; c.globalAlpha = .35; c.fillRect((k * 97) % W, (k * 53) % 120, 8, 14); } c.globalAlpha = 1;
-      c.fillStyle = "#4a2d1a"; c.textAlign = "center"; c.font = "900 52px Manrope, sans-serif"; c.fillText("🎂 ULANG TAHUN", W / 2, 92); c.font = "700 30px Manrope, sans-serif"; c.fillStyle = "#8a5a34"; c.fillText("anak-anak Casa", W / 2, 134);
+      c.fillStyle = "#4a2d1a"; c.textAlign = "center"; c.font = "900 52px Manrope, sans-serif"; c.fillText("🎂 ULANG TAHUN", W / 2, 92); c.font = "700 30px Manrope, sans-serif"; c.fillStyle = "#8a5a34"; c.fillText("teman-teman kita", W / 2, 134);
       let y = 190;
       if (today) { c.fillStyle = "#e84a5f"; c.fillRect(30, y - 40, W - 60, 120); c.fillStyle = "#fff"; c.font = "900 34px Manrope, sans-serif"; c.fillText("HARI INI ULANG TAHUN!", W / 2, y); c.font = "800 40px Manrope, sans-serif"; c.fillText(BDAY.today.map(b => b.name).join(" & ").slice(0, 26), W / 2, y + 52); y += 130; }
       const BL = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
